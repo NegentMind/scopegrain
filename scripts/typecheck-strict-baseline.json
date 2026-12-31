@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "note": "Explicit strict-mode debt for the critical modules in tsconfig.core-strict.json, counted per file and TS error code. The strict gate only allows counts to go down; regenerate with `node scripts/typecheck-strict-gate.mjs --update` after reducing debt or intentionally adding a critical module.",
+  "config": "tsconfig.core-strict.json",
+  "files": {
+    "src/core/evidence.mjs": {
+      "TS18046": 1,
+      "TS18047": 3,
+      "TS2339": 40,
+      "TS7005": 1,
+      "TS7006": 41,
+      "TS7034": 1,
+      "TS7053": 3
+    },
+    "src/core/integrity/checkpoints.mjs": {
+      "TS18046": 11,
+      "TS18048": 4,
+      "TS2322": 1,
+      "TS2339": 27,
+      "TS2345": 3,
+      "TS2532": 1,
+      "TS7005": 3,
+      "TS7006": 120,
+      "TS7031": 1,
+      "TS7034": 1,
+      "TS7053": 1
+    },
+    "src/core/journal.mjs": {},
+    "src/core/journal/anchor.mjs": {
+      "TS18047": 1,
+      "TS2339": 2,
+      "TS7005": 2,
+      "TS7006": 35,
+      "TS7034": 1
+    },
+    "src/core/journal/index.mjs": {
+      "TS18046": 4,
+      "TS18047": 6,
+      "TS2322": 2,
+      "TS2339": 22,
+      "TS2345": 9,
+      "TS2532": 2,
+      "TS2698": 1,
+      "TS7005": 14,
+      "TS7006": 318,
+      "TS7031": 3,
+      "TS7034": 10,
+      "TS7053": 2
+    },
+    "src/core/journal/retention.mjs": {
+      "TS7006": 5
+    },
+    "src/core/journal/siem.mjs": {
+      "TS18047": 1,
+      "TS7005": 2,
+      "TS7006": 49,
+      "TS7031": 3,
+      "TS7034": 1,
+      "TS7053": 3
+    },
+    "src/core/journal/telemetry.mjs": {
+      "TS18047": 1,
+      "TS2322": 10,
+      "TS2339": 1,
+      "TS7005": 3,
+      "TS7006": 87,
+      "TS7034": 2,
+      "TS7053": 8
+    },
+    "src/core/locks.mjs": {
+      "TS18047": 2,
+      "TS2339": 3,
+      "TS7006": 13
+    },
+    "src/core/tasks.mjs": {
+      "TS18046": 6,
+      "TS2339": 25,
+      "TS2345": 6,
+      "TS2698": 2,
+      "TS7005": 5,
+      "TS7006": 98,
+      "TS7031": 4,
+      "TS7034": 2,
+      "TS7053": 6
+    },
+    "src/core/transition.mjs": {
+      "TS18046": 1,
+      "TS18047": 5,
+      "TS2339": 8,
+      "TS2345": 2,
+      "TS7006": 87,
+      "TS7053": 1
+    }
+  }
+}

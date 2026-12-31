@@ -40,6 +40,7 @@ const BINDING_KEYS = new Set([
 const METHODOLOGY_KEYS = new Set(['change', 'before', 'after']);
 const CHANGES = new Set(['preserve', 'replace']);
 
+/** @returns {never} */
 function bad(label, message) {
   throw err('MIGRATION_DATA_MALFORMED', `${label}: ${message}`);
 }

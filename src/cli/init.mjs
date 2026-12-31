@@ -412,7 +412,7 @@ async function nativeGateInstallation(projectRoot, configRel, config, apply) {
       hosts.push({
         host,
         mode: result.mode,
-        applied: result.applied ?? [],
+        applied: /** @type {any} */ (result).applied ?? [],
         files,
         skipped,
         warnings: result.warnings ?? [],

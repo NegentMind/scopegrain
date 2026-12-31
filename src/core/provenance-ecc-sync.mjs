@@ -229,6 +229,11 @@ export function diffConvertedPlans(previous, next) {
 }
 
 // Pure sync plan: diff + changed-only audit + converter on the new pin.
+/**
+ * @param {{ oldSnapshot?: string, newSnapshot?: string, oldPin?: string,
+ *   newPin?: string, catalog?: any, convertedOnNew?: any,
+ *   convertedOnOld?: any }} [options]
+ */
 export function planEccResync({
   oldSnapshot, newSnapshot, oldPin, newPin, catalog = null,
   convertedOnNew = null, convertedOnOld = null,
@@ -239,7 +244,7 @@ export function planEccResync({
     throw err('INVALID_VALUE', 'oldPin and newPin must differ for a re-pin');
   }
   const diff = diffSnapshots(oldSnapshot, newSnapshot);
-  const audit = auditChangedPaths({ newRoot: newSnapshot, diff });
+  const audit = auditChangedPaths({ diff });
   const nextConverted = convertedOnNew ?? convertEccSnapshot({
     sourceRoot: newSnapshot,
     catalog: catalog ?? { entries: [], aliases: [] },
@@ -306,6 +311,11 @@ function treeDigest(rootAbs) {
 // Apply a sync into a disposable target directory with a verified rollback
 // snapshot. The target holds only sync state (pin, plan, previous backup),
 // never ECC content execution; rollback restores the exact prior bytes.
+/**
+ * @param {{ oldSnapshot?: string, newSnapshot?: string, oldPin?: string,
+ *   newPin?: string, targetDir?: string, catalog?: any,
+ *   convertedOnOld?: any }} [options]
+ */
 export function applyEccResync({
   oldSnapshot, newSnapshot, oldPin, newPin, targetDir, catalog = null,
   convertedOnOld = null,
@@ -360,6 +370,9 @@ export function applyEccResync({
   };
 }
 
+/**
+ * @param {{ targetDir?: string }} [options]
+ */
 export function rollbackEccResync({ targetDir } = {}) {
   if (typeof targetDir !== 'string' || targetDir.trim() === '') {
     throw err('INVALID_VALUE', 'targetDir is required for rollback');

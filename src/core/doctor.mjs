@@ -692,6 +692,7 @@ export function diagnoseAgentShieldFiles(files) {
       // name merely sharing the prefix (e.g. `<scriptx`) does not --
       // declared refinement pinned by the script-tag differential
       // cases (hidden-markers-script-tag-*).
+      /** @type {Array<[string, RegExp]>} */
       const markers = [
         ['script-tag', /<script\b/i],
         ['data-uri', /data:text\/html/i],

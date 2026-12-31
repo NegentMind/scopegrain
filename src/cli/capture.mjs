@@ -177,15 +177,15 @@ async function cmdCaptureReview(project, flags) {
       if (isTaskError(e) && typeof e.message === 'string'
           && Object.isExtensible(e)) {
         e.message = `${e.message}${note}`;
-        e.captureId = created.record.id;
+        /** @type {any} */ (e).captureId = created.record.id;
         throw e;
       }
       const code = typeof e.code === 'string' && e.code ? e.code : 'INTERNAL';
       const base = typeof e.message === 'string' && e.message
         ? e.message : String(e);
       const wrapped = err(code, `${base}${note}`);
-      wrapped.captureId = created.record.id;
-      wrapped.cause = e;
+      /** @type {any} */ (wrapped).captureId = created.record.id;
+      /** @type {any} */ (wrapped).cause = e;
       throw wrapped;
     }
     throw e;

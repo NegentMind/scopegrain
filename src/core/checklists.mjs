@@ -215,6 +215,11 @@ function syncDir(dirAbs) {
 // the locked apply path evaluate status, note, revision and item presence
 // through this exact function, so a preview can never advertise a mark the
 // apply path refuses.
+/**
+ * @param {any} checklist
+ * @param {string} chkId
+ * @param {{ status: string, note?: string | null, expectedRevision?: number }} input
+ */
 export function validateChecklistMark(checklist, chkId,
     { status, note, expectedRevision }) {
   if (expectedRevision !== undefined && expectedRevision !== checklist.revision) {
@@ -242,6 +247,12 @@ export function validateChecklistMark(checklist, chkId,
 // a foreign temp, and a short write can never publish truncated JSON.
 // After the rename the directory is fsync'd so the new entry survives
 // power loss (340).
+/**
+ * @param {any} ctx
+ * @param {string} id
+ * @param {string} chkId
+ * @param {{ status: string, note?: string | null, expectedRevision?: number }} input
+ */
 export function markChecklistItem(ctx, id, chkId,
     { status, note, expectedRevision }) {
   const abs = resolveInside(ctx.projectRoot, fileRel(ctx, id), 'checklist');

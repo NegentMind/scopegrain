@@ -529,6 +529,11 @@ function commentFieldSummary(comments, key) {
 // absent Crit fields stay null and are reported in `mapping` with their
 // substitute. `comments` may be the parsed `crit comments --json` array;
 // otherwise comments are read from review.json.
+/**
+ * @param {{ review?: any, comments?: any, planRef?: string | null,
+ *   sessionId?: string | null, approved?: boolean | null, waiver?: any,
+ *   planText?: string | null, file?: any }} [options]
+ */
 export function mapCritReview({
   review, comments = null, planRef = null, sessionId = null,
   approved = null, waiver = null, planText = null, file = null,
@@ -954,6 +959,11 @@ export function validateArchiveShape(archive) {
 // unresolved or a registered waiver, zero drifted, frozen digest). A waiver
 // covers unresolved comments only; it never covers drift or a digest
 // mismatch. Returns the updated archive; persisting it is the caller's act.
+/**
+ * @param {{ archive?: any, planText?: string | null,
+ *   approved?: boolean | null | undefined, waiver?: any,
+ *   sessionId?: string | null | undefined }} [options]
+ */
 export function evaluateReviewRound({
   archive, planText = null, approved = undefined, waiver = undefined,
   sessionId = undefined,
@@ -1110,6 +1120,12 @@ function archiveRawEvidence(rawDir, evidence) {
 // after the decision. A crash between approval and that update leaves the
 // pre-approval archive (approved:false/null): evidence is never lost, and
 // the value fails closed.
+/**
+ * @param {{ critDir?: string, archiveDir?: string, approve?: Function,
+ *   planRef?: string | null, sessionId?: string | null,
+ *   approved?: boolean, waiver?: any, planText?: string | null,
+ *   file?: any, maxBytes?: number }} [options]
+ */
 export function exportCritEvidenceBeforeApproval({
   critDir, archiveDir, approve, planRef = null, sessionId = null,
   approved = false, waiver = null, planText = null, file = null,

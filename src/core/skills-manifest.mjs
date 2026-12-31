@@ -1387,6 +1387,10 @@ function finalizeManifest(roots, entries, shadows, warnings) {
 }
 
 // Builds the deterministic live manifest. Never writes and never executes.
+/**
+ * @param {any} ctx
+ * @param {{ env?: NodeJS.ProcessEnv, hosts?: string[] }} [options]
+ */
 export function buildSkillsManifest(ctx, { env = process.env, hosts } = {}) {
   const limits = loadLimits();
   const loaded = loadRootsFiles(ctx, env);
@@ -1583,6 +1587,10 @@ function driftBetween(stored, live) {
   return { added, removed, changed, rootsAdded, rootsRemoved, rootsChanged };
 }
 
+/**
+ * @param {any} ctx
+ * @param {{ apply?: boolean, env?: NodeJS.ProcessEnv, hosts?: string[] }} [options]
+ */
 export function refreshSkillsIndex(ctx,
   { apply = false, env = process.env, hosts } = {}) {
   const live = buildSkillsManifest(ctx, { env, hosts });
@@ -1602,6 +1610,10 @@ export function refreshSkillsIndex(ctx,
   };
 }
 
+/**
+ * @param {any} ctx
+ * @param {{ env?: NodeJS.ProcessEnv, hosts?: string[] }} [options]
+ */
 export function skillsStatus(ctx, { env = process.env, hosts } = {}) {
   const live = buildSkillsManifest(ctx, { env, hosts });
   const stored = readSkillsIndex(ctx);
@@ -1739,6 +1751,10 @@ function queryEnvelope(manifest, filters, matched, entries) {
   };
 }
 
+/**
+ * @param {any} ctx
+ * @param {Record<string, any>} [options]
+ */
 export function listSkills(ctx, options = {}) {
   const env = options.env ?? process.env;
   const manifest = buildSkillsManifest(ctx, { env, hosts: options.hosts });
@@ -1767,6 +1783,10 @@ function scoreEntry(entry, query) {
   return score;
 }
 
+/**
+ * @param {any} ctx
+ * @param {Record<string, any>} [options]
+ */
 export function searchSkills(ctx, options = {}) {
   if (options.query === undefined || options.query === null) {
     throw err('INVALID_ARGS', 'query is required');
@@ -1787,6 +1807,11 @@ export function searchSkills(ctx, options = {}) {
   return envelope;
 }
 
+/**
+ * @param {any} ctx
+ * @param {string} id
+ * @param {{ env?: NodeJS.ProcessEnv, hosts?: string[] }} [options]
+ */
 export function showSkill(ctx, id, { env = process.env, hosts } = {}) {
   if (typeof id !== 'string' || id.trim() === '' || id.length > 128) {
     throw err('INVALID_ARGS', 'skill id must be a non-empty string up to 128 characters');

@@ -165,8 +165,8 @@ async function readBodyCapped(res, maxBytes) {
  * Resolve consumption for a Devin session. Always resolves; never throws
  * for network, auth, timeout, or malformed-payload conditions.
  *
- * @param {object} input
- * @param {string} input.sessionId
+ * @param {object} [input]
+ * @param {string} [input.sessionId]
  * @param {NodeJS.ProcessEnv|Record<string,string|undefined>} [input.env]
  * @param {typeof fetch} [input.fetchImpl] injected for tests; the bearer
  *   header only ever exists inside this call's init argument.

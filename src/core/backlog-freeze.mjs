@@ -63,6 +63,10 @@ function hasBoundDecision(ctx, tasks, ref, backlog, selfRefs) {
 // `tasks` may carry the caller's pre-operation snapshot; omitted, the store
 // is listed now (still before the caller's write). `selfRefs` names the task
 // (id and/or slug) the operation targets.
+/**
+ * @param {any} ctx
+ * @param {{ backlog?: string | null, ref?: string | null, selfRefs?: string[], tasks?: any[] }} [options]
+ */
 export function assertBacklogAssignmentAllowed(ctx,
   { backlog, ref, selfRefs = [], tasks } = {}) {
   if (backlog == null || backlog === 'default') return;

@@ -632,6 +632,9 @@ export function createApiHandler(options) {
   };
 }
 
+/**
+ * @param {Record<string, any>} [options]
+ */
 export function createApiServer(options = {}) {
   const host = options.host ?? DEFAULT_HOST;
   if (!LOOPBACK_HOSTS.has(host)) {
@@ -670,14 +673,15 @@ export function createApiServer(options = {}) {
       return new Promise((resolveListen, rejectListen) => {
         server.once('error', rejectListen);
         server.listen(port, host, () => {
-          const address = server.address();
+          /** @type {import('node:net').AddressInfo} */
+          const address = /** @type {any} */ (server.address());
           resolveListen({ host: address.address, port: address.port });
         });
       });
     },
     close() {
       return new Promise((resolveClose, rejectClose) => {
-        server.close((e) => (e ? rejectClose(e) : resolveClose()));
+        server.close((e) => (e ? rejectClose(e) : resolveClose(undefined)));
       });
     },
   };

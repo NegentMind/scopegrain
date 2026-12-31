@@ -42,9 +42,9 @@ function jaccard(a, b) {
 }
 
 /**
- * @param {{tasks: object[], plans?: object[]}} input task records (as
+ * @param {{tasks?: Array<Record<string, any>>, plans?: Array<Record<string, any>>}} input task records (as
  *   returned by listTasks) and plan records (for DAG edges).
- * @returns {object[]} suggestions, each
+ * @returns {Array<{ sourceId: string, targetId: string, kind: string, reason: string, evidence: any }>} suggestions, each
  *   `{sourceId, targetId, kind, reason, evidence}` where `kind` is
  *   `dependsOn` or a RELATION_KINDS member and `reason` names the
  *   heuristic — stable, sorted output for UI and CLI.

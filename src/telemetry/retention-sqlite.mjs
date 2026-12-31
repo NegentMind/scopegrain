@@ -28,7 +28,7 @@ const REQUIRED_TABLES = ['sessions', 'turns', 'tool_calls'];
 
 function retentionError(code, message) {
   const error = new Error(message);
-  error.code = code;
+  /** @type {any} */ (error).code = code;
   return error;
 }
 
@@ -351,6 +351,9 @@ function requireSchema(db) {
  * writes nothing (no tables created, no rows deleted), with or without
  * a policy. Without a policy the plan is configured:false and empty.
  */
+/**
+ * @param {{ dbPath?: string, policy?: any, now?: any }} [options]
+ */
 export async function planSqliteRetention({ dbPath, policy, now } = {}) {
   if (typeof dbPath !== 'string' || dbPath === '') {
     throw retentionError('RETENTION_POLICY_INVALID', 'dbPath is required');
@@ -488,6 +491,10 @@ function deleteByIds(db, table, ids) {
  * transaction (any verification failure rolls back everything), then
  * an optional VACUum only when the caller asks for it explicitly.
  * The sessions aggregate is never deleted from.
+ */
+/**
+ * @param {{ dbPath?: string, policy?: any, now?: any, backupPath?: string | null,
+ *   vacuum?: boolean }} [options]
  */
 export async function applySqliteRetention({
   dbPath, policy, now, backupPath, vacuum = false,

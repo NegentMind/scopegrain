@@ -850,7 +850,7 @@ export async function cmdTask(sub, positional, flags, io) {
         // 2). Without --path the decision stays the degraded
         // action-only check, as before.
         pathCheck = gatePathCheck(ctx, task, String(flags['--path']));
-        check.pathCheck = pathCheck;
+        /** @type {any} */ (check).pathCheck = pathCheck;
         if (!pathCheck.inScope) decision = 'deny';
       }
       const reason = pathCheck !== null ? pathCheck.reason

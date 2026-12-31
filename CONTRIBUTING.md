@@ -206,9 +206,14 @@ Notes:
   that narrower scope.
 - `npm run lint:core` runs ESLint over `src/` with correctness rules only;
   it is not a formatter gate.
-- `npm run typecheck:core` runs `tsc -p tsconfig.core.json` over an
-  incremental allowlist. Expanding that allowlist is welcome, but do not
-  suppress findings with blanket `@ts-ignore`/`@ts-nocheck`.
+- `npm run typecheck:core` runs `tsc -p tsconfig.core.json` over all
+  `src/**/*.mjs` with `checkJs`, then `scripts/typecheck-strict-gate.mjs`
+  enforces the strict scope over the critical modules (journal, integrity,
+  locks, transition, tasks, evidence). Strict debt is tracked per file and
+  TS code in `scripts/typecheck-strict-baseline.json` and may only go down;
+  do not suppress findings with blanket `@ts-ignore`/`@ts-nocheck`. New
+  critical modules must be added to the baseline with
+  `node scripts/typecheck-strict-gate.mjs --update`.
 - `node scripts/generate-docs.mjs --check` is read-only. Use
   `node scripts/generate-docs.mjs` (or `npm run docs:generate`) after a
   public-surface change, then rerun `--check`.

@@ -14,6 +14,10 @@ import { hasManagedSection } from '../core/managed-section.mjs';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
+/**
+ * @param {any} ctx
+ * @param {{ host?: string, surface?: string, installRoot?: string }} [options]
+ */
 export function hostManifest(ctx, { host, surface, installRoot } = {}) {
   const plan = buildActivation(ctx, { host, surface, installRoot });
   const generated = [];

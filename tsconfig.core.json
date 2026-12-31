@@ -11,20 +11,19 @@
     "types": ["node"],
     "strict": false,
     "noImplicitAny": false,
+    "strictNullChecks": false,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "useUnknownInCatchVariables": false,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "forceConsistentCasingInFileNames": true
   },
   "include": [
-    "src/core/converge.mjs",
-    "src/core/evidence.mjs",
-    "src/core/errors.mjs",
-    "src/core/fsx.mjs",
-    "src/core/methodology.mjs",
-    "src/core/policy.mjs",
-    "src/core/transition.mjs",
-    "src/core/lifecycle.mjs",
-    "src/core/workflows.mjs",
-    "src/core/sessions.mjs"
+    "src/**/*.mjs"
   ]
 }

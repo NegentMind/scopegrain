@@ -73,7 +73,7 @@ jobs:
         run: node scripts/check-exceptions.mjs
       - name: Check product requirement IDs and evidence traceability
         run: node scripts/check-requirements.mjs
-      - name: Typecheck the core (incremental allowlist)
+      - name: Typecheck the core (all src + progressive strict gate)
         run: node scripts/verify-timing.mjs run --name "typecheck:core" -- npm run typecheck:core
       - name: Publish job timing summary (CI timing baseline, task 453)
         if: always()

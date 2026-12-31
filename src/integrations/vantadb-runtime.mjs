@@ -354,6 +354,10 @@ function extractArchive(execImpl, tarAbs, archiveAbs, destAbs) {
   }
 }
 
+/**
+ * @param {{ version: string, installRoot: string, platform?: NodeJS.Platform,
+ *   arch?: any, fetchImpl?: any, execImpl?: any, tarPath?: any }} options
+ */
 export async function ensureVantaDBBinary({
   version, installRoot, platform = process.platform, arch = process.arch,
   fetchImpl, execImpl, tarPath,
@@ -469,6 +473,10 @@ export function redactStderrTail(raw) {
     ? `…${flat.slice(-STDERR_REDACT_LIMIT)}` : flat;
 }
 
+/**
+ * @param {{ binaryPath: string, storagePath: string, timeoutMs?: number,
+ *   spawnImpl?: any, env?: NodeJS.ProcessEnv }} options
+ */
 export function createStdioMcpClient({
   binaryPath, storagePath, timeoutMs = DEFAULT_TIMEOUT_MS, spawnImpl, env,
 }) {
@@ -598,7 +606,7 @@ export function createStdioMcpClient({
         try { child.kill(); } catch { /* already dead */ }
         await new Promise((resolve) => {
           const t = setTimeout(resolve, 2000);
-          child.once('exit', () => { clearTimeout(t); resolve(); });
+          child.once('exit', () => { clearTimeout(t); resolve(undefined); });
         });
       }
     },
@@ -641,6 +649,9 @@ async function withMcpClient(cfg, timeoutMs, spawnImpl, fn) {
   }
 }
 
+/**
+ * @param {{ bound: any, cfg: any, limit?: number, timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function syncVantaDB({ bound, cfg, limit, timeoutMs, spawnImpl }) {
   const policy = loadJournalPolicy();
   const effectiveLimit = limit ?? policy.defaultPageSize;
@@ -660,6 +671,9 @@ export async function syncVantaDB({ bound, cfg, limit, timeoutMs, spawnImpl }) {
 // never touches the process — note that the memory_* read verbs
 // (get/search/recall/context) DO spawn the enrolled binary on every
 // call, so they are not local reads.
+/**
+ * @param {{ cfg: any, timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBProbe({ cfg, timeoutMs, spawnImpl }) {
   const result = await withMcpClient(cfg, timeoutMs, spawnImpl,
     async (client) => client.invoke({ name: 'capabilities', arguments: {} }));
@@ -696,6 +710,10 @@ export async function vantaDBProbe({ cfg, timeoutMs, spawnImpl }) {
 
 const TOOL_ARGS_BOUND = 65536;
 
+/**
+ * @param {{ cfg: any, name: string, arguments: any, timeoutMs?: number,
+ *   spawnImpl?: any }} options
+ */
 export async function callVantaDBTool({ cfg, name, arguments: args, timeoutMs, spawnImpl }) {
   if (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(name)) {
     throw err('VANTADB_INVALID_INPUT', 'tool name must be a bounded identifier');
@@ -727,6 +745,10 @@ const MAX_CONTEXT_TOP_K = 50;
 // ID. Projected journal events carry recordId verbatim in their payload,
 // so keyword search recovers every remote event for that record without
 // needing the local journal. Single stdio session; read-only.
+/**
+ * @param {{ cfg: any, recordId: string, topK?: number,
+ *   maxNamespaces?: number, timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBContext({ cfg, recordId, topK, maxNamespaces,
   timeoutMs, spawnImpl }) {
   if (typeof recordId !== 'string' || recordId.length < 8
@@ -813,6 +835,9 @@ function projectL3PersonaNamespace(identity) {
 // cross-session pool reads them; agent_id/team_id = VantaDB's default
 // isolation so scope=agent recall sees them. The curated `content` line
 // is a deterministic summary — the formal truth stays in sg-formal-v1-*.
+/**
+ * @param {{ bound: any, cfg: any, limit?: number, timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBDistill({ bound, cfg, limit, timeoutMs, spawnImpl }) {
   const policy = loadJournalPolicy();
   const page = limit === undefined ? policy.defaultPageSize : Number(limit);
@@ -887,6 +912,10 @@ const REINFORCE_OUTCOMES = ['used', 'corrected', 'unused'];
 // (used +0.05 / corrected,unused -0.10 server-side; derived records are
 // rejected by the engine). Lets the scopegrain outcome loop feed back
 // into L1 memory confidence.
+/**
+ * @param {{ cfg: any, namespace: string, key: string, outcome: string,
+ *   timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBReinforce({ cfg, namespace, key, outcome,
   timeoutMs, spawnImpl }) {
   if (typeof namespace !== 'string' || !namespace || namespace.length > 256
@@ -901,6 +930,10 @@ export async function vantaDBReinforce({ cfg, namespace, key, outcome,
     arguments: { namespace, key, outcome }, timeoutMs, spawnImpl });
 }
 
+/**
+ * @param {{ cfg: any, namespace: string, key: string, timeoutMs?: number,
+ *   spawnImpl?: any }} options
+ */
 export async function getVantaDBRecord({ cfg, namespace, key, timeoutMs, spawnImpl }) {
   if (typeof namespace !== 'string' || !namespace || namespace.length > 256
       || typeof key !== 'string' || !key || key.length > 512) {
@@ -955,6 +988,10 @@ function worklogSummary(log, entry) {
 // MemoryRecord per entry under the project-scope l1/sg-* namespace.
 // Idempotent: the key embeds a digest of the raw entry, so unchanged
 // entries report as skipped and re-runs converge without duplicates.
+/**
+ * @param {{ ctx: any, bound: any, cfg: any, limit?: number,
+ *   timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBSyncWorklogs({ ctx, bound, cfg, limit, timeoutMs,
   spawnImpl }) {
   const policy = loadJournalPolicy();
@@ -1048,6 +1085,10 @@ const CAPTURE_UUID_JSON_RE =
 // (which remains the sole authoritative store) and projects them
 // idempotently into VantaDB under l3/sg-persona-<projectHash>. Unproved or
 // drifted captures are never adopted and are reported in skippedUnproved.
+/**
+ * @param {{ ctx: any, bound: any, cfg: any, limit?: number, apply?: boolean,
+ *   timeoutMs?: number, spawnImpl?: any }} options
+ */
 export async function vantaDBSyncPersona({
   ctx, bound, cfg, limit, apply = false, timeoutMs, spawnImpl,
 }) {

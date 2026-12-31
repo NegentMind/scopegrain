@@ -273,6 +273,11 @@ export function compareReplay(baseline, replay) {
     new: count('new'), dropped: count('dropped') }, overall };
 }
 
+/**
+ * @param {any} ctx
+ * @param {any} fixture
+ * @param {{ baseline?: any }} [options]
+ */
 export async function replayEval(ctx, fixture, { baseline } = {}) {
   const cases = validateFixture(fixture);
   const results = [];

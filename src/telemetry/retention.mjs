@@ -45,7 +45,7 @@ const DAY_MS = 86400000;
 
 function policyError(message) {
   const error = new Error(message);
-  error.code = 'RETENTION_POLICY_INVALID';
+  /** @type {any} */ (error).code = 'RETENTION_POLICY_INVALID';
   return error;
 }
 
@@ -440,6 +440,9 @@ function parseNow(now) {
  * mutates nor deletes anything. `currentBytes` is optional; when given,
  * the plan reports budget pressure without changing the purge set.
  */
+/**
+ * @param {{ events?: any, policy?: any, now?: any, currentBytes?: any }} [options]
+ */
 export function planRetention({ events, policy, now, currentBytes } = {}) {
   const list = Array.isArray(events) ? events : [];
   const normalized = list.map(normalizeRetentionEvent);
@@ -507,6 +510,9 @@ export function planRetention({ events, policy, now, currentBytes } = {}) {
  * objects partitioned into kept/purged. Without a configured, verified
  * plan this is a no-op (kept = everything), which is the safe default
  * the adapters rely on before touching any store.
+ */
+/**
+ * @param {{ events?: any, plan?: any }} [options]
  */
 export function applyRetentionPlan({ events, plan } = {}) {
   const list = Array.isArray(events) ? events : [];

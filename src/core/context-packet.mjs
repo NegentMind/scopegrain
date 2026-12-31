@@ -169,6 +169,9 @@ const TASKS_BLOCKED_CAP = 20;
 // context window. Reserve output/host overhead first, then take a declared
 // fraction of what remains. Pure and fail-closed (INVALID_ARGS); only
 // invoked when a caller explicitly declares `contextWindowTokens`.
+/**
+ * @param {{ contextWindowTokens?: number, reserveTokens?: number, ratio?: number }} [options]
+ */
 export function usableTokenBudget({
   contextWindowTokens, reserveTokens = 2048, ratio = 0.6,
 } = {}) {
@@ -219,12 +222,16 @@ export function compressLogEntries(entries, maxEntries = 6) {
   };
 }
 
-// opts: { tail?: number, timeoutMs?: number, noVantadb?: boolean,
-//   noStructure?: boolean, structureDebounceMs?: number,
-//   explain?: boolean, fields?: string, compact?: boolean,
-//   tokenBudget?: number, contextWindowTokens?: number,
-//   reserveTokens?: number, budgetRatio?: number, compress?: boolean,
-//   catalogBudget?: { profile?: string, with?: string[], tokens?: number } }
+/**
+ * @param {any} ctx
+ * @param {{ tail?: number, timeoutMs?: number, noVantadb?: boolean,
+ *   noStructure?: boolean, structureDebounceMs?: number,
+ *   explain?: boolean, fields?: string, compact?: boolean,
+ *   tokenBudget?: number, contextWindowTokens?: number,
+ *   reserveTokens?: number, budgetRatio?: number, compress?: boolean,
+ *   outboxMaxAgeDays?: number, outboxWarnThreshold?: number,
+ *   catalogBudget?: { profile?: string, with?: string[], tokens?: number } | null }} [opts]
+ */
 export async function assembleContextPacket(ctx, opts = {}) {
   // Resolve the effective packet budget once: explicit tokenBudget wins;
   // otherwise a declared context window derives a usable budget. Both rules
@@ -404,6 +411,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
     personalBlock = { personal: { error: {
       code: e.code ?? 'INTERNAL', message: String(e.message ?? e) } } };
   }
+  /** @type {Record<string, any>} */
   const packet = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -854,6 +862,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
         const bytes = Math.max(0, current.bytes - removedBytes - 1);
         current = {
           estimatedTokens: Math.ceil(bytes / 4),
+          estimator: TOKEN_ESTIMATOR,
           bytes,
         };
       }
@@ -963,6 +972,11 @@ export async function assembleContextPacket(ctx, opts = {}) {
 // tokenEstimate, so the estimate figures never cover this block.
 // Unknown future keys degrade to a generic entry rather than going
 // undocumented.
+/**
+ * @param {any} ctx
+ * @param {any} packet
+ * @param {any} opts
+ */
 function explainPacket(ctx, packet, opts) {
   const sections = {};
   const push = (k, source, basis, notes = []) => {

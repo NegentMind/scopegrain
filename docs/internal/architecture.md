@@ -663,3 +663,31 @@ instalados no cambia: la deteccion de stale es un gate de auditoria, no una
 retraduccion masiva. Traduccion: [English](en/architecture.md).
 
 La frontera del core se impone además por lint (`no-restricted-imports` en `eslint.config.mjs` sobre `src/core/**`, con allowlists explícitas) y el test `tests/core-boundary-eslint.test.mjs`.
+
+### Verificacion de tipos (checkJs)
+
+`npm run typecheck:core` ejecuta `tsc -p tsconfig.core.json` sobre **todo**
+`src/**/*.mjs` con `allowJs` + `checkJs` (sin migrar a TypeScript) y despues
+el gate progresivo `scripts/typecheck-strict-gate.mjs`. El proyecto base
+mantiene activadas las flags estrictas seguras a nivel global
+(`strictFunctionTypes`, `strictBindCallApply`, `noImplicitThis`,
+`alwaysStrict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`); `strict`,
+`noImplicitAny`, `strictNullChecks` y `useUnknownInCatchVariables` siguen
+desactivadas globalmente porque el codigo JS legacy aun no las satisface.
+
+La fase estricta empieza por los modulos criticos (journal, integrity, locks,
+transition, tasks, evidence) en `tsconfig.core-strict.json` (`strict: true` +
+`noImplicitAny` + `strictNullChecks` + `strictPropertyInitialization` +
+`useUnknownInCatchVariables`). TypeScript no permite `strict` por archivo, asi
+que el proyecto estricto carga el grafo de dependencias y
+`scripts/typecheck-strict-gate.mjs` filtra los diagnosticos a los archivos del
+scope. La deuda estricta actual queda inventariada de forma explicita por
+archivo y codigo TS en `scripts/typecheck-strict-baseline.json`; el gate falla
+si un archivo critico nuevo no esta en el baseline o si un conteo aumenta, y
+solo permite que baje (regenerar con `--update` tras reducir deuda o anadir un
+modulo critico de forma intencional). `npm run typecheck:strict` ejecuta solo
+ese gate. `tests/typecheck-coverage.test.mjs` pinea que `tsconfig.core.json`
+cubra cada `.mjs` de `src` sin exclusiones, que el scope estricto incluya los
+modulos criticos y que el baseline cubra todo el scope. Los errores de
+tipado se corrigen con JSDoc/tipos reales, sin `@ts-ignore` masivo ni `any`
+generalizado.

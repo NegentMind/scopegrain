@@ -1317,6 +1317,10 @@ function gateInstalled(ctx, host, shell, risk) {
 // proposals; every other host remains documented-only with no fabrication.
 // `gateKind` keeps an executable hook apart from a declarative host policy:
 // only the first one actually asks `task gate` for a decision.
+/**
+ * @param {any} ctx
+ * @param {{ host: string, toolRisk?: any, shell?: string }} options
+ */
 export function gateProposal(ctx, { host, toolRisk, shell }) {
   if (!KNOWN_HOSTS.includes(host)) {
     throw err('UNKNOWN_HOST',

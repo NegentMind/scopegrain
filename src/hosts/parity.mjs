@@ -38,6 +38,10 @@ export function fileSource(content) {
   return html ? html[1] : null;
 }
 
+/**
+ * @param {any} ctx
+ * @param {{ hosts?: string[], installRoot?: string }} [options]
+ */
 export function hostParity(ctx, { hosts, installRoot } = {}) {
   const selected = hosts ?? ctx.config.hosts;
   if (!Array.isArray(selected)) {

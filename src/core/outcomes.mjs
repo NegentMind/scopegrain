@@ -59,7 +59,7 @@ export function prepareOutcomeEvidence(ctx, input) {
   if (b.issues.length > 0) {
     const e = err('OUTCOME_INVALID',
       `formal bindings are not healthy: ${b.issues[0].message}`);
-    e.issues = b.issues;
+    /** @type {any} */ (e).issues = b.issues;
     throw e;
   }
   const data = {
@@ -349,6 +349,10 @@ export function deriveTaskOutcome(ctx, taskId, opts = {}) {
 // task directory for legacy records; a task reachable through both is
 // derived once. Coverage 'unavailable' is reserved for tasks whose
 // record cannot even be read — such reads throw before reaching here.
+/**
+ * @param {any} ctx
+ * @param {{ tokenProvider?: any, includeArchived?: boolean }} [options]
+ */
 export function listTerminalTaskOutcomes(ctx,
     { tokenProvider, includeArchived = false } = {}) {
   const index = journalIndex(ctx);
