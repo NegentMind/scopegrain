@@ -3,10 +3,10 @@
 Documento de posicionamiento de producto (revisión 2026-12-31, alineada con
 las decisiones del owner del 2026-12-31: local-first de operador único +
 export opt-in, áreas opcionales, vista GitHub/Repo experimental oculta,
-informes unificados en report V2 y política solo máquina). Sin acceso a red
-en esta revisión: sintetiza solo documentos existentes del repositorio. No
-sustituye al [contrato del producto](product-contract.md) ni al [MVP](../mvp.md);
-fija la frase de posicionamiento y sus límites.
+informes unificados en report V2 y política solo máquina). Incluye revision
+de landscape con acceso web publico autorizado el 2026-12-31 (fuentes citadas
+abajo). No sustituye al [contrato del producto](product-contract.md) ni al
+[MVP](../mvp.md); fija la frase de posicionamiento y sus límites.
 
 ## Frase
 
@@ -58,44 +58,54 @@ continuar sin depender de la memoria de una conversacion.
 - **La guia de operador es la fuente unica** del camino de primera tarea
   ([OpenCode](../opencode-quickstart.md), [quickstart](../quickstart.md)).
 
-## Revision de landscape (solo documentos existentes)
+## Revision de landscape (con acceso web, consultado 2026-12-31)
 
-Sin acceso web en esta revision, el contraste se limita a lo ya registrado en
-el repositorio: [investigaciones](../research.md), [evaluaciones](mcp-http-eval.md),
-[distribucion de skills](skills-distribution-eval.md),
-[anclaje externo](external-anchoring-eval.md) y [ecosistema](ecosystem.md).
-La lectura coincide con el posicionamiento:
+Revision realizada con lectura web publica aprobada por el owner (sin login ni
+escritura externa). Fuentes consultadas el 2026-12-31 y afirmaciones que
+sostienen el posicionamiento:
 
-| Categoria vecina | Donde compite | Relacion con Scopegrain |
-|---|---|---|
-| Agentes de codigo (OpenCode y similares) | Ejecutar trabajo en el repositorio | Scopegrain es una capa encima; el agente sigue siendo el host |
-| Protocolo MCP | Exponer tools y recursos | Scopegrain expone su propio servidor MCP; no compite con el protocolo |
-| Memoria / RAG | Recordar y recuperar | Scopegrain guarda estado operativo contractual y continuidad; la memoria hibrida es opcional y esta congelada |
-| Orquestadores multi-agente | Repartir tareas entre agentes | Scopegrain fija planificador unico por defecto y justifica subagentes; no es un orquestador de modelos |
-| Gateways / proxy de modelos | Enrutar llamadas | Fuera de alcance: Scopegrain no llama modelos |
+- **Code execution with MCP** (Anthropic Engineering, 2025-11-04):
+  https://www.anthropic.com/engineering/code-execution-with-mcp . Confirma que
+  exponer muchas tools MCP como definiciones nativas consume contexto y que
+  ejecutar codigo contra MCP reduce el overhead de contexto (el articulo cita
+  hasta 98,7%). Scopegrain usa Code Mode de OpenCode por defecto, perfiles MCP
+  core/full y descubrimiento progresivo; no compite con el protocolo.
+- **A Gated Spec-Driven Workflow: An Audit-Trail Study of Coding-Agent Work**
+  (arXiv:2611.05094, 2026-11-03): https://arxiv.org/abs/2611.05094 . Estudia un
+  flujo SDD con aprobacion por etapa y reviewer/executor subagents, y senala
+  que casi todos los controles son instrucciones ejecutadas por el mismo
+  modelo que restringen. Refuerza el diferencial de Scopegrain: estado y
+  evidencia fuera del modelo, gates deterministas y journal auditable.
+- **6 Best Spec-Driven Development Tools for AI Coding in 2026** (Augment Code):
+  https://www.augmentcode.com/tools/best-spec-driven-development-tools .
+  Compara Augment Cosmos, Amazon Kiro, GitHub Spec Kit, OpenSpec, BMAD-METHOD y
+  Cursor rules; concluye que las specs estaticas derivan de la implementacion y
+  que la diferencia esta en el ciclo de vida y la orquestacion. Scopegrain no
+  es una herramienta SDD de un solo host: es la capa host-neutral de contrato,
+  evidencia y continuidad que esas herramientas no cubren por si solas.
+- **Best Memory Tooling for AI Coding Agents: A Developer Guide (2026)**
+  (Cognee, actualizado 2026-09-03):
+  https://www.cognee.ai/memory-tooling-ai-coding-agents . Describe memoria via
+  servidor MCP nativo (cognee, Mem0, Zep, Pieces) para contexto conversacional
+  y de codigo. Scopegrain guarda estado operativo contractual (tareas, gates,
+  evidencia, journal) y deja la memoria hibrida como opcional/congelada; no es
+  un almacen vectorial general.
 
-Cualquier decisión estratégica basada en comparativa externa requiere repetir
-el landscape con acceso web aprobado y fechar la evidencia (ver
-[public claims](public-claims-evidence.md)); esta nota es una síntesis interna
-fechada, **no una comparativa de mercado verificada**. Limitación declarada
-de esta revisión (2026-12-31): no hubo acceso a red, por lo que no se añadió
-ninguna comparativa nueva ni cifras de mercado; la tabla anterior solo
-contrasta categorías vecinas según documentos internos ya existentes.
+| Categoria vecina | Donde compite | Relacion con Scopegrain | Fuente |
+|---|---|---|---|
+| Agentes de codigo (OpenCode, Claude Code, Cursor y similares) | Ejecutar trabajo en el repositorio | Scopegrain es una capa encima; el agente sigue siendo el host | Revision 2026-12-31 y documentos internos |
+| Herramientas SDD (Spec Kit, Kiro, OpenSpec, BMAD, Cursor rules) | Convertir specs en plan/tareas | Scopegrain aporta gate, evidencia, journal y continuidad host-neutral; no fija un formato propietario de agente | Augment Code 2026; arXiv:2611.05094 |
+| Protocolo MCP / eficiencia de contexto | Exponer tools y recursos | Scopegrain expone su propio servidor MCP y usa Code Mode/perfiles; no compite con el protocolo | Anthropic Engineering 2025-11-04 |
+| Memoria / RAG | Recordar y recuperar contexto | Scopegrain guarda estado operativo contractual y continuidad; la memoria hibrida es opcional y esta congelada | Cognee 2026 |
+| Orquestadores multi-agente | Repartir tareas entre agentes | Scopegrain fija planificador unico por defecto, justifica subagentes y mantiene el contrato fuera del modelo | arXiv:2611.05094 |
+| Gateways / proxy de modelos | Enrutar llamadas | Fuera de alcance: Scopegrain no llama modelos | - |
 
-Criterio y fecha de la próxima revisión externa: **antes de 2027-03-31** o
-antes si cambia el anfitrión soportado, el tier de un host, la evidencia de
-pilotos o el posicionamiento local-first/export. La revisión debe registrar
-bajo `.scopegrain/` (no como historial en este documento):
-
-- fecha y autor de la revisión, ventana de acceso web aprobada y consultas
-  ejecutadas;
-- fuentes primarias citadas por URL y fecha de consulta para cada afirmación
-  de comparativa (al menos: agentes de código, MCP, memoria/RAG,
-  orquestadores, gateways de modelos);
-- qué afirmaciones de esta tabla se confirman, se corrigen o se retiran, y
-  evidencia enlazada en [public claims](public-claims-evidence.md);
-- checklist de verificación: sin comparativa inventada, cada fila con fuente
-  verificable, y enlaces internos/ES-EN revisados.
+Esta comparativa es una sintesis cualitativa de fuentes publicas consultadas
+el 2026-12-31; no incluye cifras de mercado ni afirmaciones de superioridad no
+demostradas. Las afirmaciones publicas se contrastan con evidencia en
+[public claims](public-claims-evidence.md). Proxima revision externa:
+**antes de 2027-03-31** o antes si cambia el anfitrion soportado, su tier, la
+evidencia de pilotos o el posicionamiento local-first/export;
 
 ## Revisión periódica de evidencia
 

@@ -4,8 +4,8 @@
 Product positioning document (2026-12-31 revision, aligned with the owner
 decisions of 2026-12-31: local-first single-operator + opt-in export, optional
 areas, hidden experimental GitHub/Repo view, unified reports in report V2 and
-machine-only policy). No network access in this revision: it synthesizes only
-existing repository documents. It does not replace the
+machine-only policy). Includes a landscape review with owner-approved public
+web access on 2026-12-31 (sources cited below). It does not replace the
 [product contract](product-contract.md) or the [MVP](../../en/mvp.md); it fixes the
 positioning statement and its limits.
 
@@ -58,42 +58,54 @@ without depending on one conversation's memory.
 - **The operator guide is the single source** for the first-task path
   ([OpenCode](../../en/opencode-quickstart.md), [quickstart](../../en/quickstart.md)).
 
-## Landscape review (existing documents only)
+## Landscape review (with web access, consulted 2026-12-31)
 
-With no web access in this revision, the contrast is limited to what is
-already recorded in the repository: [research](../../en/research.md),
-[evaluations](mcp-http-eval.md), [skills distribution](skills-distribution-eval.md),
-[external anchoring](external-anchoring-eval.md) and [ecosystem](ecosystem.md).
-The reading matches the positioning:
+Revision performed with owner-approved public web reading (no login, no
+external writes). Sources consulted on 2026-12-31 and claims supporting the
+positioning:
 
-| Neighbouring category | Where it competes | Relation to Scopegrain |
-|---|---|---|
-| Coding agents (OpenCode and similar) | Executing work in the repository | Scopegrain is a layer on top; the agent remains the host |
-| MCP protocol | Exposing tools and resources | Scopegrain exposes its own MCP server; it does not compete with the protocol |
-| Memory / RAG | Remembering and retrieving | Scopegrain stores contractual operational state and continuity; hybrid memory is optional and frozen |
-| Multi-agent orchestrators | Splitting tasks across agents | Scopegrain defaults to a single planner and justifies subagents; it is not a model orchestrator |
-| Gateways / model proxies | Routing calls | Out of scope: Scopegrain calls no models |
+- **Code execution with MCP** (Anthropic Engineering, 2025-11-04):
+  https://www.anthropic.com/engineering/code-execution-with-mcp . Confirms that
+  exposing many MCP tools as native definitions consumes context and that code
+  execution against MCP reduces context overhead (the article cites up to
+  98.7%). Scopegrain uses OpenCode Code Mode by default, core/full MCP profiles
+  and progressive discovery; it does not compete with the protocol.
+- **A Gated Spec-Driven Workflow: An Audit-Trail Study of Coding-Agent Work**
+  (arXiv:2611.05094, 2026-11-03): https://arxiv.org/abs/2611.05094 . Studies an
+  SDD workflow with stage approval and reviewer/executor subagents, and notes
+  that almost every control is an instruction carried out by the same model it
+  constrains. Reinforces Scopegrain's differentiator: state and evidence
+  outside the model, deterministic gates and an auditable journal.
+- **6 Best Spec-Driven Development Tools for AI Coding in 2026** (Augment Code):
+  https://www.augmentcode.com/tools/best-spec-driven-development-tools .
+  Compares Augment Cosmos, Amazon Kiro, GitHub Spec Kit, OpenSpec, BMAD-METHOD
+  and Cursor rules; concludes static specs drift from implementation and the
+  difference is spec lifecycle and orchestration. Scopegrain is not a
+  single-host SDD tool: it is the host-neutral layer for contract, evidence and
+  continuity those tools do not cover by themselves.
+- **Best Memory Tooling for AI Coding Agents: A Developer Guide (2026)**
+  (Cognee, updated 2026-09-03):
+  https://www.cognee.ai/memory-tooling-ai-coding-agents . Describes memory via
+  native MCP servers (cognee, Mem0, Zep, Pieces) for conversational and code
+  context. Scopegrain stores contractual operational state (tasks, gates,
+  evidence, journal) and keeps hybrid memory optional/frozen; it is not a
+  general vector store.
 
-Any strategic decision based on an external comparison requires repeating the
-landscape with approved web access and dating the evidence (see
-[public claims](public-claims-evidence.md)); this note is a dated internal
-synthesis, **not a verified market comparison**. Declared limitation of this
-revision (2026-12-31): there was no network access, so no new comparison or
-market figures were added; the table above only contrasts neighbouring
-categories from existing internal documents.
+| Neighbouring category | Where it competes | Relation to Scopegrain | Source |
+|---|---|---|---|
+| Coding agents (OpenCode, Claude Code, Cursor and similar) | Executing work in the repository | Scopegrain is a layer on top; the agent remains the host | 2026-12-31 review and internal documents |
+| SDD tools (Spec Kit, Kiro, OpenSpec, BMAD, Cursor rules) | Turning specs into plan/tasks | Scopegrain adds host-neutral gate, evidence, journal and continuity; it fixes no proprietary agent format | Augment Code 2026; arXiv:2611.05094 |
+| MCP protocol / context efficiency | Exposing tools and resources | Scopegrain exposes its own MCP server and uses Code Mode/profiles; it does not compete with the protocol | Anthropic Engineering 2025-11-04 |
+| Memory / RAG | Remembering and retrieving context | Scopegrain stores contractual operational state and continuity; hybrid memory is optional and frozen | Cognee 2026 |
+| Multi-agent orchestrators | Splitting tasks across agents | Scopegrain defaults to a single planner, justifies subagents and keeps the contract outside the model | arXiv:2611.05094 |
+| Gateways / model proxies | Routing calls | Out of scope: Scopegrain calls no models | - |
 
-Next external review criterion and date: **before 2027-03-31**, or earlier if
-the supported host, a host tier, pilot evidence or the local-first/export
-positioning changes. The review must record under `.scopegrain/` (not as this
-document's history):
-
-- review date and author, approved web-access window and executed queries;
-- primary sources cited by URL and consultation date for each comparison claim
-  (at least: coding agents, MCP, memory/RAG, orchestrators, model gateways);
-- which claims in this table are confirmed, corrected or withdrawn, with
-  linked evidence in [public claims](public-claims-evidence.md);
-- verification checklist: no invented comparison, every row with a verifiable
-  source, internal ES/EN links reviewed.
+This comparison is a qualitative synthesis of public sources consulted on
+2026-12-31; it includes no market figures or unproven superiority claims.
+Public claims are checked against evidence in
+[public claims](public-claims-evidence.md). Next external review: **before
+2027-03-31**, or earlier if the supported host, its tier, pilot evidence or
+the local-first/export positioning changes.
 
 ## Periodic evidence review
 
