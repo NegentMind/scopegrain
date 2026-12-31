@@ -47,12 +47,16 @@ test('--version / -v / -V returns package version and -h returns help', async ()
   }
   const ioH = fakeIO();
   assert.equal(await run(['-h'], ioH), 0);
-  assert.ok(lastJson(ioH).commands.length >= 8);
+  assert.equal(lastJson(ioH).mode, 'brief');
+  assert.ok(lastJson(ioH).families.length >= 8);
+  const ioFull = fakeIO();
+  assert.equal(await run(['-h', '--full'], ioFull), 0);
+  assert.ok(lastJson(ioFull).commands.length >= 8);
 });
 
 test('--help lists commands; unknown commands and flags fail', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = lastJson(io);
   assert.ok(help.commands.length >= 8);
   const io2 = fakeIO();

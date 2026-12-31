@@ -303,10 +303,12 @@ its `budget` (`mode`, `maxEstimatedTokens`, `estimator`):
 | `scopegrain <verb> --help --full` | 1500 | All of the above plus `requiredFlags`, `flagDetails`, `inputSchema`, `example`, `exitCodes`, `output` and `notes` |
 | `scopegrain <family> --help` (brief) | 300 | `family`, `mode`, `usage`, `description`, `count`, `subcommandNames`, `budget`, `hint` |
 | `scopegrain <family> --help --full` | 4000 | All of the above plus `subcommands`/`commands` with the family's enriched entries |
+| `scopegrain --help` (global brief) | 800 | `mode`, `usage`, `commandCount`, `familyCount`, `families`, `budget`, `hint` |
+| `scopegrain --help --full` (global) | 20000 | Complete verb table, `notes`, `dailyFavorites`, `intentions`, `advancedCommands` |
 
-The global `scopegrain --help` keeps the complete verb table and guide
-sections; it is not bounded by these budgets. Tests pin the size and
-that the ES/EN documentation declares the same limits.
+The global `scopegrain --help` follows the same brief-by-default contract;
+`--full` returns the complete table and guide sections. Tests pin the size
+and that the ES/EN documentation declares the same limits.
 
 ## Lifecycle
 

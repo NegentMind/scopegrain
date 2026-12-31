@@ -77,7 +77,7 @@ function noteInput(f, overrides = {}) {
 }
 
 test('capture help lists exactly the authored grouped usages', async () => {
-  const result = await call(['--help']);
+  const result = await call(['--help', '--full']);
   assert.equal(result.code, 0);
   const usages = result.output.commands.map((command) => command.command);
   assert.ok(usages.includes(

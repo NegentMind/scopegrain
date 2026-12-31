@@ -312,9 +312,11 @@ indentado) y cada payload declara su `budget` (`mode`,
 | `scopegrain <verbo> --help --full` | 1500 | Todo lo anterior mas `requiredFlags`, `flagDetails`, `inputSchema`, `example`, `exitCodes`, `output` y `notes` |
 | `scopegrain <familia> --help` (breve) | 300 | `family`, `mode`, `usage`, `description`, `count`, `subcommandNames`, `budget`, `hint` |
 | `scopegrain <familia> --help --full` | 4000 | Todo lo anterior mas `subcommands`/`commands` con las entradas enriquecidas de la familia |
+| `scopegrain --help` (breve global) | 800 | `mode`, `usage`, `commandCount`, `familyCount`, `families`, `budget`, `hint` |
+| `scopegrain --help --full` (global) | 20000 | Tabla completa de verbos, `notes`, `dailyFavorites`, `intentions`, `advancedCommands` |
 
-La ayuda global `scopegrain --help` conserva la tabla completa de verbos
-y las secciones de guia; no esta acotada por estos presupuestos. Los
+La ayuda global `scopegrain --help` sigue el mismo contrato breve por
+defecto; `--full` devuelve la tabla completa y las secciones de guia. Los
 tests fijan tamano y que la documentacion ES/EN declare los mismos
 limites.
 

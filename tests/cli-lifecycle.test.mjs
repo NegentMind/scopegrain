@@ -74,7 +74,7 @@ function tree(dir) {
 // ---------- help surface ----------
 
 test('help lists the new wave-2 commands with exact usages', async () => {
-  const result = await call(['--help']);
+  const result = await call(['--help', '--full']);
   assert.equal(result.code, 0);
   const usages = result.output.commands.map((command) => command.command);
   for (const usage of [

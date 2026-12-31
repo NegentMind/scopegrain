@@ -1,5 +1,7 @@
 # Quickstart: de cero a primera tarea cerrada
 
+Los comandos siguientes funcionan en bash/zsh y PowerShell 7+; en Windows usa `node ./bin/scopegrain.mjs` o el shim `scopegrain` enlazado.
+
 Objetivo medible: **menos de 10 minutos** desde la instalación hasta una
 primera tarea en `CLOSE` con evidencia verificable.
 
@@ -23,7 +25,7 @@ Hay dos directorios, con roles distintos. No los confundas:
 - **Destino** = el proyecto del usuario donde vas a trabajar (donde correrá
   `scopegrain init` en el paso 2). Ahí **no** se instala nada de Scopegrain.
 
-```powershell
+```bash
 git clone https://github.com/NegentMind/scopegrain.git   # solo la primera vez
 cd scopegrain                                             # ORIGEN
 node --version                                            # esperado: v22 o superior
@@ -44,12 +46,12 @@ scopegrain --version                                      # esperado: version 0.
 > paquetes y no crea ningún archivo de Scopegrain, y `npm link` falla sin
 > manifiesto. Toda la instalación ocurre en el origen.
 
-Sin `npm link`, usa `node .\bin\scopegrain.mjs` en todos los comandos
+Sin `npm link`, usa `node ./bin/scopegrain.mjs` en todos los comandos
 (equivalente al binario enlazado), desde la raíz del origen.
 
 ### 2. Inicializar con consentimiento de hooks
 
-```powershell
+```bash
 scopegrain init --project . --defaults --install-hooks --apply
 ```
 
@@ -64,7 +66,7 @@ scopegrain init --project . --defaults --install-hooks --apply
 
 Comprueba el estado:
 
-```powershell
+```bash
 scopegrain doctor --project .
 ```
 
@@ -77,7 +79,7 @@ el flujo ligero de tareas de este quickstart y necesario antes de registros
 owned (`capture`, `specification`, `design`, `outcome`), savepoints u
 operaciones de journal:
 
-```powershell
+```bash
 scopegrain workspace init --project . --apply
 ```
 
@@ -90,7 +92,7 @@ en `.scopegrain/config.json` (por defecto el visor tiene 18 vistas).
 
 ### 3. Abrir el visor
 
-```powershell
+```bash
 scopegrain view --project .
 ```
 
@@ -187,7 +189,7 @@ revalida (todos los checks en `pass` y `verdict:"approve"`). Adjunta
 siempre verificación y review juntos en el mismo fichero: una
 verificación nueva sin review anula la review previa.
 
-```powershell
+```bash
 scopegrain task create --project . --input task.json --apply
 scopegrain task transition --project . <UUID> ACT --revision 0 --apply
 scopegrain task transition --project . <UUID> VERIFY --revision 1 --evidence evidence.json --apply
@@ -234,7 +236,7 @@ grabación (los mismos comandos; observado el 2026-12-14):
 
 ## Si algo falla
 
-```powershell
+```bash
 scopegrain doctor --project .
 ```
 

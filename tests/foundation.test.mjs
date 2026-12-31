@@ -297,7 +297,7 @@ test('both entrypoints delegate to the shared CLI and preserve package metadata'
     assert.match(content, /process\.exitCode = await cli\.run\(process\.argv\.slice\(2\), cli\.defaultIO\(\)\)/);
   }
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = JSON.parse(io.out.stdout[0]);
   assert.ok(help.usage.startsWith('scopegrain '));
   assert.ok(help.notes.some((note) => note.includes('scopegrain')));

@@ -179,7 +179,7 @@ test('verify run --evidence is a documented preview/apply exception', async () =
     assert.equal(doc.verification.schemaVersion, 2);
     // The exception is visibly documented in the CLI notes.
     const helpIo = fakeIO();
-    assert.equal(await run(['--help'], helpIo), 0);
+    assert.equal(await run(['--help', '--full'], helpIo), 0);
     const help = lastJson(helpIo);
     assert.ok(help.notes.some((n) => n.includes('--evidence')
       && n.includes('excepcion') || (n.includes('documented preview/apply')

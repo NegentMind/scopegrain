@@ -1,6 +1,8 @@
 <!-- translated-from: docs/quickstart.md @ 2026-12-31 -->
 # Quickstart: from zero to the first closed task
 
+Commands below work in bash/zsh and PowerShell 7+; on Windows use forward-slash `node ./bin/scopegrain.mjs` or the linked `scopegrain` shim.
+
 Measurable goal: **under 10 minutes** from installation to a first task
 in `CLOSE` with verifiable evidence.
 
@@ -25,7 +27,7 @@ There are two directories, with distinct roles. Do not confuse them:
   `scopegrain init` runs in step 2). Nothing of Scopegrain is installed
   there.
 
-```powershell
+```bash
 git clone https://github.com/NegentMind/scopegrain.git   # first time only
 cd scopegrain                                             # ORIGIN
 node --version                                            # expected: v22 or later
@@ -47,12 +49,12 @@ scopegrain --version                                      # expected: version 0.
 > `npm link` fails without a manifest. All installation happens in the
 > origin.
 
-Without `npm link`, use `node .\bin\scopegrain.mjs` for every command
+Without `npm link`, use `node ./bin/scopegrain.mjs` for every command
 (equivalent to the linked binary), from the origin root.
 
 ### 2. Initialize with hook consent
 
-```powershell
+```bash
 scopegrain init --project . --defaults --install-hooks --apply
 ```
 
@@ -68,7 +70,7 @@ scopegrain init --project . --defaults --install-hooks --apply
 
 Check the state:
 
-```powershell
+```bash
 scopegrain doctor --project .
 ```
 
@@ -81,7 +83,7 @@ for this quickstart's lightweight task flow and required before owned
 records (`capture`, `specification`, `design`, `outcome`), savepoints or
 journal operations:
 
-```powershell
+```bash
 scopegrain workspace init --project . --apply
 ```
 
@@ -94,7 +96,7 @@ hidden unless you set `experimental.viewer.repo: true` in
 
 ### 3. Open the viewer
 
-```powershell
+```bash
 scopegrain view --project .
 ```
 
@@ -190,7 +192,7 @@ them (every check `pass` and `verdict:"approve"`). Always attach
 verification and review together in the same file: new verification
 without review voids any previous review.
 
-```powershell
+```bash
 scopegrain task create --project . --input task.json --apply
 scopegrain task transition --project . <UUID> ACT --revision 0 --apply
 scopegrain task transition --project . <UUID> VERIFY --revision 1 --evidence evidence.json --apply
@@ -237,7 +239,7 @@ recording (same commands; observed on 2026-12-14):
 
 ## If something fails
 
-```powershell
+```bash
 scopegrain doctor --project .
 ```
 

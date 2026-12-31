@@ -352,7 +352,7 @@ export async function run(argv, io) {
       return 0;
     }
     if (argv.length === 1 && argv[0] === '-h') {
-      io.stdout(JSON.stringify(helpResult(), null, 2));
+      io.stdout(JSON.stringify(helpResult({ full: false }), null, 2));
       return 0;
     }
     const { flags, positional, unknownFlags } = parseArgs(argv);
@@ -361,7 +361,7 @@ export async function run(argv, io) {
     }
     if (positional.length === 0 || positional[0] === 'help') {
       if (unknownFlags.length > 0 && positional[0] !== 'help') throw unknownFlags[0];
-      io.stdout(JSON.stringify(positional[0] === 'help' ? intentionHelpResult(positional.slice(1)) : helpResult(), null, 2));
+      io.stdout(JSON.stringify(positional[0] === 'help' ? intentionHelpResult(positional.slice(1)) : helpResult({ full: flags['--full'] === true }), null, 2));
       return 0;
     }
     if (flags['--project'] === '') {
@@ -411,7 +411,7 @@ export async function run(argv, io) {
       if (flags['--help']) {
         io.stdout(JSON.stringify(FAMILIES.has(positional[0])
           ? familyHelpResult(positional[0], { full: flags['--full'] === true })
-          : helpResult(), null, 2));
+          : helpResult({ full: flags['--full'] === true }), null, 2));
         return 0;
       }
       const family = FAMILIES.get(positional[0]);

@@ -50,7 +50,7 @@ function noteFile(f, overrides = {}) {
 test('note CLI: help, preview read-only, apply proves, show/list/search/links', async () => {
   const f = fixture();
   try {
-    const help = await call(['--help']);
+    const help = await call(['--help', '--full']);
     assert.equal(help.code, 0);
     const usages = help.output.commands.map((c) => c.command);
     for (const expected of [

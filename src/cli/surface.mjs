@@ -1447,6 +1447,8 @@ export const HELP_BUDGETS = Object.freeze({
   briefFamily: 300,
   fullVerb: 1500,
   fullFamily: 4000,
+  briefGlobal: 800,
+  fullGlobal: 20000,
 });
 
 function helpBudget(mode, maxEstimatedTokens) {
@@ -1564,9 +1566,26 @@ export function familyHelpResult(family, opts = {}) {
   };
 }
 
-export function helpResult() {
+export function helpResult(opts = {}) {
+  const full = opts?.full === true;
+  if (!full) {
+    const families = [...new Set(Object.keys(COMMAND_SPECS)
+      .filter((key) => key.includes(' '))
+      .map((key) => key.split(' ')[0]))].sort();
+    return {
+      mode: 'brief',
+      usage: 'scopegrain <command> [options]  |  scopegrain --help  |  scopegrain help [words...]  |  scopegrain <command> --help',
+      commandCount: Object.keys(COMMAND_SPECS).length,
+      familyCount: families.length,
+      families,
+      budget: helpBudget('brief', HELP_BUDGETS.briefGlobal),
+      hint: "brief global help (default): run 'scopegrain --help --full' for the complete command table, notes, daily favorites and intentions; run 'scopegrain help [words...]' for the intention guide",
+    };
+  }
   return {
+    mode: 'full',
     usage: 'scopegrain <command> [options]  |  scopegrain --help  |  scopegrain help [words...]  |  scopegrain <command> --help',
+    budget: helpBudget('full', HELP_BUDGETS.fullGlobal),
     commands: Object.entries(COMMAND_SPECS).map(([name, c]) => ({
       command: c.usage,
       description: describeCommand(name),

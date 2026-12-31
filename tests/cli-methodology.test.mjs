@@ -165,7 +165,7 @@ async function advance(f, task, to, evidence) {
 
 test('C2-E help exposes exact eleven usages, JSON task usage and notes', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = JSON.parse(io.out.stdout[0]);
   const usages = help.commands.map((c) => c.command);
   for (const usage of [...USAGES, TASK_USAGE]) assert.ok(usages.includes(usage), usage);

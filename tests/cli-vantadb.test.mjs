@@ -47,7 +47,7 @@ function tree(dir) {
 }
 
 test('help lists exactly the authored vantadb usages', async () => {
-  const result = await call(['--help']);
+  const result = await call(['--help', '--full']);
   assert.equal(result.code, 0);
   const usages = result.output.commands.map((command) => command.command);
   assert.ok(usages.includes('vantadb setup --project PATH [--version X] [--storage PATH] [--binary PATH] [--install-dir DIR] [--apply]'));

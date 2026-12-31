@@ -239,7 +239,7 @@ test('journal compact and vantadb sync are dry-run by default', async () => {
 // FIND-034 — help output documents intake.mode and the gating matrix.
 test('help notes document intake.mode and --apply gating', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = JSON.parse(io.out.stdout.at(-1));
   const notes = help.notes.join('\n');
   assert.match(notes, /intake\.mode \(off\|capture\|suggest\|auto\)/);

@@ -23,6 +23,8 @@ test('help budgets are exported, documented and estimator-consistent', async () 
     briefFamily: 300,
     fullVerb: 1500,
     fullFamily: 4000,
+    briefGlobal: 800,
+    fullGlobal: 20000,
   });
   for (const rel of ['docs/cli-reference.md', 'docs/en/cli-reference.md']) {
     const doc = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -110,3 +112,27 @@ test('--brief is the explicit default; --brief with --full is INVALID_ARGS',
     assert.equal(err.code, 'INVALID_ARGS');
     assert.match(err.message, /--brief and --full are mutually exclusive/);
   });
+
+test('global --help is brief by default and --full returns the complete table', async () => {
+  const briefIo = fakeIO();
+  assert.equal(await run(['--help'], briefIo), 0);
+  const brief = lastJson(briefIo);
+  assert.equal(brief.mode, 'brief');
+  assert.equal(brief.budget.maxEstimatedTokens, HELP_BUDGETS.briefGlobal);
+  assert.ok(Array.isArray(brief.families));
+  assert.equal(brief.commands, undefined);
+  assert.ok(prettyTokens(brief) <= HELP_BUDGETS.briefGlobal,
+    `brief global help ${prettyTokens(brief)} exceeds ${HELP_BUDGETS.briefGlobal}`);
+
+  const fullIo = fakeIO();
+  assert.equal(await run(['--help', '--full'], fullIo), 0);
+  const full = lastJson(fullIo);
+  assert.equal(full.mode, 'full');
+  assert.equal(full.budget.maxEstimatedTokens, HELP_BUDGETS.fullGlobal);
+  assert.ok(Array.isArray(full.commands) && full.commands.length > 0);
+  assert.ok(prettyTokens(full) <= HELP_BUDGETS.fullGlobal,
+    `full global help ${prettyTokens(full)} exceeds ${HELP_BUDGETS.fullGlobal}`);
+
+  const bad = fakeIO();
+  assert.equal(await run(['--help', '--brief', '--full'], bad), 2);
+});

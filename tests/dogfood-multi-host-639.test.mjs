@@ -117,7 +117,7 @@ async function cli(args) {
 
 test('639 gap pins: CLI has no AgentShield/security-scan verb', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const usages = JSON.parse(io.out.stdout.at(-1)).commands
     .map((c) => c.command).join('\n');
   assert.ok(!/agentshield/i.test(usages),

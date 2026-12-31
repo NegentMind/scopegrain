@@ -29,7 +29,7 @@ const aliasOf = (id) => manifest.aliases
   .find((a) => a.kind === 'reference' && a.id === id);
 const DOCS = [
   {
-    file: ['docs', 'legacy-references-mapping.md'],
+    file: ['docs', 'internal', 'legacy-references-mapping.md'],
     mapping: '## Tabla de mapeo',
     selection: '## Selección por tipo de tarea o acción',
     discarded: '## Candidatas descartadas',
@@ -37,7 +37,7 @@ const DOCS = [
     none: '(sin consumidor declarado)',
   },
   {
-    file: ['docs', 'en', 'legacy-references-mapping.md'],
+    file: ['docs', 'internal', 'en', 'legacy-references-mapping.md'],
     mapping: '## Mapping table',
     selection: '## Selection by task or action',
     discarded: '## Discarded candidates',

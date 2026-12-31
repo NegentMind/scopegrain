@@ -381,7 +381,7 @@ test('view walks to the next free port; explicit --port fails fast', async () =>
 
 test('--help usages cover the new flags and log names', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const usages = lastJson(io).commands.map((c) => c.command);
   for (const u of [
     'memory list --project PATH --log lessons|outcomes|progress|goals|activity|gate-decisions [--tail N]',

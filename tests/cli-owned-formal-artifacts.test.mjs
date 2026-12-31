@@ -138,7 +138,7 @@ function scope(f, areaIds = [f.a, f.b]) {
 }
 
 test('help exposes exactly four owned formal usages and separate opt-in notes', async () => {
-  const help = await call(['--help']);
+  const help = await call(['--help', '--full']);
   assert.deepEqual(help.commands.filter((c) => /^(design|outcome) /.test(c.command))
     .map((c) => c.command), [
     'design create --project PATH --input FILE [--owned] [--apply]',

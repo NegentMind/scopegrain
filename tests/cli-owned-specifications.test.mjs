@@ -133,7 +133,7 @@ function read(f, rel) {
 }
 
 test('help has exactly the specification usages, exact note and unchanged capture usages', async () => {
-  const help = await call(['--help']);
+  const help = await call(['--help', '--full']);
   assert.deepEqual(help.commands.filter((c) => c.command.startsWith('specification '))
     .map((c) => c.command), [
     'specification clarify --project PATH --input FILE [--apply]',

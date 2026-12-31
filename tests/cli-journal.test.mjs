@@ -126,7 +126,7 @@ test('journal checkpoint previews without writing; --apply seals the head', asyn
 });
 
 test('journal help lists exactly the authored grouped usages', async () => {
-  const result = await call(['--help']);
+  const result = await call(['--help', '--full']);
   assert.equal(result.code, 0);
   const usages = result.output.commands.map((command) => command.command);
   assert.ok(usages.includes('journal list --project PATH [--config REL] [--since-sequence N] [--limit N]'));
@@ -269,7 +269,7 @@ test('journal legal-hold place/list/release gate compact through the CLI (task 6
     const actor = ['--owner', 'owner', '--reference', 'case-680'];
 
     // Help surfaces the three verbs with their exact usages.
-    const help = await call(['--help']);
+    const help = await call(['--help', '--full']);
     assert.equal(help.code, 0);
     const usages = help.output.commands.map((c) => c.command);
     assert.ok(usages.includes('journal legal-hold place OPERATION --project PATH [--config REL] --owner TEXT --reference REF --reason TEXT [--apply]'));

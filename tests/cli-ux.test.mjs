@@ -59,13 +59,13 @@ test('per-command --help and -h print the command entry', async () => {
   }
   // Unknown command + --help falls back to the global table.
   const io = fakeIO();
-  assert.equal(await run(['frobnicate', '--help'], io), 0);
+  assert.equal(await run(['frobnicate', '--help', '--full'], io), 0);
   assert.ok(Array.isArray(lastJson(io).commands));
 });
 
 test('global help carries real family descriptions, not echo names', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = lastJson(io);
   const byUsage = new Map(help.commands.map((c) => [c.command, c.description]));
   assert.equal(
@@ -407,7 +407,7 @@ test('a family without a subcommand lists its subcommands', async () => {
   }
   // Unknown command + --help keeps the documented global-table fallback.
   const fallback = fakeIO();
-  assert.equal(await run(['frobnicate', '--help'], fallback), 0);
+  assert.equal(await run(['frobnicate', '--help', '--full'], fallback), 0);
   assert.ok(Array.isArray(lastJson(fallback).commands));
   assert.equal(lastJson(fallback).commands.length,
     Object.keys(COMMAND_SPECS).length);
@@ -568,7 +568,7 @@ test('advanced marks plumbing/expert verbs and stays visible, never hidden', asy
 
 test('full --help list matches COMMAND_SPECS exactly; guide sections are additive', async () => {
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const help = lastJson(io);
   assert.equal(help.commands.length, Object.keys(COMMAND_SPECS).length);
   assert.deepEqual(help.commands.map((c) => c.command),
@@ -621,7 +621,7 @@ test('workspace show/init/register carry distinct honest descriptions', async ()
     assert.equal(lastJson(io).description, expected, JSON.stringify(args));
   }
   const io = fakeIO();
-  assert.equal(await run(['--help'], io), 0);
+  assert.equal(await run(['--help', '--full'], io), 0);
   const byUsage = new Map(lastJson(io).commands
     .map((c) => [c.command, c.description]));
   assert.equal(byUsage.get(COMMAND_SPECS['workspace show'].usage), show);
