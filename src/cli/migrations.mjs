@@ -4,7 +4,7 @@
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import {
-  decimalInt, projectFlag, readInputFile, requireFlag,
+  decimalInt, projectFlag, readJsonInput, requireFlag,
 } from './args.mjs';
 
 export async function cmdMigration(sub, positional, flags) {
@@ -24,7 +24,7 @@ export async function cmdMigration(sub, positional, flags) {
   if (sub === 'list') return inspectMigrations(ctx, bound);
   if (sub === 'show') return inspectMigration(ctx, bound, positional[0]);
   if (sub === 'create') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'migration create input');
+    const input = readJsonInput(flags, 'migration create input');
     if (flags['--apply']) return createMigration(ctx, bound, input);
     const prepared = prepareMigrationCreate(ctx, bound, input);
     let files;

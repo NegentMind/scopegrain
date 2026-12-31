@@ -81,8 +81,12 @@ test('operation descriptors carry typed request + retryable errors', async () =>
     assert.ok(writeOps.length > 0);
     for (const o of writeOps) {
       const codes = o.errors.map((e) => e.code);
-      assert.ok(codes.includes('CAS_MISMATCH'));
-      assert.ok(o.errors.find((e) => e.code === 'CAS_MISMATCH').retryable);
+      // Descriptor codes come from the live taxonomy: non-emitted CAS_MISMATCH
+      // is gone; live REVISION_MISMATCH is declared retryable.
+      assert.ok(!codes.includes('CAS_MISMATCH'));
+      assert.ok(!codes.includes('FORBIDDEN_PATH'));
+      assert.ok(codes.includes('REVISION_MISMATCH'));
+      assert.ok(o.errors.find((e) => e.code === 'REVISION_MISMATCH').retryable);
       assert.ok(!o.errors.find((e) => e.code === 'INVALID_ARGS').retryable);
     }
     // Structured payloads now carry the retryable bit.

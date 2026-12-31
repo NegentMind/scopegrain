@@ -452,17 +452,17 @@ test('docFilesFor scans root context docs and resources READMEs', () => {
   } finally { cleanup(dir); }
 });
 
-test('docFilesFor keeps the 128-file cap with the priority order', () => {
+test('docFilesFor keeps the 256-file cap with the priority order', () => {
   const dir = makeTempDir('drift-doc-cap');
   try {
     writeFile(dir, 'AGENTS.md', '# a\n');
-    for (let i = 0; i < 134; i += 1) {
+    for (let i = 0; i < 262; i += 1) {
       writeFile(dir, `docs/doc-${String(i).padStart(3, '0')}.md`, '# d\n');
     }
     const rels = docRels(dir);
-    assert.equal(rels.length, 128);
+    assert.equal(rels.length, 256);
     assert.equal(rels[0], 'AGENTS.md');
-    assert.equal(rels.at(-1), 'docs/doc-126.md');
+    assert.equal(rels.at(-1), 'docs/doc-254.md');
   } finally { cleanup(dir); }
 });
 
@@ -483,11 +483,11 @@ test('checkDocsCliDrift enumerates resource listings beyond MAX_DIR_ENTRIES', ()
     // README + 260 resource READMEs = 261 candidates: the walk must read
     // past the 256-entry directory cap; the 128-doc content cap still applies.
     assert.equal(r.docCandidates, 261);
-    assert.equal(r.scannedDocs, 128);
+    assert.equal(r.scannedDocs, 256);
     assert.equal(r.docScanTruncated, true);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.match(r.detail,
-      /128 docs scanned \(cap 128 of 261 candidates; 133 not scanned\); no drift/);
+      /256 docs scanned \(cap 256 of 261 candidates; 5 not scanned\); no drift/);
   } finally {
     cleanup(inst);
     cleanup(dir);
@@ -595,7 +595,7 @@ test('bare mentions of flags documented as foreign argv are not Scopegrain flag 
   assert.ok(s.flags.get('--spectral')?.has('span'));
 });
 
-test('checkDocsCliDrift declares when the 128-doc scan cap truncates candidates (309)', () => {
+test('checkDocsCliDrift declares when the 256-doc scan cap truncates candidates (309)', () => {
   const inst = capabilityInstall();
   const proj = makeTempDir('drift-doc-cap-declared');
   try {
@@ -604,23 +604,53 @@ test('checkDocsCliDrift declares when the 128-doc scan cap truncates candidates 
       '`scopegrain doctor --project PATH`',
       '`scopegrain verify run ID --project PATH`',
     ].join('\n'));
-    for (let i = 0; i < 66; i += 1) {
-      const name = `doc-${String(i).padStart(2, '0')}.md`;
+    for (let i = 0; i < 130; i += 1) {
+      const name = `doc-${String(i).padStart(3, '0')}.md`;
       writeFile(proj, `docs/${name}`, '# Guia\n');
       writeFile(proj, `docs/en/${name}`, '# Guide\n');
     }
     const r = checkDocsCliDrift({ projectRoot: proj, installRoot: inst });
-    // 133 candidates (README + 66 ES/EN pairs); the scan stays capped.
-    assert.equal(r.scannedDocs, 128);
-    assert.equal(r.docCandidates, 133);
+    // 261 candidates (README + 130 ES/EN pairs); the scan stays capped.
+    assert.equal(r.scannedDocs, 256);
+    assert.equal(r.docCandidates, 261);
     assert.equal(r.docScanTruncated, true);
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.match(r.detail,
-      /128 docs scanned \(cap 128 of 133 candidates; 5 not scanned\); no drift/);
+      /256 docs scanned \(cap 256 of 261 candidates; 5 not scanned\); no drift/);
   } finally {
     cleanup(inst);
     cleanup(proj);
   }
+});
+
+test('scanner ignores escaped backticks, qualified counts and negated flags', () => {
+  // Escaped backticks inside prose are not inline-code invocations.
+  const verbs = new Set(['doctor', 'task list']);
+  const escaped = scanDocText(
+    'run \\`scopegrain doctor\\` or restart the host', verbs);
+  assert.equal(escaped.stale.size, 0);
+  assert.ok(!escaped.referenced.has('doctor'));
+  // Qualified counts describe a subset, not the whole surface.
+  const qualified = scanDocSurface([
+    '**30 herramientas MCP mutantes de Scopegrain**',
+    '(49 de 79 tools); its 30 local write tools mutate only',
+    '.agents/mcp_config.json (22 herramientas de solo lectura) e invoco',
+    '79 tools are advertised here',
+  ].join('\n'));
+  assert.deepEqual(qualified.counts.map((c) => c.n), [79]);
+  // Negated flag mentions document absence, not a claim.
+  const negated = scanDocSurface([
+    'En esta porcion no se expone el flag `--min-risk` en la capa CLI.',
+    '',
+    'No existe un flag',
+    '`--refresh-existing` en esta porcion; usa `--entry`.',
+    '',
+    'El flag `--active-flag` si se expone.',
+  ].join('\n'));
+  const flagNames = [...negated.flags.keys()];
+  assert.ok(!flagNames.includes('--min-risk'), flagNames.join(','));
+  assert.ok(!flagNames.includes('--refresh-existing'), flagNames.join(','));
+  assert.ok(flagNames.includes('--active-flag'), flagNames.join(','));
 });
 
 // --- internal links ------------------------------------------------------

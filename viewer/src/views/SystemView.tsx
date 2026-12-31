@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -9,10 +10,21 @@ import { EmptyBox, ErrorBox, ListSkeleton } from '@/components/StatusBits';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { MalformedNote, malformedDetail } from '@/components/MalformedNote';
 import { ViewSection } from '@/components/ViewSection';
-import { ProjectConfigEditor } from '@/components/ProjectConfigEditor';
-import { ProjectDataEditor } from '@/components/ProjectDataEditor';
-import { GlobalConfigEditor } from '@/components/GlobalConfigEditor';
 import { LifecycleFunnel, usePoll } from '@/components/viz';
+
+// The three opt-in editors are only mounted when the System view opens and
+// each is its own lazy chunk (P-10): keeping their forms out of the shared
+// startup payload and the initial System chunk.
+const ProjectConfigEditor = lazy(() => import('@/components/ProjectConfigEditor')
+  .then((m) => ({ default: m.ProjectConfigEditor })));
+const ProjectDataEditor = lazy(() => import('@/components/ProjectDataEditor')
+  .then((m) => ({ default: m.ProjectDataEditor })));
+const GlobalConfigEditor = lazy(() => import('@/components/GlobalConfigEditor')
+  .then((m) => ({ default: m.GlobalConfigEditor })));
+
+function EditorFallback({ label }: { label: string }) {
+  return <ListSkeleton rows={2} label={label} />;
+}
 import { toneClasses } from '@/lib/tones';
 import { cn } from '@/lib/utils';
 
@@ -197,15 +209,21 @@ export function SystemView() {
       </ErrorBoundary>
 
       <ErrorBoundary compact region={t('system.config')} locale={locale}>
-        <ProjectConfigEditor />
+        <Suspense fallback={<EditorFallback label={t('common.loading')} />}>
+          <ProjectConfigEditor />
+        </Suspense>
       </ErrorBoundary>
 
       <ErrorBoundary compact region={t('system.globalConfig')} locale={locale}>
-        <GlobalConfigEditor />
+        <Suspense fallback={<EditorFallback label={t('common.loading')} />}>
+          <GlobalConfigEditor />
+        </Suspense>
       </ErrorBoundary>
 
       <ErrorBoundary compact region={t('data.title')} locale={locale}>
-        <ProjectDataEditor />
+        <Suspense fallback={<EditorFallback label={t('common.loading')} />}>
+          <ProjectDataEditor />
+        </Suspense>
       </ErrorBoundary>
     </div>
   );

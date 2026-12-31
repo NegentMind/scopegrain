@@ -92,10 +92,16 @@ const EXPECTED_CORE = [
   'scopegrain_plan_next',
   'scopegrain_catalog_list',
   'scopegrain_catalog_get',
+  'scopegrain_workflow_packet',
+  'scopegrain_skills_search',
+  'scopegrain_verify_list',
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
 ];
 
 // Advertised core surface: the daily subset plus the progressive-
-// disclosure meta-tool (task 753), 20 tools in total.
+// disclosure meta-tool (task 753), 26 tools in total.
 const EXPECTED_CORE_ADVERTISED = [...EXPECTED_CORE, 'scopegrain_find_tool'];
 
 const sorted = (xs) => [...xs].sort();
@@ -217,7 +223,7 @@ test('server default is full (documented): wrong-env-free start advertises 79', 
   }
 });
 
-test('server core profile over in-memory transport: 20 tools, calls work, non-core refused', async () => {
+test('server core profile over in-memory transport: 26 tools, calls work, non-core refused', async () => {
   const { createMCPServer } = await import('../src/mcp/server.mjs');
   const dir = makeTempDir('mcp-profile-core');
   let server;

@@ -24,7 +24,7 @@ test('oversized serialized tool arguments are rejected INVALID_ARGS', async (t) 
     // handler: direct calls skip zod, so strictify is the real gate.
     const huge = await search.handler({ query: 'q'.repeat(MAX_ARGS_BYTES + 1) });
     assert.equal(huge.isError, true);
-    const payload = JSON.parse(huge.content[0].text);
+    const payload = JSON.parse(huge.content[0].text).error;
     assert.equal(payload.code, 'INVALID_ARGS');
     assert.ok(/exceed/.test(payload.message));
     // Combined args over the ceiling are rejected even when each is small.
@@ -32,14 +32,14 @@ test('oversized serialized tool arguments are rejected INVALID_ARGS', async (t) 
     const per = 'x'.repeat(Math.floor(MAX_ARGS_BYTES / 2));
     const combined = await packet.handler({ command: per, taskId: per });
     assert.equal(combined.isError, true);
-    assert.equal(JSON.parse(combined.content[0].text).code, 'INVALID_ARGS');
+    assert.equal(JSON.parse(combined.content[0].text).error.code, 'INVALID_ARGS');
     // A legitimately-sized free-text query still reaches domain logic.
     const ok = await search.handler({ query: 'skill' });
     assert.notEqual(ok.isError, true);
     // Unknown-arg rejection still fires under the cap.
     const bad = await search.handler({ query: 'skill', project: '/etc' });
     assert.equal(bad.isError, true);
-    assert.match(JSON.parse(bad.content[0].text).message, /unknown tool argument/);
+    assert.match(JSON.parse(bad.content[0].text).error.message, /unknown tool argument/);
   } finally { cleanup(dir); }
 });
 

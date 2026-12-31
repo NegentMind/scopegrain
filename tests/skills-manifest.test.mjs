@@ -518,7 +518,7 @@ test('MCP skills tools are read-only, untrusted-marked and functional', async ()
       const missing = await tools.get('scopegrain_skills_show')
         .handler({ id: 'missing' });
       assert.equal(missing.isError, true);
-      assert.equal(JSON.parse(missing.content[0].text).code, 'NOT_FOUND');
+      assert.equal(JSON.parse(missing.content[0].text).error.code, 'NOT_FOUND');
       // Read-only queries never create the derived index.
       assert.equal(exists(f.dir, '.scopegrain/state/skills-index.json'), false);
       assert.deepEqual(readJson(f.dir, '.scopegrain/config.json').paths.state,

@@ -182,20 +182,21 @@ test('task_meta, disposition and memory/goal/metrics via handlers', async (t) =>
     writeJson(dir, 'docs/agent/decisions/backlog-core.json',
       { decision: 'core backlog approved for this fixture' });
     const meta = await call(tools, 'scopegrain_task_meta', {
-      id: task.id, expectedRevision: task.revision,
+      id: task.id, expectedRevision: task.revision, apply: true,
       set: { priority: 'p1', backlog: 'core', source: 'backlog-core.json' },
       addNote: 'from mcp',
       stepIndex: 0, stepStatus: 'done',
     });
-    assert.equal(meta.schemaVersion, 3);
-    assert.equal(meta.priority, 'p1');
-    assert.equal(meta.steps[0].status, 'done');
-    assert.deepEqual(meta.notes, ['from mcp']);
+    assert.equal(meta.mode, 'applied');
+    assert.equal(meta.task.schemaVersion, 3);
+    assert.equal(meta.task.priority, 'p1');
+    assert.equal(meta.task.steps[0].status, 'done');
+    assert.deepEqual(meta.task.notes, ['from mcp']);
     const disp = await call(tools, 'scopegrain_task_disposition', {
-      id: task.id, expectedRevision: meta.revision,
+      id: task.id, expectedRevision: meta.task.revision, apply: true,
       kind: 'deferred', reason: 'waiting', by: 'mcp',
     });
-    assert.equal(disp.disposition.kind, 'deferred');
+    assert.equal(disp.task.disposition.kind, 'deferred');
     // memory logs
     const added = await call(tools, 'scopegrain_memory_add', {
       log: 'lessons', entry: { topic: 'x', text: 'learned' },
@@ -222,7 +223,8 @@ test('task_meta, disposition and memory/goal/metrics via handlers', async (t) =>
     assert.equal(bad.isError, true);
     assert.match(bad.content[0].text, /REVISION_MISMATCH/);
     const badKind = await tools.get('scopegrain_task_disposition').handler({
-      id: task.id, expectedRevision: disp.revision, kind: 'bogus',
+      id: task.id, expectedRevision: disp.task.revision,
+      kind: 'bogus', apply: true,
     });
     // strictify rejects the unknown enum? no - kind is a known arg; the
     // core validator rejects the invalid kind value.

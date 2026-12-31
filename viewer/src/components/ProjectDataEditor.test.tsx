@@ -370,15 +370,20 @@ describe('ProjectDataEditor robustness (878)', () => {
     const farId = '55555555-5555-4555-8555-555555555555';
     const farTask = taskPayload({ id: farId, title: 'Far page task' });
     const tasksSpy = vi.mocked(api.tasks).mockImplementation(
-      async (_limit = 200, offset = 0) => (offset === 0
+      async (limit = 200, offset = 0) => (limit < 1
         ? {
-          tasks: [taskPayload()], malformed: [], truncated: true,
-          scanTruncated: false, total: 2,
+          tasks: [], malformed: [], truncated: false,
+          scanTruncated: false, total: 0,
         }
-        : {
-          tasks: [farTask], malformed: [], truncated: false,
-          scanTruncated: false, total: 2,
-        }),
+        : offset === 0
+          ? {
+            tasks: [taskPayload()], malformed: [], truncated: true,
+            scanTruncated: false, total: 2,
+          }
+          : {
+            tasks: [farTask], malformed: [], truncated: false,
+            scanTruncated: false, total: 2,
+          }),
     );
     const user = userEvent.setup();
     render(<ProjectDataEditor />);
@@ -527,5 +532,41 @@ describe('ProjectDataEditor robustness (878)', () => {
     expect(screen.getByText(new RegExp(NEW_DIGEST))).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Owner context (context.md)' }))
       .toHaveValue('# new\n');
+  });
+});
+
+// W-09: Spanish diff announcements are localized, never raw English.
+describe('ProjectDataEditor Spanish diff labels (W-09)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('es', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('uses Spanish added/removed sr-only words in the diff', async () => {
+    const user = userEvent.setup();
+    mockShell();
+    vi.spyOn(api, 'dataPreview').mockResolvedValue(CONTEXT_PREVIEW);
+    render(<ProjectDataEditor />);
+    const group = await screen.findByRole('group', {
+      name: 'Contexto del owner (context.md)',
+    });
+    const box = within(group).getByRole('textbox', {
+      name: 'Contexto del owner (context.md)',
+    });
+    await user.clear(box);
+    await user.type(box, '# new');
+    await user.click(within(group).getByRole('button', {
+      name: 'Previsualizar',
+    }));
+
+    expect((await within(group).findAllByText('# new')).length).toBeGreaterThan(0);
+    expect(group.textContent).toContain('añadido:');
+    expect(group.textContent).toContain('eliminado:');
+    expect(group.textContent).not.toContain('added:');
+    expect(group.textContent).not.toContain('removed:');
   });
 });

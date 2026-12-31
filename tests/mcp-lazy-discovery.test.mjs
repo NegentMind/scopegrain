@@ -139,7 +139,7 @@ test('end to end: core start -> discover -> activate -> listTools includes it ->
     assert.equal(caps.tools.listChanged, true);
 
     let listed = (await client.listTools()).tools;
-    assert.equal(listed.length, 20, '19 daily tools + discovery meta-tool');
+    assert.equal(listed.length, 26, '25 daily tools + discovery meta-tool');
     assert.ok(!listed.some((t) => t.name === 'scopegrain_metrics'));
 
     const refused = await client.callTool({
@@ -169,7 +169,7 @@ test('end to end: core start -> discover -> activate -> listTools includes it ->
       'client received notifications/tools/list_changed');
 
     listed = (await client.listTools()).tools;
-    assert.equal(listed.length, 21);
+    assert.equal(listed.length, 27);
     const advertised = listed.find((t) => t.name === 'scopegrain_metrics');
     assert.ok(advertised, 'metrics now advertised');
     assert.equal(advertised.inputSchema.type, 'object');

@@ -53,6 +53,17 @@ describe('dictionary parity', () => {
     expect(t('es', 'system.ownerView')).toContain('solo lectura');
     expect(t('en', 'system.ownerBounds')).toContain('never writes');
     expect(t('es', 'system.ownerBounds')).toContain('nunca escribe');
+    // AL-05: both sentences name the 3 opt-in UI editors, not just config.
+    for (const locale of ['en', 'es'] as const) {
+      const view = t(locale, 'system.ownerView');
+      const bounds = t(locale, 'system.ownerBounds');
+      expect(view, `${locale}:ownerView`).toMatch(/3 .*opt-in/);
+      expect(bounds, `${locale}:ownerBounds`).toMatch(/3 .*opt-in/);
+    }
+    expect(t('en', 'system.ownerView')).toMatch(/global config/i);
+    expect(t('en', 'system.ownerView')).toMatch(/project data/i);
+    expect(t('es', 'system.ownerView')).toMatch(/configuración global/i);
+    expect(t('es', 'system.ownerView')).toMatch(/datos del proyecto/i);
     expect(t('en', 'catalog.readOnlyHint')).toContain('catalog show');
     expect(t('es', 'catalog.readOnlyHint')).toContain('catalog show');
     // The config editor never hides its opt-in nature.
@@ -77,9 +88,10 @@ describe('redesign labels (slice 1)', () => {
     expect(t('es', 'journal.digest')).toBe('huella');
     expect(t('es', 'approvals.desc')).toContain('huella');
     expect(t('es', 'plans.description')).toBe(
-      'Dependencias con disponibilidad según el estado actual de las tareas.',
+      'Dependencias con preparación según el estado actual de las tareas.',
     );
-    expect(t('es', 'captures.description')).toContain('fichero auxiliar');
+    expect(t('es', 'captures.description')).toContain('archivo auxiliar');
+    expect(t('es', 'captures.description')).toContain('ownership');
     expect(t('es', 'catalog.rules.activation')).toBe('Activación');
     expect(t('es', 'catalog.rules.enforcement')).toBe('Aplicación');
     expect(t('es', 'catalog.rules.desc')).toContain('activación y aplicación');
@@ -98,6 +110,58 @@ describe('redesign labels (slice 1)', () => {
     expect(t('es', 'graph.dag')).toBe('Mapa de dependencias');
     // The lifecycle state of a task/plan keeps its own name.
     expect(t('es', 'common.state')).toBe('Estado');
+  });
+
+  it('covers real approval statuses and answers without raw enum fallbacks', () => {
+    for (const value of ['pending', 'approved', 'rejected', 'declined',
+      'needs-clarification', 'revoked']) {
+      const key = `appr.${value}`;
+      for (const locale of ['en', 'es'] as const) {
+        expect(t(locale, key), `${locale}:${key}`).not.toBe(key);
+      }
+    }
+    for (const value of ['approve', 'reject', 'decline', 'custom', 'revoke']) {
+      const key = `appr.${value}`;
+      for (const locale of ['en', 'es'] as const) {
+        expect(t(locale, key), `${locale}:${key}`).not.toBe(key);
+      }
+    }
+  });
+
+  it('keeps the glossary terms in Spanish labels', () => {
+    expect(t('en', 'tasks.title')).toBe('Tasks');
+    expect(t('es', 'metrics.outcomes')).toBe('Outcomes');
+    expect(t('es', 'metrics.outcomesCount')).toBe('Outcomes terminales');
+    expect(t('es', 'tasks.skills')).toBe('Skills');
+    expect(t('es', 'catalog.kind.skill')).toBe('Skills');
+    expect(t('es', 'workspace.id')).toContain('workspace');
+    expect(t('es', 'workspace.enrollment')).toBe('Enrolamiento');
+    expect(t('es', 'workspace.notEnrolledShort').toLowerCase()).toContain('workspace');
+    expect(t('es', 'plans.readiness')).toBe('Preparación');
+    expect(t('es', 'data.contextDesc')).toContain('archivo');
+    expect(t('es', 'captures.proof')).toBe('Ownership');
+    expect(t('es', 'captures.supersedes')).toBe('Suplanta a');
+    expect(t('es', 'astatus.superseded')).toBe('suplantado');
+    expect(t('es', 'sessions.linkedTask')).toBe('Tarea enlazada');
+    expect(t('es', 'goals.linkedPlans')).toBe('Planes enlazados');
+    expect(t('es', 'akind.handoff')).toBe('Handoff');
+    expect(t('es', 'akind.spec')).toBe('Especificación');
+    expect(t('es', 'plans.statuses.active')).toBe('Activo');
+    expect(t('es', 'plans.statuses.blocked')).toBe('Bloqueado');
+    expect(t('es', 'plans.statuses.failed')).toBe('Fallido');
+    expect(t('es', 'plans.readiness.abandoned')).toBe('abandonada');
+    expect(t('es', 'type.research')).toBe('investigación');
+    expect(t('es', 'type.mixed')).toBe('mixta');
+    expect(t('es', 'captures.countSingular')).toBe('captura');
+    expect(t('es', 'captures.countPlural')).toBe('capturas');
+    expect(t('es', 'common.newestFirst')).toBe('Más recientes primero');
+    expect(t('es', 'common.oldestFirst')).toBe('Más antiguas primero');
+    expect(t('es', 'metrics.surfaceUnknown')).not.toContain('Cubos');
+    // Dead task-type keys were retired (core TASK_TYPES has research/mixed).
+    for (const dead of ['type.task', 'type.chore', 'type.test']) {
+      expect(t('en', dead)).toBe(dead);
+      expect(t('es', dead)).toBe(dead);
+    }
   });
 
   it('never truncates the API pill to a bare api…', () => {

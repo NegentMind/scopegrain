@@ -437,45 +437,73 @@ What the real binary accepted:
   therefore neither prove nor disprove command discovery — command counts
   must be read from a fresh interactive session.
 
+### 2026-12-29 revalidation with `opencode v2.6.7` (self-run)
+
+In a real project (VantaDB) the following was recorded with `opencode
+v2.6.7`: `opencode debug config` loaded the merged configuration; `opencode
+debug agents` resolved 100 agents (builtins + `scopegrain-*` + others);
+`opencode mcp list` showed `scopegrain` connected; and two real `opencode run`
+sessions (`scopegrain-reviewer` and `scopegrain-lead`, Code Mode) invoked
+`scopegrain_status` and `scopegrain_skills_status`. Full evidence lives in
+that VantaDB project's `.scopegrain/evidence/opencode-validation-2026-12-29.md`
+(Git-ignored) and is summarized in `docs/verification.md`. Limits: self-run,
+Windows, single project; it did not revalidate hook/plugin registration,
+`event` mutability, blocking when `setup()` throws, or live denial of the
+expanded `readOnlyMcpDeny` list. `opencode v2.7.0` is installed on the
+maintenance machine but is not validated; a live hook/permission smoke on
+`v2.6.7`/`v2.7.0` and off Windows remains pending. This task ran no new live
+session.
+
 ### Read-only role scope in OpenCode V2
 
-`opencode debug agents` resolves the generated `scopegrain-reviewer`
-permissions exactly as emitted:
+The 2026-11-23 `opencode v2.3.2` pilot resolved the base `scopegrain-reviewer`
+table as `edit`, `shell` and `subagent` denied with the rest inheriting
+`* -> allow`. The current contract keeps those three rules and adds
+`readOnlyMcpDeny` in `policy/native-variants.json`: one exact-action `deny`
+rule for the **30 mutating Scopegrain MCP tools** (`WRITE_LOCAL`/
+`WRITE_DISCARD` in `src/mcp/server.mjs`, including `scopegrain_memory_add`,
+`scopegrain_task_transition`, `scopegrain_verify_run`,
+`scopegrain_migration_apply`...). The generated effective table is,
+abbreviated:
 
 ```text
-action   resource        effect
-*        *               allow    <- host base policy, inherited
-read     *.env           ask
-edit     *               deny     <- proposal
-shell    *               deny     <- proposal
-subagent *               deny     <- proposal
+action                          resource   effect
+*                               *          allow  <- host base policy, inherited
+read                            *.env      ask
+edit                            *          deny   <- proposal
+shell                           *          deny   <- proposal
+subagent                        *          deny   <- proposal
+scopegrain_approval_answer      *          deny   <- proposal (readOnlyMcpDeny)
+... (other 29 exact actions)    *          deny   <- proposal (readOnlyMcpDeny)
 ```
 
-`edit`, `shell` and `subagent` are effectively denied because the last
-matching rule wins. Every action not named there still inherits
-`* -> allow`: `webfetch`, `websearch`, `skill`, `todowrite`, the MCP
-resource tools and every external MCP tool (`<server>_<tool>`). The
-read-only role can therefore still cause external write effects through a
-third-party MCP server. This is the same class of finding the 2026-11-19
-Antigravity pilot recorded for `call_mcp_tool`: a read-only proposal does
-not isolate third-party MCP or network effects.
+`edit`, `shell`, `subagent` and the 30 mutating MCP actions are effectively
+denied because the last matching rule wins. Read-only Scopegrain MCP tools
+(`scopegrain_status`, `scopegrain_context`, `scopegrain_get_task`,
+`scopegrain_memory_read`...) stay allowed. Every action not named there
+still inherits `* -> allow`: `webfetch`, `websearch`, `skill`, `todowrite`,
+the MCP resource tools and every external or third-party mutating MCP tool
+(`<server>_<tool>`). The read-only role can therefore still cause external
+effects through the network or a third-party MCP server. This is the same
+class of finding the 2026-11-19 Antigravity pilot recorded for
+`call_mcp_tool`: a read-only proposal does not isolate third-party MCP or
+network effects.
 
-Per-tool denial is technically expressible — the real binary accepts an
-exact `action` name (`scopegrain_memory_add`) and a prefix wildcard
-(`server_*`) — so narrowing the profile to deny only the mutating
-Scopegrain tools without blocking the read-only ones is possible. That is a
-role-semantics decision, so it is not applied here.
-
-A real child session launched as `scopegrain-reviewer` on 2026-11-23
-measured the concrete effect: the `edit` and `shell` tools **do not exist**
-in the child context (they do not ask for approval, they are unavailable)
-and the loader denies `fs`, `node:fs`, `node:child_process`, `path` and
-`os`. Neither `todowrite` nor the subagent tool appeared. What does remain
-available is `read`, `glob`, `grep`, `webfetch`, `websearch`, `skill`,
-`question` and the whole MCP catalog: the six Scopegrain local-write tools
-plus the notion, todoist, tui, chrome-devtools, playwright, argus and
-opencode writers. The read-only posture holds for disk and shell; it is not
-a read-only sandbox over MCP or network.
+The closed 30-action list is checked against the MCP server annotations and
+the effective table by `tests/security-wave-readonly-mcp.test.mjs`; a new
+write tool without a rule, or a wildcard/malformed entry in `readOnlyMcpDeny`,
+fails the test or rendering (`POLICY_MALFORMED`). The effective denial of the
+expanded list was verified only at contract/static level: it was **not
+revalidated in a live `opencode v2.6.7`/`v2.7.0` session**, and third-party
+permission behavior stays outside scope. A real child session launched as
+`scopegrain-reviewer` on 2026-11-23 (before this list) measured the concrete
+effect: the `edit` and `shell` tools **do not exist** in the child context
+(they do not ask for approval, they are unavailable) and the loader denies
+`fs`, `node:fs`, `node:child_process`, `path` and `os`. Neither `todowrite`
+nor the subagent tool appeared. What remained available is `read`, `glob`,
+`grep`, `webfetch`, `websearch`, `skill`, `question` and the MCP catalog.
+The read-only posture holds for disk, shell and Scopegrain MCP writes; it is
+not a read-only sandbox over third-party MCP or network.
 
 ### Cross-host skill discovery
 
@@ -638,6 +666,18 @@ generated native proposals into project-local host destinations:
   `scopegrain_context` and prefer the `scopegrain_*` MCP tools.
   Claude fragments keep the older, silent arrangement; Codex fragments
   are the bounded exception in the next section.
+- **Applied-destination freshness:** `host activate` is create-only and never
+  overwrites a divergent existing file. When `policy/` changes (for example
+  the read-only agent `readOnlyMcpDeny` list), already applied
+  `.opencode/agents/scopegrain-*.md` files become stale and activation
+  reports them as `conflict` instead of refreshing them. There is no
+  `--refresh-existing` flag in this slice and host roots are never regenerated
+  automatically. The operator must review the conflict, remove/rename the
+  stale generated files (or isolate the subset with `--entry`) and re-run
+  `host activate --host opencode --apply`; there is no freshness check in `doctor`
+  for host roots. `tests/security-wave-readonly-mcp.test.mjs` verifies that
+  rendered and applied agents in a temporary project do include all 30
+  `scopegrain_*` rules.
 - `surface` selects a variant id (e.g. `app-cli`, `ide`) or one of its
   declared surfaces. Because Antigravity variants emit the same
   destinations with different permissions, omitting a surface there makes
@@ -841,8 +881,12 @@ are not host acceptance.
 ## Native Enforcement Hooks
 
 For the three hosts with a documented hook surface and a validated adapter
-pilot, consented activation can install a bounded pre-edit gate. End-to-end
-verification of the hook itself currently exists for OpenCode; Devin and
+pilot, consented activation can install a bounded pre-edit gate. Live
+evidence for the hook itself is limited: the OpenCode pilot is `opencode
+v2.3.2` on Windows (2026-11-23) and the 2026-12-29 revalidation with `opencode
+v2.6.7` on VantaDB validated merged configuration, agents, MCP and tool
+invocation, **not** the plugin API (`permission.evaluate` / `execute.before`),
+the mutability of `event` or the behavior when `setup()` throws. Devin and
 Antigravity still need a live enforcement pilot:
 
 | Host | Installed file | Mechanism |
@@ -912,10 +956,39 @@ behaviour against fabricated events in the gate suites — with the field
 shapes observed in the pilot/smoke for `resources` and `input.filePath` —
 and, for concrete surfaces such as the 2.3.2 `bash` event shape, the risk
 reference states expressly that it was not verified against a live host
-session. Treat the stability of hook names and event fields as a host
-surface not guaranteed by any source cited here: if a host build exposes
+session. The 2026-12-29 revalidation with `opencode v2.6.7` on VantaDB
+(self-run; `docs/verification.md`, `.scopegrain/evidence/opencode-validation-2026-12-29.md`
+in that project) proved merged configuration, `scopegrain-*` agents,
+connected MCP and live `scopegrain_status`/`scopegrain_skills_status` calls,
+but not hook registration, `event` mutability or that the host blocks when
+`setup()` throws. Treat the stability of hook names and event fields as a
+host surface not guaranteed by any source cited here: if a host build exposes
 neither surface, the plugin fails at registration instead of degrading
-to running without a gate.
+to running without a gate. A live hook smoke on `v2.6.7`/`v2.7.0` and off
+Windows remains pending.
+
+### Tool-risk hold (opt-in)
+
+The tool-risk hold (task 370) is enabled only explicitly, for OpenCode:
+
+- Through the host API: `gateProposal(ctx, { host: 'opencode', toolRisk: {
+  minRisk: 'medium'|'high'|'critical' } })`, `renderGateArtifacts(...,
+  toolRisk)` and `buildActivation/prepareActivation/applyActivation(...,
+  toolRisk)`.
+- From the project: a `.scopegrain/policy/tool-risk.json` file with closed
+  shape `{"schemaVersion":1,"minRisk":"medium|high|critical"}`. `host gate`
+  and `host activate` read it without a CLI change; an absent file leaves the
+  hold disabled (`RISK_MIN_RISK = null`), a malformed file fails closed
+  (`POLICY_MALFORMED`) and an explicit `toolRisk: null` disables it even
+  when the file opts in. This slice does not expose a `--min-risk` CLI flag
+  (separately owned layer); the project file is the control reachable from
+  `host gate`/`host activate`. The installed bridge reflects
+  `RISK_MIN_RISK` and byte parity with `host gate` is tested in
+  `tests/security-wave-tool-risk.test.mjs`.
+
+The hold is opt-in hardening: at medium/high it holds as `ask`, at critical
+it denies, it records in `<paths.state>/gate-holds.jsonl` and release needs a
+credential separate from the token that raised it.
 
 On the primary surface, the handler translates the bridge decision
 without losing `ask`: a `deny` sets `effect: 'deny'`, a gate `ask` sets
@@ -1224,3 +1297,36 @@ Official sources consulted during the migration:
   and [MCP config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference)
   — consulted for the provisional proposal; not verified against a live
   install.
+
+## Host-root hygiene and doctor checks
+
+Project-local host roots (`.opencode/skills`, `.opencode/agents`,
+`.opencode/commands`, `.opencode/opencode.json`, `.agents/`, `.claude/`,
+`.devin/`, `.codex/`) are machine-local generated output from the catalog and
+policy, not versioned source: `.gitignore` excludes them and they are
+regenerated with `scopegrain host activate --project . --host <name> --apply`
+after moving the project or updating the catalog. Do not copy stale roots
+across hosts or version tooling commands carrying personal paths.
+
+The `host-roots` doctor check (read-only) scans those roots: files that do
+not belong to any configured activation plan are reported as a warning
+(stale copies or tooling files), while an absolute personal path outside the
+project (for example `C:\\Users\\<user>\\AppData\\...` or
+`/home/<user>/...`) is a blocking failure naming the file; the fix is to
+remove it and regenerate with `host activate`. An unknown file without
+personal paths does not block.
+
+The `opencode-readonly-agents` check verifies that every applied read-only
+agent under `.opencode/agents/scopegrain-<role>.md` keeps
+`mode: subagent` and covers the 30 `readOnlyMcpDeny` actions declared for
+OpenCode v2 in `policy/native-variants.json`. An applied agent with stale
+deny frontmatter (only edit/shell/subagent) fails until regenerated with
+`scopegrain host activate --project . --host opencode --apply`.
+
+OpenCode activates MCP by default by writing the project-local
+`.opencode/opencode.json` (`mcp.servers.scopegrain` with `disabled: false`);
+root `opencode.jsonc` remains only an optional manual-merge route. Only the
+skills selected by the workspace catalog/profile are projected into
+`.opencode/skills` (an applied root can be a partial subset, e.g. 44 of 323
+entries until regenerated); the canonical source is the catalog snapshot and
+`scopegrain_skills_search`.

@@ -22,7 +22,7 @@ pass with recorded evidence, the task is not complete.
    explicit owner waiver with owner, reference and reason.
 9. If implementation changes, invalidate old evidence and obtain a new review.
 10. On completion or failure record the outcome:
-    `memory add --log outcomes --input {taskId, outcome: ok|fail, skills:[...]}`.
+    `memory add --log outcomes --data '{"taskId":"...","outcome":"ok","skills":[...]}'` (or MCP `scopegrain_memory_add`).
     Durable learnings belong in `memory add --log lessons`; the advance
     archive (`progress`) is written automatically when the task reaches CLOSE.
 11. Save changed files, results, evidence, unresolved risks and next action.

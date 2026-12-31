@@ -5,8 +5,17 @@
 // snapshots. Deterministic: same recorded state, same numbers. Nulls and
 // 'partial'/'unavailable' coverage propagate from the outcome layer —
 // aggregates over missing data report null, never invented values.
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { err } from './errors.mjs';
+import {
+  decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
+} from './fsx.mjs';
+import { loadLimits } from './policy.mjs';
+import { resolveInside, resolveOperationalForContext } from './paths.mjs';
+import { listVerifyCommands } from './verify-commands.mjs';
+import { validateVerifyRunArtifact } from './verify-runs.mjs';
 import { listTerminalTaskOutcomes } from './outcomes.mjs';
 import { skillOutcomeStats } from './worklog.mjs';
 
@@ -169,6 +178,255 @@ function resolveMetricsEntry(entry, index) {
 // under different methodologies stay distinguishable. (Per-outcome model
 // is not a dimension outcomes.mjs records; comparing by model needs that
 // upstream field, out of this module's scope.)
+// ---------------------------------------------------------------------------
+// Verify-run timing metrics (task ed44afc3): read-only aggregation of the
+// persisted verify-run artifacts per approved verification command, with
+// p50/p95, sample and coverage declaration, plus a deviation check against
+// the versioned timing baseline (scripts/verify-timing-baseline.json, task
+// 7b19c988). Pure derivation: unreadable or malformed artifacts are counted
+// and surfaced, never silently dropped, and missing data stays null.
+// ---------------------------------------------------------------------------
+
+const DEFAULT_TIMING_BASELINE_FILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../scripts/verify-timing-baseline.json',
+);
+const MAX_VERIFY_RUN_FILES = 1000;
+
+function normalizeTimingBaseline(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!raw.commands || typeof raw.commands !== 'object'
+      || Array.isArray(raw.commands)) {
+    return null;
+  }
+  const multiplier = Number(raw.threshold?.multiplier ?? 1.5);
+  const minSlackMs = Number(raw.threshold?.minSlackMs ?? 750);
+  if (!Number.isFinite(multiplier) || multiplier <= 0
+      || !Number.isFinite(minSlackMs) || minSlackMs < 0) {
+    return null;
+  }
+  return {
+    commands: raw.commands,
+    threshold: { multiplier, minSlackMs },
+  };
+}
+
+// Accepts an in-memory baseline object, a path to a JSON baseline file or
+// nothing (the versioned install-root baseline). A missing or invalid
+// baseline is declared absent instead of failing the metrics read.
+function resolveTimingBaseline(option) {
+  if (option && typeof option === 'object' && !Array.isArray(option)) {
+    const normalized = normalizeTimingBaseline(option);
+    return normalized === null
+      ? { declared: false, source: null, commands: {}, threshold: null }
+      : { declared: true, source: 'injected', ...normalized };
+  }
+  const file = typeof option === 'string' && option !== ''
+    ? option : DEFAULT_TIMING_BASELINE_FILE;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const normalized = normalizeTimingBaseline(parsed);
+    if (normalized === null) {
+      return { declared: false, source: null, commands: {}, threshold: null };
+    }
+    return {
+      declared: true,
+      source: option ? path.basename(file) : 'scripts/verify-timing-baseline.json',
+      ...normalized,
+    };
+  } catch {
+    return { declared: false, source: null, commands: {}, threshold: null };
+  }
+}
+
+function budgetForCommand(entry, baseline) {
+  const baselineMs = entry && Number.isFinite(Number(entry.durationMs))
+    ? Number(entry.durationMs) : null;
+  if (!baseline.declared || baselineMs === null || baselineMs < 0) {
+    return {
+      declared: false,
+      baselineMs: null,
+      thresholdMs: null,
+      status: 'undeclared',
+      regressed: false,
+      lastOverBudget: false,
+      p95OverBudget: false,
+      deltaMs: null,
+      ratio: null,
+    };
+  }
+  const thresholdMs = Math.round(Math.max(
+    baselineMs * baseline.threshold.multiplier,
+    baselineMs + baseline.threshold.minSlackMs,
+  ));
+  return {
+    declared: true,
+    baselineMs,
+    thresholdMs,
+    status: 'ok',
+    regressed: false,
+    lastOverBudget: false,
+    p95OverBudget: false,
+    deltaMs: null,
+    ratio: null,
+  };
+}
+
+function readVerifyRunArtifacts(ctx) {
+  const op = resolveOperationalForContext(ctx);
+  const stateRel = typeof ctx?.config?.paths?.state === 'string'
+    ? ctx.config.paths.state : '.scopegrain/state';
+  let dirAbs;
+  try {
+    dirAbs = resolveInside(op.rootAbs, `${stateRel}/verify-runs`,
+      'verify runs');
+  } catch {
+    return { artifacts: [], scanned: 0, malformed: 0, truncated: false,
+      readable: false };
+  }
+  const dirStat = lstatOrNull(dirAbs);
+  if (!dirStat || dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+    return { artifacts: [], scanned: 0, malformed: 0, truncated: false,
+      readable: false };
+  }
+  let listing;
+  try {
+    listing = readDirBounded(dirAbs, MAX_VERIFY_RUN_FILES);
+  } catch {
+    return { artifacts: [], scanned: 0, malformed: 0, truncated: false,
+      readable: false };
+  }
+  const names = listing.entries
+    .filter((entry) => entry.name.endsWith('.json'))
+    .map((entry) => entry.name)
+    .sort();
+  const artifacts = [];
+  let malformed = 0;
+  let scanned = 0;
+  const maxBytes = loadLimits().maxDocumentBytes;
+  for (const name of names) {
+    scanned += 1;
+    const abs = resolveInside(dirAbs, name, 'verify run artifact');
+    const stat = lstatOrNull(abs);
+    if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+      malformed += 1;
+      continue;
+    }
+    try {
+      const limited = readFileLimited(abs, maxBytes);
+      if (limited.exceeded) { malformed += 1; continue; }
+      const text = decodeUtf8Strict(limited.content,
+        'VERIFY_RUN_MALFORMED', `verify run ${name}`);
+      const parsed = JSON.parse(text);
+      artifacts.push(validateVerifyRunArtifact(parsed, `verify run ${name}`));
+    } catch {
+      malformed += 1;
+    }
+  }
+  return {
+    artifacts, scanned, malformed,
+    truncated: listing.truncated === true, readable: true,
+  };
+}
+
+export function verifyRunMetrics(ctx, opts = {}) {
+  const baseline = resolveTimingBaseline(opts.baseline);
+  let approved = [];
+  let storeError = null;
+  try {
+    approved = listVerifyCommands(ctx).commands
+      .filter((c) => c.approved === true);
+  } catch (e) {
+    storeError = {
+      code: e?.code ?? 'INTERNAL',
+      message: e?.message ?? String(e),
+    };
+  }
+  const stored = readVerifyRunArtifacts(ctx);
+  const byCommandId = new Map();
+  let unmatched = 0;
+  const approvedById = new Map(approved.map((c) => [c.id, c]));
+  for (const artifact of stored.artifacts) {
+    if (!approvedById.has(artifact.commandId)) {
+      unmatched += 1;
+      continue;
+    }
+    const list = byCommandId.get(artifact.commandId) ?? [];
+    list.push(artifact);
+    byCommandId.set(artifact.commandId, list);
+  }
+  const commands = approved.map((rec) => {
+    const runs = byCommandId.get(rec.id) ?? [];
+    const durations = sortedNumbers(runs.map((r) => r.durationMs));
+    const p50 = percentile(durations, 50);
+    const p95 = percentile(durations, 95);
+    let lastRun = null;
+    for (const run of runs) {
+      if (lastRun === null
+          || run.finishedAt > lastRun.finishedAt
+          || (run.finishedAt === lastRun.finishedAt
+            && run.createdAt > lastRun.createdAt)) {
+        lastRun = run;
+      }
+    }
+    const lastDurationMs = lastRun === null ? null : lastRun.durationMs;
+    const budget = budgetForCommand(
+      baseline.commands[rec.command], baseline);
+    if (runs.length === 0) {
+      budget.status = 'no-samples';
+    } else if (budget.declared && budget.thresholdMs !== null) {
+      budget.lastOverBudget = lastDurationMs > budget.thresholdMs;
+      budget.p95OverBudget = p95 !== null && p95 > budget.thresholdMs;
+      budget.regressed = budget.lastOverBudget || budget.p95OverBudget;
+      budget.status = budget.regressed ? 'regression' : 'ok';
+      budget.deltaMs = lastDurationMs - budget.baselineMs;
+      budget.ratio = budget.baselineMs > 0
+        ? Number((lastDurationMs / budget.baselineMs).toFixed(2)) : null;
+    }
+    const results = { pass: 0, fail: 0, error: 0 };
+    for (const run of runs) {
+      if (run.result in results) results[run.result] += 1;
+    }
+    return {
+      commandId: rec.id,
+      command: rec.command,
+      cwd: rec.cwd,
+      samples: runs.length,
+      durationMs: { p50, p95, last: lastDurationMs },
+      results,
+      budget,
+    };
+  }).sort((a, b) => a.command.localeCompare(b.command)
+    || a.cwd.localeCompare(b.cwd));
+
+  const withRuns = commands.filter((c) => c.samples > 0).length;
+  const undeclared = commands.filter(
+    (c) => c.samples > 0 && !c.budget.declared).length;
+  return {
+    schemaVersion: 1,
+    baseline: {
+      declared: baseline.declared,
+      source: baseline.source,
+      threshold: baseline.threshold,
+      commandsDeclared: baseline.declared
+        ? Object.keys(baseline.commands).length : 0,
+    },
+    coverage: {
+      approvedCommands: approved.length,
+      commandsWithRuns: withRuns,
+      commandsWithoutRuns: approved.length - withRuns,
+      artifactsScanned: stored.scanned,
+      validArtifacts: stored.artifacts.length,
+      malformedArtifacts: stored.malformed,
+      unmatchedArtifacts: unmatched,
+      truncated: stored.truncated,
+    },
+    commands,
+    undeclaredBudgetCommands: undeclared,
+    ...(storeError ? { storeError } : {}),
+  };
+}
+
 export function multiProjectOutcomeMetrics(entries, opts = {}) {
   if (!Array.isArray(entries)) {
     throw err('INVALID_ARGS',

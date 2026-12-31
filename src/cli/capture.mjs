@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err, isTaskError } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { decimalInt, projectFlag, readJsonInput } from './args.mjs';
 
 export async function cmdCapture(sub, positional, flags) {
   const { getWorkspace } = await import('../core/workspaces.mjs');
@@ -12,7 +12,7 @@ export async function cmdCapture(sub, positional, flags) {
   // The bounded input is read before context/workspace resolution so a
   // malformed payload is reported as itself, never masked or trusted.
   const input = sub === 'create'
-    ? readInputFile(requireFlag(flags, '--input'), 'capture input') : null;
+    ? readJsonInput(flags, 'capture input') : null;
   const ctx = resolveContext({ project, config: flags['--config'] });
   const workspace = getWorkspace(ctx);
   const store = createCaptureStore(ctx, {
@@ -94,8 +94,7 @@ async function cmdCaptureReview(project, flags) {
   const { createCaptureStore } = await import('../core/captures.mjs');
   const { assertProposalNotReviewed, persistProposalDecision,
     proposalCaptureRecordId, reviewProposal } = await import('../core/capture-proposals.mjs');
-  const input = readInputFile(
-    requireFlag(flags, '--input'), 'capture review input');
+  const input = readJsonInput(flags, 'capture review input');
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw err('INVALID_ARGS', 'capture review input must be an object');
   }

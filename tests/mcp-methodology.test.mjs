@@ -135,7 +135,7 @@ function parsed(result) {
 }
 function ownError(result, code) {
   assert.equal(result.isError, true);
-  const payload = JSON.parse(result.content[0].text);
+  const payload = JSON.parse(result.content[0].text).error;
   assert.equal(payload.code, code);
   assert.equal(typeof payload.message, 'string');
   return payload;

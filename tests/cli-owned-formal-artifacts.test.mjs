@@ -142,11 +142,11 @@ test('help exposes exactly four owned formal usages and separate opt-in notes', 
   assert.deepEqual(help.commands.filter((c) => /^(design|outcome) /.test(c.command))
     .map((c) => c.command), [
     'design create --project PATH --input FILE [--owned] [--apply]',
-    'design show --project PATH UUID --owned',
+    'design show --project PATH UUID [--owned]',
     'outcome create --project PATH --input FILE [--owned] [--apply]',
-    'outcome show --project PATH UUID --owned',
+    'outcome show --project PATH UUID [--owned]',
   ]);
-  assert.ok(help.notes.includes('--owned opts design/outcome create/show into journal ownership; new show commands require it'));
+  assert.ok(help.notes.includes('--owned opts design/outcome create/show into journal ownership; without it show reads the typed artifact (design, or report for outcome evidence)'));
   assert.ok(help.notes.includes('--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it'));
 });
 
@@ -191,16 +191,31 @@ for (const type of TYPES) {
     } finally { cleanup(f.dir); }
   });
 
-  test(`${type.family}: show without --owned is INVALID_ARGS before context access`, async () => {
+  test(`${type.family}: show without --owned routes to the typed artifact store`, async () => {
     const dir = makeTempDir(`cli-${type.family}-missing-context`);
     try {
       const f = { dir };
-      for (const argv of [[type.family, 'show', UNKNOWN],
-        [type.family, 'show', UNKNOWN, '--project', dir],
+      // Missing project flag stays a usage error before context access.
+      const missing = await (async () => {
+        const saved = process.cwd();
+        const away = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-nowner-'));
+        process.chdir(away);
+        try {
+          return await readonly(f, [type.family, 'show', UNKNOWN], 2);
+        } finally {
+          process.chdir(saved);
+          fs.rmSync(away, { recursive: true, force: true });
+        }
+      })();
+      assert.equal(missing.code, 'INVALID_ARGS');
+      // With a project, show without --owned reads the typed store (not
+      // the owned store): an unknown UUID is ARTIFACT_NOT_FOUND (design,
+      // report for outcome) or CONFIG_NOT_FOUND for a missing config.
+      for (const argv of [[type.family, 'show', UNKNOWN, '--project', dir],
         [type.family, 'show', UNKNOWN, '--project', dir, '--config', 'missing.json']]) {
-        const error = await readonly(f, argv, 2);
-        assert.equal(error.code, 'INVALID_ARGS');
-        assert.match(error.message, /requires --owned; use artifact show/);
+        const error = await readonly(f, argv, 1);
+        assert.ok(['ARTIFACT_NOT_FOUND', 'NOT_FOUND', 'CONFIG_NOT_FOUND']
+          .includes(error.code), error.code);
       }
     } finally { cleanup(dir); }
   });

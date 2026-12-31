@@ -19,7 +19,7 @@ const parsed = (res) => {
 };
 const ownError = (res, code) => {
   assert.equal(res.isError, true);
-  const payload = JSON.parse(res.content[0].text);
+  const payload = JSON.parse(res.content[0].text).error;
   assert.equal(payload.code, code);
   return payload;
 };
@@ -224,7 +224,7 @@ test('wire: both new tools round-trip with structuredContent and advertised outp
           apply: true },
       });
       assert.equal(stale.isError, true);
-      assert.equal(JSON.parse(stale.content[0].text).code,
+      assert.equal(JSON.parse(stale.content[0].text).error.code,
         'REVISION_MISMATCH');
     });
   } finally { cleanup(dir); }

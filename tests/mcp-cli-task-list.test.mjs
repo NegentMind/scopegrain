@@ -176,7 +176,7 @@ test('MCP list_tasks returns summary rows, filters and detail via get_task', asy
     await assert.rejects(async () => {
       const bad = await list.handler({ state: 'NOPE' });
       if (bad.isError) {
-        const p = JSON.parse(bad.content[0].text);
+        const p = JSON.parse(bad.content[0].text).error;
         throw Object.assign(new Error(p.message), { code: p.code });
       }
     }, (e) => e.code === 'INVALID_ARGS');
@@ -197,7 +197,7 @@ test('MCP list_tasks lowers the limit cap and never exceeds the byte ceiling', a
       .find((t) => t.name === 'scopegrain_list_tasks');
     const over = await list.handler({ limit: 1000 });
     assert.equal(over.isError, true);
-    assert.equal(JSON.parse(over.content[0].text).code, 'INVALID_ARGS');
+    assert.equal(JSON.parse(over.content[0].text).error.code, 'INVALID_ARGS');
     const res = await list.handler({ limit: MCP_LIST_TASKS_MAX_LIMIT });
     assert.notEqual(res.isError, true);
     const bytes = Buffer.byteLength(res.content[0].text, 'utf8');

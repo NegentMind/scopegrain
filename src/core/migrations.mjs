@@ -4,7 +4,7 @@
 // boundaries below: create validates current foreign state and writes only a
 // create-only artifact; apply re-proves that state and journals the task CAS.
 import crypto from 'node:crypto';
-import { err, toErrorPayload } from './errors.mjs';
+import { err, revisionMismatch, toErrorPayload } from './errors.mjs';
 import {
   artifactDirRel, getArtifact, listArtifacts, prepareArtifact,
 } from './artifacts.mjs';
@@ -196,7 +196,7 @@ function deriveMigrationCreate(ctx, bound, input) {
   const areaIds = authorizedCreateAreaIds(bound, input.areaIds);
   const current = readMigrationTask(ctx, input.taskId);
   if (current.task.revision !== input.expectedTaskRevision) {
-    throw err('REVISION_MISMATCH',
+    throw revisionMismatch(input.expectedTaskRevision, current.task.revision,
       `task revision is ${current.task.revision}, expected `
       + `${input.expectedTaskRevision}`);
   }
@@ -926,8 +926,7 @@ function evaluateMigration(ctx, bound, artifact, input, {
   assertPristineTask(ctx, data, current, warnings);
   if (input.expectedRevision !== null
       && input.expectedRevision !== current.task.revision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${input.expectedRevision} but stored ${current.task.revision}`);
+    throw revisionMismatch(input.expectedRevision, current.task.revision);
   }
   assertCurrentSnapshot(data, current);
   const previousHash = digestBytes(current.bytes);

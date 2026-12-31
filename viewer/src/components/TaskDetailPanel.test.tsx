@@ -302,7 +302,7 @@ describe('TaskDetailPanel step status (not color alone)', () => {
     expect(screen.getByText(/unknown territory/)).toBeInTheDocument();
   });
 
-  it('names the document collapsible trigger after its section heading (660)', async () => {
+  it('names the document trigger with its section label plus visible bytes/date (W-10)', async () => {
     vi.mocked(api.taskDoc).mockResolvedValue({
       doc: '# Hello',
       bytes: 1677,
@@ -315,11 +315,14 @@ describe('TaskDetailPanel step status (not color alone)', () => {
       </TooltipProvider>,
     );
 
-    // Accessible name is the section heading (tasks.doc), never the
-    // cryptic visible "1677 B · date" metadata.
-    const trigger = await screen.findByRole('button', { name: 'Task file' });
+    // Accessible name starts with the section label and keeps the visible
+    // "1677 B · date" metadata (label-in-name, WCAG 2.5.3).
+    const trigger = await screen.findByRole('button', {
+      name: /Task file:.*1677 B/,
+    });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger.textContent).toContain('1677 B');
+    expect(trigger.getAttribute('aria-label')).toBeNull();
     // 681: visible focus of the house pattern (DocListItem / raw buttons
     // unified in 660), without disturbing the name or aria-expanded.
     expect(trigger.className).toContain('focus-visible:outline-2');
@@ -611,12 +614,12 @@ describe('TaskDetailPanel internal markdown links (W-01)', () => {
       </TooltipProvider>,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Task file' }));
+    await user.click(await screen.findByRole('button', { name: /Task file:/ }));
     const link = await screen.findByRole('link', { name: 'Missing' });
     await user.click(link);
 
     expect(window.location.hash).toBe(`#/tasks/${DETAIL.id}`);
-    expect(screen.getByRole('button', { name: 'Task file' }))
+    expect(screen.getByRole('button', { name: /Task file:/ }))
       .toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Missing' })).toBeInTheDocument();
   });

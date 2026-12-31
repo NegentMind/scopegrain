@@ -4,7 +4,7 @@ import { resolveContext } from '../core/context.mjs';
 import {
   assertOperationalWritable, resolveOperationalForContext,
 } from '../core/paths.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { decimalInt, projectFlag, readJsonInput, requireFlag } from './args.mjs';
 
 export async function cmdSession(sub, positional, flags) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
@@ -43,7 +43,7 @@ export async function cmdSession(sub, positional, flags) {
   }
   if (sub === 'show') return getSession(ctx, positional[0]);
   if (sub === 'record') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'record input');
+    const input = readJsonInput(flags, 'record input');
     if (input === null || typeof input !== 'object' || Array.isArray(input)) {
       throw err('INVALID_SESSION', 'record input must be an object');
     }

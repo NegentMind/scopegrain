@@ -12,6 +12,18 @@ tests/.tmp/
 .agents/mcp_config.json
 .devin/mcp_config.json
 .devin/config.json
+# Generated project-local host roots: machine-local projections of the
+# workspace catalog, not source. Regenerate with
+# `scopegrain host activate --project . --host <name> --apply`.
+/.agents/
+/.claude/
+/.devin/
+/.codex/
+# OpenCode generated projections/config under the project host root.
+/.opencode/opencode.json
+/.opencode/skills/
+/.opencode/agents/
+/.opencode/commands/
 # OpenCode project config: carries the scopegrain MCP entry with absolute
 # serverPath/--project values. Machine-local by contract — never version it.
 /opencode.jsonc

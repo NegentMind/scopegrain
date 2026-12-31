@@ -1201,6 +1201,68 @@ expected: an invalid strict check (broken `schemaVersion: 2` binding or
 malformed record) is a real failure at init, in daily operation and at
 release.
 
+### Actionable operational debt in `doctor`/`context` (task 85e6d370)
+
+`context` and `doctor` turn operational debt into early non-blocking signals,
+always read-only and never draining or mutating anything on their own:
+
+- **Journal outbox:** default threshold `max(1, ceil(1% of
+  maxPendingOperations))` (100 under the default 10000 policy) or oldest
+  index age above 7 days (configurable `outboxMaxAgeDays`), with programmatic
+  overrides (`outboxWarnThreshold`, `outboxMaxAgeDays`) in `doctor` and
+  `context`. The warning names the count, the oldest index timestamp and the
+  two explicit owner decisions: `scopegrain vantadb sync --project . --apply`
+  (drain acknowledged projections) or `scopegrain journal compact --project .
+  --retire-pending --reason TEXT --apply` (retire pending ones). A threshold,
+  age or capacity warning never counts as a failure.
+- **Stale structure index:** `doctor` emits the `structure-index` check as a
+  warning when a stored index exists and its fingerprint differs from the
+  live stat-only rescan, with `scopegrain structure refresh --project .
+  --apply`; `context` announces it in `warnings` and
+  `structure.recommendedCommand`. A missing index is optional cache and does
+  not warn.
+- **Derived task docs:** `doctor` emits `task-docs` as a warning when a
+  derived task `.md` no longer matches the authoritative JSON
+  (`state`/revision or another field); `context` emits the count and one
+  sample id. Regeneration stays explicit with `scopegrain task doc --project
+  . <id> --apply`.
+
+### Formal-route `verify-run` binding and legacy backfill (task 0517d601)
+
+`doctor` classifies verification evidence for formal tasks (`specId` +
+`designId`) separately: `verification-evidence` exposes
+`legacyUnboundFormal`, `formalLegacyTasks`, `checks`, `bound` and
+`boundOfChecks`, and its detail names how many legacy attestations belong to
+the formal route. It remains a grandfathered warning (daily operation is not
+blocked) and its fix states the only safe backfill: re-execute the approved
+check with `scopegrain verify run <id>` in an enrolled workspace and attach
+`schemaVersion: 2` verification carrying the returned
+`runEvidence.reference`. A `verifyRun` binding is never synthesized or
+reconstructed from a legacy attestation; an invalid strict `schemaVersion: 2`
+payload stays a strict failure. The recurring B4 audit (`node
+eval/audit/evidence-audit.mjs --project .`) measures real binding coverage
+and tasks without verification/review. Declared limit: formal-route gates
+already validate bindings when the payload declares `schemaVersion: 2`;
+requiring `schemaVersion: 2` even for legacy evidence on a formal task in the
+gate itself requires changes to `src/core/methodology.mjs` /
+`src/core/transition.mjs` and is outside this doctor change.
+
+### Mutable owned stores: unified facade and pending wiring (task 395cd2c2)
+
+`src/core/owned-flow.mjs` defines the unified model for the four mutable
+owned domains (task, approval, session, workspace/areas):
+`MUTABLE_OWNED_DOMAINS` declares store and methods,
+`createOwnedFlowStores` builds all four stores under one validated `areaIds`
+grant (the workspace store binds first and fails closed when the workspace is
+not enrolled), `resolveOwnedFlowRoute` decides explicitly between `legacy`
+(default, never adopting legacy records implicitly) and `owned` (`owned:
+true`), and `ownedFlowAreas` exposes the enrolled areas or `null`. Declared
+limit: wiring CLI/MCP consumers (`src/cli/task.mjs`, `src/cli/session.mjs`,
+`src/mcp/server.mjs`) remains pending because those files are outside this
+change's ownership; stores stay opt-in and the legacy path is unchanged.
+`tests/wave-owned-flow.test.mjs` exercises create/get/update for all four
+domains through the facade.
+
 ### One-time discovery fingerprint migration (tasks 274/279, 2026-12-12)
 
 `fingerprintParts` now includes the bounded hashed content of instruction

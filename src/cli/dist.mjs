@@ -6,7 +6,7 @@ import { configRel, resolveInside } from '../core/paths.mjs';
 import { assertSafeId } from '../core/identifiers.mjs';
 import { decodeUtf8Strict, readFileLimited } from '../core/fsx.mjs';
 import { loadLimits } from '../core/policy.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { decimalInt, projectFlag, readJsonInput, requireFlag } from './args.mjs';
 
 export async function cmdDist(sub, rest, flags) {
   const d = await import('../core/distribution.mjs');
@@ -15,31 +15,29 @@ export async function cmdDist(sub, rest, flags) {
   });
   if (sub === 'run') {
     const { runWorkflow } = await import('../core/workflow-runner.mjs');
-    const doc = readInputFile(requireFlag(flags, '--input'), 'workflow input');
+    const doc = readJsonInput(flags, 'workflow input');
     return runWorkflow(ctx, doc,
       { resume: flags['--no-resume'] !== true });
   }
   if (sub === 'stack') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'stack input');
+    const input = readJsonInput(flags, 'stack input');
     return d.loadCatalogStack(ctx, input.sources ?? []);
   }
   if (sub === 'compose') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'compose input');
+    const input = readJsonInput(flags, 'compose input');
     return { composed: d.composeResource(input.base ?? '',
       input.layers ?? []) };
   }
   if (sub === 'validate') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'submission input');
+    const input = readJsonInput(flags, 'submission input');
     return { valid: true, submission: d.validateSubmission(input) };
   }
   if (sub === 'bundle-validate') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'bundle input');
+    const input = readJsonInput(flags, 'bundle input');
     return { valid: true, bundle: d.validateBundle(input) };
   }
   if (sub === 'extension-register') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'extension input');
+    const input = readJsonInput(flags, 'extension input');
     return d.registerExtension(ctx, input);
   }
   if (sub === 'extension-list') {
@@ -50,8 +48,7 @@ export async function cmdDist(sub, rest, flags) {
       sub === 'extension-activate' ? 'active' : 'disabled');
   }
   if (sub === 'bundle-install') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'bundle install input');
+    const input = readJsonInput(flags, 'bundle install input');
     return d.installBundle(ctx, input.bundle, input.sources ?? [],
       { apply: flags['--apply'] === true });
   }
@@ -135,7 +132,7 @@ export async function cmdDist(sub, rest, flags) {
     };
   }
   if (sub === 'preset-register') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'preset input');
+    const input = readJsonInput(flags, 'preset input');
     return d.registerPreset(ctx, input);
   }
   if (sub === 'preset-list') {

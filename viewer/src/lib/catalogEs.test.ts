@@ -58,3 +58,45 @@ describe('catalog ES doc variants', () => {
     expect(missing).toEqual([]);
   });
 });
+
+// Task 5eb20388: the catalog description overlay used to diverge from the
+// ES translation frontmatter (two ES sources). Every resource whose ES
+// translation carries a `description` frontmatter field must match the
+// overlay verbatim — the translation file is the single source of truth.
+describe('catalog ES description parity with i18n frontmatter', () => {
+  function frontmatterDescription(text: string): string | null {
+    const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!fm) return null;
+    const line = fm[1].match(/^description:\s*(.+)$/m);
+    if (!line) return null;
+    let value = line[1].trim();
+    if ((value.startsWith('"') && value.endsWith('"'))
+      || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    return value;
+  }
+
+  it('matches every translated frontmatter description exactly', () => {
+    const mismatches: string[] = [];
+    for (const e of manifest.entries) {
+      if (typeof e.path !== 'string' || !e.path.endsWith('.md')) continue;
+      const flat = e.path.replace(/^resources\//, '')
+        .replace(/^(?:core|advanced|experimental)\//, '');
+      const file = resolve(__dirname, '../../../resources/i18n/es', flat);
+      if (!existsSync(file)) continue;
+      const desc = frontmatterDescription(readFileSync(file, 'utf8'));
+      if (desc === null) continue;
+      const key = `${e.kind}:${e.id}`;
+      if (CATALOG_DESC_ES[key] !== desc) {
+        mismatches.push(`${key}\n  overlay: ${CATALOG_DESC_ES[key]}\n  es:      ${desc}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('keeps the wave reference in plain Spanish (ola, never oleada)', () => {
+    expect(CATALOG_DESC_ES['reference:wave-gate']).toMatch(/\bola\b/);
+    expect(CATALOG_DESC_ES['reference:wave-gate']).not.toMatch(/oleada/i);
+  });
+});

@@ -155,7 +155,7 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
 | Verbos CLI no documentados, y campos marcados experimentales en su seccion | Experimental | Sin garantia de estabilidad entre versiones menores |
 | Las 79 tools MCP `scopegrain_*` (43 `READ_ONLY` + 6 `READ_BACKEND` + 28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, segun el inventario vivo de [capacidades](capability-map.md)) | Estable | Nombre y clase de cada tool se conservan; retirar, renombrar o reclasificar una tool es un cambio incompatible. Los conteos son informativos a fecha de esta politica (paquete `0.2.1`); la fuente autoritativa es el registro vivo del servidor |
 | Formato de records de tarea (`schemaVersion` 3 con capa semantica; los V2 conservan su bundle de metodologia y los V1 lo nulan, ver [flujo de tareas](task-workflow.md)) | Estable en lectura | Lo publicado se sigue leyendo con la semantica documentada de su version; ver «Lectura de registros legacy» |
-| Catalogo `resources/manifest.json` (`0.2.3`, 507 entradas a fecha de esta politica: 109 `core`, 394 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
+| Catalogo `resources/manifest.json` (`0.2.5`, 507 entradas a fecha de esta politica: 109 `core`, 394 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
 | OpenCode V2 (unico host con tier de soporte de producto) | Proyeccion estable; ejecucion solo donde hay piloto | Se generan las proyecciones documentadas; que una version concreta de un host este validada en vivo es afirmacion separada y mas estrecha (ver la tabla de evidencia). Decision de alcance 2026-12-29 |
 | `generic` (adaptador minimo opcional) | Experimental | Scaffold local para hosts MCP stdio sin adaptador dedicado; ningun binario validado |
 | Resto de hosts conocidos (15 de 17; Devin y Antigravity conservan piloto historico; Hermes provisional) | Legado experimental / provisional | Proyecciones documentales sin soporte ni mantenimiento prometido y sin piloto nuevo; sin compromiso de compatibilidad |
@@ -169,7 +169,7 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
   (publicado), linea `0.x` (pre-1.0). Detalle completo en
   [versionado](versioning.md).
 - **Catalogo.** `resources/manifest.json` se versiona **independiente**
-  del paquete (hoy `0.2.3`): solo sube cuando cambia `resources/`, y la
+  del paquete (hoy `0.2.5`): solo sube cuando cambia `resources/`, y la
   guarda `scripts/check-manifest-version.mjs` exige un bump semver
   estrictamente mayor en todo diff bajo `resources/`. Un release de
   paquete sin tocar `resources/` no sube el catalogo, y viceversa.
@@ -292,7 +292,7 @@ cambio incompatible y sigue el procedimiento de deprecacion.
 ### Verificacion de esta politica contra las releases
 
 Esta politica se escribio contra la superficie publicada actual
-(paquete `0.2.1` publicado el 2026-12-28, catalogo `0.2.3`, 79 tools MCP) y
+(paquete `0.2.1` publicado el 2026-12-28, catalogo `0.2.5`, 79 tools MCP) y
 quedan dos comprobaciones vivas que la ciñen: el drift documental de la CLI
 (`docs-cli-drift`, en `doctor` y en la suite) mantiene sincronizada la
 superficie declarada estable, y `scripts/check-manifest-version.mjs`

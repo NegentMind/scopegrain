@@ -140,7 +140,8 @@ test('context assembles the session-start packet read-only', async () => {
     assert.ok(Array.isArray(out.goals));
     // Advisory tokenEstimate: every assembled section plus a packet
     // total over the JSON without the tokenEstimate key itself.
-    const { tokenEstimate, ...rest } = out;
+    const { tokenEstimate, mcpParity, ...rest } = out;
+    assert.equal(mcpParity.profile, 'full');
     assert.equal(tokenEstimate.estimator, TOKEN_ESTIMATOR);
     assert.ok(Number.isInteger(tokenEstimate.total)
       && tokenEstimate.total >= 0);

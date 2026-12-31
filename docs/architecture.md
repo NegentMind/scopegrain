@@ -565,3 +565,46 @@ un esquema editado con keywords fuera del subconjunto falla en voz alta.
   mutable deliberado queda confinado a punteros explicitos
   (`active-task`, `head` del journal) y a indices derivados, siempre
   con CAS.
+
+## Escala del store en archivos, traducciones y limites operativos
+
+Traduccion: [English](en/architecture.md). Codigos de error generados:
+[error-codes](error-codes.md).
+
+### Envelope de escala del store en archivos (no migrar aun)
+
+El estado operativo (tareas, journal, worklog, estructura, catalogo) vive en
+archivos JSON/JSONL/Markdown: legible, diffeable y reparable por agentes, con
+lock propio por registro. Envelope observado en este repo (2026-12-31): ~905
+registros de tarea bajo `.scopegrain/tasks`, 139 operaciones de journal,
+indice de estructura con ~1989 archivos / ~49 MB / ~555k lineas y context
+packet de ~9.4k tokens con truncacion declarada de listas (ready 25 / blocked
+20, con `readyTotal`/`blockedTotal` y `readyTruncated`/`blockedTruncated`).
+Envelope declarado sin migracion: orden de magnitud de hasta ~5.000 registros
+de tarea y ~5.000 operaciones de journal, miles de archivos indexados y
+packets dentro del presupuesto configurado.
+
+Indicadores observables para reevaluar (todos de solo lectura): conteos de
+`listTasks`/journal por directorio, latencia de `task list`/`context`, tamano
+y `tokenEstimate` del packet, flags de truncacion y warnings de capacidad,
+tamano del indice de estructura. Criterio de reevaluacion: si la latencia
+p95 de listar/context supera ~1 s en la maquina de referencia, si el context
+packet trunca listas de forma recurrente pese a `--token-budget`/`--fields`,
+o si los registros superan ~5.000, evaluar una cache derivada o indice con
+invalidacion por fingerprint; alternativa sin dependencias externas:
+`node:sqlite` (disponible en Node >=22) solo si la evidencia lo justifica.
+Los archivos siguen siendo la fuente de verdad; no se migra el almacen ahora.
+
+### Trazabilidad de traducciones i18n (anclaje y stale)
+
+Cada traduccion bajo `resources/i18n/es` esta anclada en
+`src/i18n/anchors/es.json` (fuera del arbol de locale para no contarse como
+traduccion) al `sourcePath` y `sourceSha256` del recurso canonico EN que
+espejaba al traducirse. `src/core/i18n-anchors.mjs` expone
+`checkI18nAnchors` (lista stale/sin anclar/huerfanas), `resolveI18nTranslation`
+(politica de fallback: una traduccion stale o sin anclar devuelve el canonico
+EN con warning, nunca texto viejo en silencio) y `buildI18nAnchors` (workflow:
+actualizar la traduccion, regenerar el anchor con el hash canonico actual y
+revisar el diff). El canon sigue en ingles y la resolucion de recursos
+instalados no cambia: la deteccion de stale es un gate de auditoria, no una
+retraduccion masiva. Traduccion: [English](en/architecture.md).

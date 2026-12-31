@@ -78,7 +78,7 @@ test('no-task envelope uses selected mode; existing complete packet document cap
   try {
     for (const mode of ['organic-sdd', 'sdd']) {
       f.ctx.config.methodology = mode;
-      const p = buildWorkflowPacket(f.ctx, { command: 'status' });
+      const p = buildWorkflowPacket(f.ctx, { command: 'workflow-status' });
       assert.equal(p.methodology.mode, mode);
       assert.equal(p.methodology.taskCheck, null);
       assert.equal(p.allowedActions, null);
@@ -160,7 +160,7 @@ test('mode/host/profile validation happens before writes', () => {
       command: 'pipeline', mode: 'task', host: 'ghost',
     }), (e) => e.code === 'INVALID_HOST');
     assert.throws(() => buildWorkflowPacket(ctx, {
-      command: 'status', profile: 'bogus',
+      command: 'workflow-status', profile: 'bogus',
     }), (e) => e.code === 'CATALOG_UNKNOWN_ID');
     assert.throws(() => buildWorkflowPacket(ctx, {
       command: '../etc',
@@ -178,10 +178,10 @@ test('core profile dependencies always supplement the selected profile', () => {
   const { dir, ctx } = ctxFixture();
   try {
     const core = buildWorkflowPacket(ctx, {
-      command: 'status', profile: 'core',
+      command: 'workflow-status', profile: 'core',
     });
     const web = buildWorkflowPacket(ctx, {
-      command: 'status', profile: 'web',
+      command: 'workflow-status', profile: 'web',
     });
     const coreSkills = new Set(core.resources.skills.map((r) => r.id));
     const webSkills = new Set(web.resources.skills.map((r) => r.id));
@@ -329,12 +329,12 @@ test('profile-declared mcps gate into the packet bucket', () => {
   try {
     // core declares mcp/scopegrain — it must supplement any profile.
     const web = buildWorkflowPacket(ctx, {
-      command: 'status', profile: 'web', full: true,
+      command: 'workflow-status', profile: 'web', full: true,
     });
     const m = web.resources.mcps.find((r) => r.id === 'scopegrain');
     assert.ok(m, 'core-profile mcp must supplement the selected profile');
     assert.equal(typeof m.content, 'string');
-    const lazy = buildWorkflowPacket(ctx, { command: 'status', lazy: true });
+    const lazy = buildWorkflowPacket(ctx, { command: 'workflow-status', lazy: true });
     const lm = lazy.resources.mcps.find((r) => r.id === 'scopegrain');
     assert.ok(lm && lm.content === undefined && typeof lm.sha256 === 'string');
   } finally { cleanup(dir); }
@@ -363,7 +363,7 @@ test('mounted bundle resources mark packet.deep and entry.bundle', () => {
     // Hydration path points inside the confined bundle dir.
     assert.equal(p.command.path, 'bundles/deeppkg/entry-deep');
     // deep is workspace-scoped: any packet sees the mounted layer.
-    const other = buildWorkflowPacket(ctx, { command: 'status' });
+    const other = buildWorkflowPacket(ctx, { command: 'workflow-status' });
     assert.equal(other.deep.available, true);
     assert.deepEqual(other.deep.bundles, ['deeppkg']);
   } finally { cleanup(dir); }

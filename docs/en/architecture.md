@@ -573,3 +573,45 @@ the subset fails loudly.
   history. Deliberately mutable state stays confined to explicit
   pointers (`active-task`, journal `head`) and derived indexes,
   always under CAS.
+
+## File-store scale, translations and operational limits
+
+Translation: [Español](../architecture.md). Generated error codes:
+[error-codes](error-codes.md).
+
+### File-store scale envelope (do not migrate yet)
+
+Operational state (tasks, journal, worklog, structure, catalog) lives in
+JSON/JSONL/Markdown files: readable, diffable and agent-repairable, with a
+per-record lock. Envelope observed in this repo (2026-12-31): ~905 task
+records under `.scopegrain/tasks`, 139 journal operations, a structure index
+with ~1989 files / ~49 MB / ~555k lines and a ~9.4k-token context packet with
+declared list truncation (ready 25 / blocked 20, with `readyTotal`/
+`blockedTotal` and `readyTruncated`/`blockedTruncated`). Declared envelope
+without migration: on the order of up to ~5,000 task records and ~5,000
+journal operations, thousands of indexed files and packets within the
+configured budget.
+
+Read-only signals for reevaluation: `listTasks`/journal counts per
+directory, `task list`/`context` latency, packet size and `tokenEstimate`,
+truncation flags and capacity warnings, structure index size. Reevaluation
+criterion: if p95 list/context latency exceeds ~1 s on the reference machine,
+if the context packet repeatedly truncates lists despite `--token-budget`/
+`--fields`, or if records exceed ~5,000, evaluate a derived cache or index
+invalidated by fingerprint; zero-dependency alternative: `node:sqlite`
+(available in Node >=22) only if evidence justifies it. Files remain the
+source of truth; the store is not migrated now.
+
+### i18n translation provenance (anchors and stale detection)
+
+Every translation under `resources/i18n/es` is anchored in
+`src/i18n/anchors/es.json` (outside the locale tree so it is never counted as
+a translation) to the `sourcePath` and `sourceSha256` of the canonical EN
+resource it mirrored when translated. `src/core/i18n-anchors.mjs` exposes
+`checkI18nAnchors` (stale/unanchored/orphan lists), `resolveI18nTranslation`
+(fallback policy: a stale or unanchored translation returns the canonical EN
+resource with a warning, never stale text silently) and `buildI18nAnchors`
+(workflow: update the translation, regenerate the anchor from the current
+canonical hash and review the diff). The canonical text stays English and
+installed resource resolution is unchanged: stale detection is an audit gate,
+not a mass retranslation. Translation: [Español](../architecture.md).

@@ -26,7 +26,7 @@ const parsed = (res) => {
 };
 const ownError = (res, code) => {
   assert.equal(res.isError, true);
-  const payload = JSON.parse(res.content[0].text);
+  const payload = JSON.parse(res.content[0].text).error;
   assert.equal(payload.code, code);
   return payload;
 };
@@ -144,10 +144,10 @@ test('MCP task_create/task_meta freeze named backlog without bound decision refe
       set: { backlog: 'meta-nuevo', source: noMention.slug },
     }), 'BACKLOG_CREATION_FROZEN');
     const moved = parsed(await meta.handler({
-      id: core.id, expectedRevision: core.revision,
+      id: core.id, expectedRevision: core.revision, apply: true,
       set: { backlog: 'meta-nuevo', source: deciderMeta.slug },
     }));
-    assert.equal(moved.backlog, 'meta-nuevo');
+    assert.equal(moved.task.backlog, 'meta-nuevo');
 
     const fresh = createTask(ctx, { ...base, title: 'Fresh target' });
     ownError(await meta.handler({
@@ -177,10 +177,10 @@ test('MCP task_create/task_meta freeze named backlog without bound decision refe
     }), 'BACKLOG_CREATION_FROZEN');
     // A different record mentioning the backlog does satisfy the guard.
     const selfMoved = parsed(await meta.handler({
-      id: selfT.id, expectedRevision: selfT.revision,
+      id: selfT.id, expectedRevision: selfT.revision, apply: true,
       set: { backlog: 'self-nuevo', source: deciderSelf.slug },
     }));
-    assert.equal(selfMoved.backlog, 'self-nuevo');
+    assert.equal(selfMoved.task.backlog, 'self-nuevo');
   } finally { cleanup(dir); }
 });
 

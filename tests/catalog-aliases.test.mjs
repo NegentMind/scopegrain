@@ -21,7 +21,7 @@ test('every authored alias resolves to its declared target/mode/params', () => {
     ['work', undefined, 'implement-task', 'default', {}],
     ['finish', undefined, 'verify-work', 'quick', {}],
     ['handoff', undefined, 'coordinate-plan', 'default', {}],
-    ['status', undefined, 'report-status', 'default', {}],
+    ['workflow-status', undefined, 'report-status', 'default', {}],
     ['audit', undefined, 'verify-work', 'quick', {}],
     ['audit', 'certify', 'verify-work', 'certify', {}],
     ['audit', 'review', 'review-change', 'default', {}],

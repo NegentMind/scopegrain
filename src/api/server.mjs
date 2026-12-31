@@ -464,6 +464,11 @@ export function createApiHandler(options) {
     // must not import the CLI/MCP, so /api/metrics only mirrors
     // `metrics --usage` when the server process received it.
     surfaceCatalog: options.surfaceCatalog,
+    // Installation root for harness-owned assets (i18n catalog variants),
+    // injectable for tests; defaults to the source install root.
+    installRoot: options.installRoot,
+    // Optional verify-run timing baseline override (metrics budget).
+    verifyTimingBaseline: options.verifyTimingBaseline,
     // Read-only GitHub status reader (f1-pr-issues): injectable for tests.
     repoStatusImpl: options.repoStatusImpl,
   });

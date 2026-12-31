@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import {
   api, type Metrics, type OutcomeMetrics, type SessionConsumption,
-  type SurfaceUsage, type SurfaceUsageSection,
+  type SurfaceUsage, type SurfaceUsageSection, type VerifyRunMetrics,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -489,7 +489,7 @@ describe('MetricsView skill outcome coverage (486)', () => {
     expect(
       await screen.findByText(/12 entradas · 3 omitidas · 4 malformadas/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Resultados por skill \(truncado por la API\)/))
+    expect(screen.getByText(/Outcomes por skill \(truncado por la API\)/))
       .toBeInTheDocument();
   });
 });
@@ -638,5 +638,123 @@ describe('MetricsView surface usage', () => {
     expect(screen.getByText(/ventana de 30 días/)).toBeInTheDocument();
     expect(screen.getByText(/Catálogo: 3/)).toBeInTheDocument();
     expect(screen.getByText('ocasional')).toBeInTheDocument();
+  });
+});
+
+function verifyRuns(
+  overrides: Partial<VerifyRunMetrics> = {},
+): VerifyRunMetrics {
+  return {
+    schemaVersion: 1,
+    baseline: {
+      declared: true,
+      source: 'scripts/verify-timing-baseline.json',
+      threshold: { multiplier: 1.5, minSlackMs: 750 },
+      commandsDeclared: 1,
+    },
+    coverage: {
+      approvedCommands: 2,
+      commandsWithRuns: 1,
+      commandsWithoutRuns: 1,
+      artifactsScanned: 2,
+      validArtifacts: 2,
+      malformedArtifacts: 0,
+      unmatchedArtifacts: 0,
+      truncated: false,
+    },
+    commands: [{
+      commandId: 'vc111111111111',
+      command: 'npm test',
+      cwd: '.',
+      samples: 2,
+      durationMs: { p50: 400, p95: 9000, last: 9000 },
+      results: { pass: 1, fail: 1, error: 0 },
+      budget: {
+        declared: true,
+        baselineMs: 5000,
+        thresholdMs: 7500,
+        status: 'regression',
+        regressed: true,
+        lastOverBudget: true,
+        p95OverBudget: true,
+        deltaMs: 4000,
+        ratio: 1.8,
+      },
+    }],
+    undeclaredBudgetCommands: 0,
+    ...overrides,
+  };
+}
+
+describe('MetricsView verification runs (ed44afc3)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders verify-run samples, percentiles, coverage and budget status', async () => {
+    mockMetrics({ ...BASE, verifyRuns: verifyRuns() });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Verification runs')).toBeInTheDocument();
+    expect(screen.getByText(/Approved commands: 2 · with runs: 1 · without runs: 1/))
+      .toBeInTheDocument();
+    expect(screen.getByText('npm test')).toBeInTheDocument();
+    expect(screen.getByText('400 ms')).toBeInTheDocument();
+    expect(screen.getAllByText('9.0 s').length).toBeGreaterThan(0);
+    expect(screen.getByText('7.5 s')).toBeInTheDocument();
+    expect(screen.getByText('over budget')).toBeInTheDocument();
+    // The p50/p95 estimated-token labels are localized, never raw "(total)".
+    expect(screen.queryByText(/\(total\)/)).toBeNull();
+  });
+
+  it('localizes verify-run labels and metrics in Spanish without raw keys', async () => {
+    setLocale('es', { persist: false });
+    mockMetrics({
+      ...BASE,
+      outcomes: {
+        count: 0,
+        byTerminalState: {},
+        coverage: { full: 0, partial: 0, unavailable: 0 },
+        transiciones: { total: 0, media: null },
+        reworks: { total: 0, tasa: null },
+        duracionMs: { p50: null, p95: null, p99: null },
+        estTok: { total: null, p50: null },
+        intervenciones: { total: 0, media: null },
+        tokens: { realTotal: null, realCoverage: null },
+      },
+      verifyRuns: verifyRuns({
+        commands: [{
+          ...verifyRuns().commands[0],
+          budget: {
+            ...verifyRuns().commands[0].budget,
+            status: 'ok',
+            regressed: false,
+          },
+        }],
+      }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Ejecuciones de verificación')).toBeInTheDocument();
+    expect(screen.getByText('Comando')).toBeInTheDocument();
+    expect(screen.getByText('Muestras')).toBeInTheDocument();
+    expect(screen.getByText('Última')).toBeInTheDocument();
+    expect(screen.getByText('dentro del presupuesto')).toBeInTheDocument();
+    expect(screen.getByText('Total de tokens estimados')).toBeInTheDocument();
+    expect(screen.getByText('Percentil 50 de tokens estimados')).toBeInTheDocument();
+    expect(screen.queryByText(/\(total\)/)).toBeNull();
+    expect(screen.queryByText(/\(p50\)/)).toBeNull();
+  });
+
+  it('hides the verification runs section when the payload carries none', async () => {
+    mockMetrics(BASE);
+    render(<MetricsView />);
+    await screen.findByText('Durations');
+    expect(screen.queryByText('Verification runs')).toBeNull();
   });
 });

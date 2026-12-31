@@ -190,7 +190,7 @@ describe('SystemView malformed surfacing', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('For the human operator')).toBeInTheDocument();
     expect(screen.getByText('Lifecycle')).toBeInTheDocument();
-    expect(screen.getByText('Global configuration')).toBeInTheDocument();
+    expect(await screen.findByText('Global configuration')).toBeInTheDocument();
     expect(screen.getByText('Verified commands')).toBeInTheDocument();
     expect(
       screen.getByText('No verified commands registered.'),

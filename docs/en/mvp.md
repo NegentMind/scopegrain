@@ -17,7 +17,7 @@
 - **Catalog**: harness resources, selection profiles (`minimal/core/full`), SHA-pinned mountable packs.
 - **Supported hosts**: OpenCode V2 is the primary supported host. `generic` is an optional minimal adapter; the remaining known hosts are experimental legacy with no promised support.
 - **MCP**: own server with a `core` profile (20 of the 79, including the discovery meta-tool) and the full profile (79, without it); stdio transport by default and opt-in loopback `mcp --http` (writes over HTTP require `--allow-write`).
-- **Viewer**: local, read-only by default; 3 opt-in UI editors (project config, global config and data) and 1 catalogue PUT API-only; 19 views, Spanish or English, grouped Today/Log/System.
+- **Viewer**: local, read-only by default; 3 opt-in UI editors (project config, global config and data) and 1 catalog PUT API-only; 19 views, Spanish or English, grouped Today/Log/System.
 - **Verifications**: `doctor`, the repo suites, edit+exec hook gates where the host has a wired surface.
 
 ## What stays experimental (exists, not promised)
@@ -35,7 +35,7 @@
 - It authenticates neither identity nor evidence: they are recorded declarations.
 - There is no multi-user server: state is local and does not travel in a clone by default.
 - **No outcome-improvement claim**: the paired benchmarks v1/v2 with a real model saturated and do not discriminate; the demonstrable value today is process, evidence and continuity.
-- The npm release `0.2.1` is published; changes after that release that follow the repo's open guide appear in [CHANGELOG](../CHANGELOG.md) under `Unreleased`.
+- The npm release `0.2.1` is published; changes after that release that follow the repo's open guide appear in [CHANGELOG](../../CHANGELOG.md) under `Unreleased`.
 
 ## How the MVP is validated
 

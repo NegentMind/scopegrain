@@ -4,30 +4,20 @@
 // result / capability / error metadata. Descriptors are derived from the
 // live tool descriptors where possible; the retryability taxonomy is the
 // authoritative classification for structured errors.
-
 import { isRetryable } from './errors.mjs';
+import {
+  OPERATION_BASE_ERROR_CODES, OPERATION_WRITE_ERROR_CODES,
+} from './error-codes.mjs';
 
 export { isRetryable };
 
-// Structured error descriptor attached to every operation.
+// Structured error descriptor attached to every operation, derived from the
+// single live-code table in core/error-codes.mjs (no descriptor-only codes).
 export function operationErrors(kind) {
-  const base = [
-    { code: 'INVALID_ARGS', retryable: false },
-    { code: 'INVALID_STATE', retryable: false },
-    { code: 'MALFORMED', retryable: false },
-    { code: 'NOT_FOUND', retryable: false },
-    { code: 'FORBIDDEN_PATH', retryable: false },
-  ];
-  if (kind === 'local-write') {
-    base.push(
-      { code: 'CAS_MISMATCH', retryable: true },
-      { code: 'REVISION_MISMATCH', retryable: true },
-      { code: 'STATE_CONFLICT', retryable: true },
-      { code: 'WRITE_FAILED', retryable: true },
-      { code: 'APPROVAL_REQUIRED', retryable: false },
-    );
-  }
-  return base;
+  const codes = kind === 'local-write'
+    ? [...OPERATION_BASE_ERROR_CODES, ...OPERATION_WRITE_ERROR_CODES]
+    : [...OPERATION_BASE_ERROR_CODES];
+  return codes.map((code) => ({ code, retryable: isRetryable(code) }));
 }
 
 const kindOf = (t) =>

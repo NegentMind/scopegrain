@@ -35,7 +35,7 @@ import { StateBadge } from '@/components/StatusBits';
 // /api/memory?log=activity. Ningún conteo se deriva de una página parcial
 // sin declarar el borde ('+' o el detalle acotado).
 
-const TERMINAL_STATES = new Set(['CLOSE', 'ABANDON']);
+export const TERMINAL_STATES = new Set(['CLOSE', 'ABANDON']);
 
 interface WidgetProps {
   title: string;

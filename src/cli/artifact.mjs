@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
 export async function cmdArtifact(sub, positional, flags) {
@@ -12,7 +12,7 @@ export async function cmdArtifact(sub, positional, flags) {
     config: flags['--config'],
   });
   if (sub === 'add') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'artifact input');
+    const input = readJsonInput(flags, 'artifact input');
     const prepared = prepareArtifact(ctx, positional[0], input);
     const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
     if (!flags['--apply']) {
@@ -36,7 +36,7 @@ export async function cmdOwnedSpecification(sub, positional, flags) {
   const { getWorkspace } = await import('../core/workspaces.mjs');
   const project = projectFlag(flags);
   const input = sub === 'create'
-    ? readInputFile(requireFlag(flags, '--input'), 'owned specification input')
+    ? readJsonInput(flags, 'owned specification input')
     : null;
   const ctx = resolveContext({ project, config: flags['--config'] });
   const workspace = getWorkspace(ctx);
@@ -57,7 +57,7 @@ export async function cmdOwnedFormalArtifact(family, sub, positional, flags) {
   }
   const project = projectFlag(flags);
   const input = sub === 'create'
-    ? readInputFile(requireFlag(flags, '--input'), `owned ${family} input`)
+    ? readJsonInput(flags, `owned ${family} input`)
     : null;
   const ctx = resolveContext({ project, config: flags['--config'] });
   const workspace = getWorkspace(ctx);
@@ -72,22 +72,26 @@ export async function cmdOwnedFormalArtifact(family, sub, positional, flags) {
 
 export async function cmdTypedArtifact(family, sub, positional, flags) {
   const { getSpecification, prepareDesign, prepareSpecification } = await import('../core/specifications.mjs');
+  const { getArtifact } = await import('../core/artifacts.mjs');
   const { prepareOutcomeEvidence } = await import('../core/outcomes.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
-  if (family === 'specification' && sub === 'show') {
-    return getSpecification(ctx, positional[0]);
+  if (sub === 'show') {
+    if (family === 'specification') return getSpecification(ctx, positional[0]);
+    // Typed design artifacts live under kind 'design'; typed outcome
+    // evidence is stored as a structured 'report' artifact.
+    return getArtifact(ctx,
+      family === 'outcome' ? 'report' : family, positional[0]);
   }
   if (family === 'specification' && sub === 'clarify') {
     const { prepareClarification } = await import('../core/clarify.mjs');
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'clarification input');
+    const input = readJsonInput(flags, 'clarification input');
     const prepared = prepareClarification(ctx, input);
     return await finishCreation(
       ctx, 'clarification', prepared.record, prepared.file, flags);
   }
-  const input = readInputFile(requireFlag(flags, '--input'), `${family} input`);
+  const input = readJsonInput(flags, `${family} input`);
   const prepare = {
     specification: prepareSpecification,
     design: prepareDesign,
@@ -109,8 +113,7 @@ export async function cmdConstitution(sub, flags) {
       note: 'no constitution; create with constitution set --input FILE' };
   }
   if (sub === 'set') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'constitution input');
+    const input = readJsonInput(flags, 'constitution input');
     if (!flags['--apply']) {
       return {
         mode: 'dry-run', applied: false,
@@ -128,7 +131,7 @@ export async function cmdApproval(sub, positional, flags) {
     project: projectFlag(flags), config: flags['--config'],
   });
   if (sub === 'show') return getApproval(ctx, positional[0]);
-  const input = readInputFile(requireFlag(flags, '--input'), 'approval input');
+  const input = readJsonInput(flags, 'approval input');
   if (sub === 'target') return describeApprovalTarget(ctx, input);
   if (sub === 'create') {
     const prepared = prepareApproval(ctx, input);

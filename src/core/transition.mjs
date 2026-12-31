@@ -13,7 +13,7 @@
 // O(record revisions), bounded by maxSessionEvents like siblings.
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { err } from './errors.mjs';
+import { err, revisionMismatch } from './errors.mjs';
 import {
   lstatOrNull, mkdirpSync, readFileLimited, removeIfExists,
   writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
@@ -147,8 +147,7 @@ export function evaluateTaskTransition(ctx, task, input,
     at = new Date().toISOString(), runId = crypto.randomUUID()) {
   const { id, to, expectedRevision } = input;
   if (task.revision !== expectedRevision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${expectedRevision} but stored ${task.revision}`);
+    throw revisionMismatch(expectedRevision, task.revision);
   }
   if (to === task.state) {
     // A self-loop is not a real state transition. REVIEW -> REVIEW is the
@@ -663,8 +662,7 @@ function assertTaskClassificationChangeNotLowering(ctx, task, patch,
 export function evaluateTaskMeta(ctx, task, input,
     at = new Date().toISOString(), runId = crypto.randomUUID()) {
   if (task.revision !== input.expectedRevision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${input.expectedRevision} but stored ${task.revision}`);
+    throw revisionMismatch(input.expectedRevision, task.revision);
   }
   let next = task;
   const fields = [];
@@ -866,7 +864,7 @@ export function evaluateTaskRepair(ctx, task, input,
     at = new Date().toISOString(), runId = crypto.randomUUID()) {
   assertLegacyRepairable(ctx, input.id);
   if (task.revision !== input.expectedRevision) {
-    throw err('REVISION_MISMATCH',
+    throw revisionMismatch(input.expectedRevision, task.revision,
       `task ${task.id} is at revision ${task.revision}, ` +
       `expected ${input.expectedRevision}`);
   }

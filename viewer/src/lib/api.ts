@@ -381,6 +381,7 @@ export interface ArtifactDoc {
 export interface TaskList {
   tasks: TaskSummary[];
   malformed: MalformedEntry[];
+  total?: number;
   truncated: boolean;
   scanTruncated?: boolean;
 }
@@ -453,7 +454,7 @@ export interface PlanReadiness extends PlanDirectionFields {
   key: string;
   id: string;
   state: string;
-  status: 'closed' | 'ready' | 'blocked' | 'active' | 'triaged';
+  status: 'closed' | 'ready' | 'blocked' | 'active' | 'triaged' | 'abandoned';
   blockedBy: string[];
 }
 
@@ -471,19 +472,6 @@ export interface PlanMemberTask extends PlanMemberBriefFields {
 }
 
 export type PlanStatus = 'empty' | 'pending' | 'in_progress' | 'completed';
-export type PlanDerivedStatus =
-  'empty' | 'draft' | 'active' | 'blocked' | 'partial' | 'completed'
-  | 'failed';
-
-export interface PlanBreakdown {
-  tasks: PlanMemberTask[];
-  done: number;
-  total: number;
-  active: number;
-  progress: number | null;
-  status: PlanStatus;
-  derivedStatus?: PlanDerivedStatus;
-}
 
 export interface PlanStatusDetail {
   plan: string;
@@ -497,6 +485,19 @@ export interface PlanStatusDetail {
     disposition: unknown; error: string | null }[];
   runState?: PlanRunState | null;
   runStateError?: { code: string; message: string } | null;
+}
+export type PlanDerivedStatus =
+  'empty' | 'draft' | 'active' | 'blocked' | 'partial' | 'completed'
+  | 'failed';
+
+export interface PlanBreakdown {
+  tasks: PlanMemberTask[];
+  done: number;
+  total: number;
+  active: number;
+  progress: number | null;
+  status: PlanStatus;
+  derivedStatus?: PlanDerivedStatus;
 }
 
 export interface PlanWaveTask extends PlanDirectionFields, PlanMemberBriefFields {
@@ -513,6 +514,7 @@ export interface PlanWaveCounts {
   blocked: number;
   active: number;
   closed: number;
+  abandoned: number;
   triaged: number;
   residual: number;
   ownerDecision: number;
@@ -1231,8 +1233,52 @@ export interface SurfaceUsage {
   limits: string[];
 }
 
+export interface VerifyRunCommandMetrics {
+  commandId: string;
+  command: string;
+  cwd: string;
+  samples: number;
+  durationMs: { p50: number | null; p95: number | null; last: number | null };
+  results: { pass: number; fail: number; error: number };
+  budget: {
+    declared: boolean;
+    baselineMs: number | null;
+    thresholdMs: number | null;
+    status: 'ok' | 'regression' | 'undeclared' | 'no-samples';
+    regressed: boolean;
+    lastOverBudget: boolean;
+    p95OverBudget: boolean;
+    deltaMs: number | null;
+    ratio: number | null;
+  };
+}
+
+export interface VerifyRunMetrics {
+  schemaVersion: number;
+  baseline: {
+    declared: boolean;
+    source: string | null;
+    threshold: { multiplier: number; minSlackMs: number } | null;
+    commandsDeclared: number;
+  };
+  coverage: {
+    approvedCommands: number;
+    commandsWithRuns: number;
+    commandsWithoutRuns: number;
+    artifactsScanned: number;
+    validArtifacts: number;
+    malformedArtifacts: number;
+    unmatchedArtifacts: number;
+    truncated: boolean;
+  };
+  commands: VerifyRunCommandMetrics[];
+  undeclaredBudgetCommands: number;
+  storeError?: { code: string; message: string };
+}
+
 export interface Metrics {
   outcomes?: OutcomeMetrics;
+  verifyRuns?: VerifyRunMetrics;
   sessionConsumption?: SessionConsumption;
   surfaceUsage?: SurfaceUsage;
   sessionTokens?: { prompt: number; completion: number; total: number };
@@ -1340,6 +1386,8 @@ export const api = {
     request<PlanDoc>(`/api/plan-docs/${encodeURIComponent(name)}`),
   plan: (key: string) =>
     request<PlanDetail>(`/api/plans/${encodeURIComponent(key)}`),
+  // Route parity with /api/plans/:key/status (api-viewer-contract); no view
+  // consumes this typed endpoint today.
   planStatus: (key: string) =>
     request<PlanStatusDetail>(
       `/api/plans/${encodeURIComponent(key)}/status`),
@@ -1394,6 +1442,8 @@ export const api = {
       `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}` +
       (archives ? `&archives=1` : '')),
   goals: () => request<GoalList>('/api/goals'),
+  // Route parity with /api/goals/:id (api-viewer-contract); no view consumes
+  // this typed endpoint today.
   goal: (id: string) =>
     request<GoalRollup>(`/api/goals/${encodeURIComponent(id)}`),
   checklists: (limit = 200, offset = 0, order?: ListOrder) =>

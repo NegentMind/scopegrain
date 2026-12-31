@@ -4,7 +4,7 @@
 // default and only --apply writes; show/list/links/search are proven
 // reads over the same store.
 import { resolveContext } from '../core/context.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput } from './args.mjs';
 
 export async function cmdNote(sub, positional, flags) {
   const { getWorkspace } = await import('../core/workspaces.mjs');
@@ -13,7 +13,7 @@ export async function cmdNote(sub, positional, flags) {
   // The bounded input is read before context/workspace resolution so a
   // malformed payload is reported as itself, never masked or trusted.
   const input = sub === 'create'
-    ? readInputFile(requireFlag(flags, '--input'), 'note input') : null;
+    ? readJsonInput(flags, 'note input') : null;
   const ctx = resolveContext({ project, config: flags['--config'] });
   const workspace = getWorkspace(ctx);
   const store = createNoteStore(ctx, {

@@ -4,7 +4,7 @@ import { resolveContext } from '../core/context.mjs';
 import {
   planGlobalMirror, registerAndMirrorGlobalProject,
 } from '../core/paths.mjs';
-import { projectFlag, readInputFile } from './args.mjs';
+import { projectFlag, readJsonInput } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
 // workspace register (task 293): enroll this project in the global state
@@ -42,8 +42,7 @@ export async function cmdWorkspace(sub, flags) {
   });
   if (sub === 'show') return getWorkspace(ctx);
   if (sub === 'register') return workspaceRegister(ctx, flags);
-  const input = Object.hasOwn(flags, '--input')
-    ? readInputFile(flags['--input'], 'workspace input') : {};
+  const input = readJsonInput(flags, 'workspace input', { required: false }) ?? {};
   const prepared = prepareWorkspace(ctx, input);
   return await finishCreation(ctx, 'workspace', prepared.workspace, prepared.file, flags);
 }

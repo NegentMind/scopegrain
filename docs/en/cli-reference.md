@@ -240,6 +240,16 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
 - Interactive prompts (`init` without `--answers`/`--defaults`) go to
   stderr: stdout never carries anything but the result JSON.
 
+### JSON input, uniform envelope and structured errors
+
+- Every verb with `--input` accepts three equivalent sources: `--input FILE`, `--input -` (stdin bounded by the document limit) and `--data JSON` (inline document; mutually exclusive with `--input`). `--print-template` prints the verb template or schema guide without reading input or writing; on `task create` it emits a template with the `methodology` block when the configured mode is not `manual`.
+- `MALFORMED_JSON` reports structured `line`, `column` and `position` (plus the message); `REVISION_MISMATCH` reports `expectedRevision` and `actualRevision`. `task show` and `scopegrain context` expose `nextSteps` (state, revision, permitted actions, next states and missing ACCEPT evidence), derived from the same predicate as `task check-action`.
+- Task mutations (`meta`, `note`, `step`, `link`/`unlink`, `disposition`, `authorize`, `reassess`, `repair`, `transition`) return the same envelope in preview and apply: `{mode:'dry-run'|'applied',applied:boolean,task}` (CLI and MCP); CLOSE adds `document` and `activeTask:null`.
+- `task list --summary` is opt-in: it requests summary rows `{id,title,state,priority,updatedAt}`; without the flag the listing returns full records. `--limit`/`--cursor` paginate stably and always declare `total`/`returned`/`nextCursor`.
+- The CLI `scopegrain context` fallback includes `mcpParity` (effective profile resolved from `SCOPEGRAIN_MCP_TOOLS` or `full`), same as the MCP tool `scopegrain_context`.
+- The catalog alias for `report-status` is `workflow-status`; the former `status` was renamed to avoid colliding with the MCP name `scopegrain_status` (doctor). The catalog/adapter test fails if an alias collides with a top-level CLI verb or a `scopegrain_*` name.
+- `verify run --evidence FILE` is an explicit preview/apply exception: after an approved journaled run it writes (or extends, including `mkdir`) the derived v2 evidence file without requiring `--apply`; every other mutation keeps the dry-run default.
+
 Error-code families (orientation list — the envelope is always
 `{error:{code,message,retryable}}`; the canonical command table and
 usages come from `scopegrain --help`):
@@ -248,7 +258,7 @@ usages come from `scopegrain --help`):
 |---|---|
 | `INVALID_*`, `MALFORMED`, `UNKNOWN_KEY` | Rejected input, flag or document shape |
 | `NOT_FOUND`, `*_NOT_FOUND`, `INPUT_NOT_FOUND` | Missing resource, record or file |
-| `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | State/version collision; `*MISMATCH`, `STATE_CONFLICT`, `WRITE_FAILED` and `JOURNAL_BUSY` carry `retryable: true` |
+| `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | State/version collision; of live codes only `REVISION_MISMATCH` and `WRITE_FAILED` carry `retryable: true` (`CAS_MISMATCH`/`STATE_CONFLICT`/`JOURNAL_BUSY` are declared but not emitted) |
 | `READ_FAILED`, `WRITE_FAILED`, `INVALID_PATH`, `DOCUMENT_TOO_LARGE`, `INPUT_TOO_LARGE` | Disk access or size problems |
 | `GOAL_LOG_TRUNCATED` | The readable window of `goals.jsonl` does not cover the log: operations that resolve goal ids (`goal create` with `parentGoalId`, `goal transition`, `goal update`) fail closed instead of answering a false `INVALID_ID` |
 | `WORKSPACE_*`, `JOURNAL_*` | Workspace enrollment and journal kernel |
@@ -272,7 +282,7 @@ A CLI module or command load failure (for example a transient
 `code: "INTERNAL"` with a safe, actionable message: `module load
 failed: <relative module> (<type>: <short detail>); the Scopegrain CLI
 could not load this module - fix the installation, then run
-\`scopegrain doctor\` or restart the host`. It carries no absolute paths
+scopegrain doctor or restart the host`. It carries no absolute paths
 or stack. The generated gate bridge propagates that detail as `gate
 exited 1: ...` and stays fail-closed (deny/block), distinguishable from
 a normal denial.
@@ -784,8 +794,10 @@ Level-0 intent shortcuts (pure aliases, no composition):
 | `start` | `plan-work` | `default` (default) |
 | `work` | `implement-task` | `default` (default) |
 | `finish` | `verify-work` | `quick` (default) |
-| `status` | `report-status` | `default` (default) |
+| `workflow-status` | `report-status` | `default` (default) |
 | `handoff` | `coordinate-plan` | `default` (default) |
+The `status` alias was renamed to `workflow-status` to avoid colliding with the MCP tool `scopegrain_status` (doctor); the catalog/adapter test fails if an alias collides with a top-level CLI verb or a `scopegrain_*` name.
+
 Examples:
 
 ```text
@@ -942,6 +954,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   meant for large packets where only a few sections are needed.
 - `--compact` emits the JSON document on a single line (no indent),
   same as on `workflow`.
+- `mcpParity` also travels in the CLI packet: effective profile resolved from `SCOPEGRAIN_MCP_TOOLS` (or `full`) and the complete `cliOnly` list, same as the MCP tool `scopegrain_context`.
 - `--explain` adds `explain`: per-section provenance (source,
   selection rule, `estimatedTokens`), the applied flags and, with
   `--fields`, the requested/matched/unknown projection report. Opt-in
@@ -1643,7 +1656,7 @@ child exit code (or 1 on timeout/signal) for CI. In an enrolled workspace,
 `run` also journals `verify-run` evidence and returns `runEvidence`; only a
 confirmed operation's `runEvidence.reference` can feed verification
 `schemaVersion:2` (see `docs/en/verification.md`).
-`--evidence FILE` writes that assembled v2 check
+`--evidence FILE` is the documented preview/apply exception: it writes that assembled v2 check
 (`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
 to FILE, or extends it when the file exists (one check per run, never
 duplicating the same runId); it requires a journaled run and fails with

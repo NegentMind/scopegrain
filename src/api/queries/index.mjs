@@ -44,7 +44,9 @@ import { createNoteStore } from '../../core/notes.mjs';
 import { classifyWork } from '../../core/methodology-data.mjs';
 import { getSession, sessionsDirAbs } from '../../core/sessions.mjs';
 import { getApproval } from '../../core/approvals.mjs';
-import { getResource, loadWorkspaceCatalog } from '../../core/catalog.mjs';
+import {
+  getResource, INSTALL_ROOT, loadWorkspaceCatalog,
+} from '../../core/catalog.mjs';
 import {
   listVerifyCommands, MAX_COMMANDS, validateCommandRecord, verifyStoreRel,
 } from '../../core/verify-commands.mjs';
@@ -65,7 +67,7 @@ import {
   prepareGlobalConfigEdit,
 } from '../../core/global-config-edit.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
-import { outcomeMetrics } from '../../core/metrics.mjs';
+import { outcomeMetrics, verifyRunMetrics } from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
 import { aggregateSessionUsage } from '../../telemetry/devin.mjs';
 
@@ -535,6 +537,14 @@ export function createApiQueries(ctx, options = {}) {
   // (src/cli/view.mjs). Absent for embedders and raw createApiServer
   // callers: /api/metrics then keeps its previous payload shape.
   const surfaceCatalog = options.surfaceCatalog ?? null;
+  // Installation root used to resolve harness-owned read-only assets that
+  // are not projected into the project (i18n catalog doc variants). The
+  // project root never carries resources/i18n in an installed project.
+  const installRoot = typeof options.installRoot === 'string'
+    && options.installRoot !== '' ? options.installRoot : INSTALL_ROOT;
+  // Optional timing-baseline override for verify-run budget deviation
+  // (verification task ed44afc3): defaults to the install-root baseline.
+  const verifyTimingBaseline = options.verifyTimingBaseline ?? null;
   // GitHub status reader (f1-pr-issues): the real read-only gh spawn by
   // default, injectable for tests exactly like surfaceCatalog above.
   const repoStatusImpl = typeof options.repoStatusImpl === 'function'
@@ -1580,6 +1590,7 @@ export function createApiQueries(ctx, options = {}) {
     const payload = {
       ...taskMetrics(ctx),
       outcomes: outcomeMetrics(ctx),
+      verifyRuns: verifyRunMetrics(ctx, { baseline: verifyTimingBaseline }),
       sessionConsumption: {
         ...aggregateSessionUsage(records),
         // Same dual-flag honesty as the sessions list (BC-VD-010 P3-2):
@@ -1611,6 +1622,10 @@ export function createApiQueries(ctx, options = {}) {
       { dir: journalArchiveOpsDirAbs(), depth: 1 },
       { dir: memoryAbs, namePrefix: 'outcomes' },
       { dir: path.join(memoryAbs, 'archive'), namePrefix: 'outcomes' },
+      { dir: resolveInside(stateRootAbs(), stateDirRel('verify-runs'),
+        'verify runs'), exts: ['.json'] },
+      { file: resolveInside(stateRootAbs(),
+        stateDirRel('verify-commands.json'), 'verify store') },
     ];
     return scanCache.getOrCompute('metrics', fingerprint(specs), metricsScan);
   }
@@ -2050,12 +2065,28 @@ export function createApiQueries(ctx, options = {}) {
     let file = resolveInside(configDir, ov ? ov.overridePath : entry.path, 'catalog doc');
     let servedLocale = 'en';
     if (!ov && LOCALE_DOC_RE.test(locale ?? '') && locale !== 'en') {
-      const variant = resolveInside(ctx.projectRoot,
-        `resources/i18n/${locale}/${entry.path}`, 'catalog doc locale');
-      const vst = lstatOrNull(variant);
-      if (vst && !vst.isSymbolicLink() && vst.isFile()) {
-        file = variant;
-        servedLocale = locale;
+      // Translation bodies live in the harness installation (or a project
+      // that vendors resources/i18n). Resolve against installRoot first;
+      // the project root is only a fallback, never the sole source.
+      const rel = `resources/i18n/${locale}/${entry.path}`;
+      const roots = [installRoot];
+      const resolvedProject = path.resolve(ctx.projectRoot);
+      if (resolvedProject !== path.resolve(installRoot)) {
+        roots.push(ctx.projectRoot);
+      }
+      for (const root of roots) {
+        let variant;
+        try {
+          variant = resolveInside(root, rel, 'catalog doc locale');
+        } catch {
+          continue;
+        }
+        const vst = lstatOrNull(variant);
+        if (vst && !vst.isSymbolicLink() && vst.isFile()) {
+          file = variant;
+          servedLocale = locale;
+          break;
+        }
       }
     }
     const st = lstatOrNull(file);

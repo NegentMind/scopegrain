@@ -11,7 +11,7 @@ import {
 } from '../core/paths.mjs';
 import { lstatOrNull, readFileLimited } from '../core/fsx.mjs';
 import { loadLimits } from '../core/policy.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput, requireFlag } from './args.mjs';
 import {
   ARTIFACT_FORMAT, MAX_ARTIFACT_BYTES, buildArchive, decryptBytes,
   encryptBytes, loadRecipientList, loadRecipientPrivateKey, parseArchive,
@@ -402,8 +402,7 @@ export async function cmdHelper(sub, flags) {
   const ctx = lifecycleCtx(flags);
   if (sub === 'list') return { helpers: listHelpers(ctx) };
   if (sub === 'install') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'helper input');
+    const input = readJsonInput(flags, 'helper input');
     return flags['--apply']
       ? installHelper(ctx, input)
       : previewHelperInstall(ctx, input, listHelpers);

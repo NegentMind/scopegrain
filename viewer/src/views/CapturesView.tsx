@@ -266,7 +266,7 @@ export function CapturesView() {
             {captures.length > 0 ? (
               <>
                 <span className="text-xs font-medium tabular-nums">
-                  {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {captures.length === 1 && !(list.truncated || list.scanTruncated) ? t('captures.titleSingular') : t('captures.title')}
+                  {captures.length}{(list.truncated || list.scanTruncated) ? '+' : ''} {captures.length === 1 && !(list.truncated || list.scanTruncated) ? t('captures.countSingular') : t('captures.countPlural')}
                 </span>
                 {[...byStatus.entries()].map(([status, count]) => (
                   <Badge key={status} variant="secondary" className="font-mono text-xs">

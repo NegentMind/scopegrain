@@ -1217,6 +1217,70 @@ En ningun contexto es esperado un check legacy con `failures > 0` o con
 roto o registro malformado) es un fallo real en init, en operacion diaria y
 en release.
 
+### Deuda operativa accionable en `doctor`/`context` (tarea 85e6d370)
+
+`context` y `doctor` convierten la deuda operativa en avisos tempranos no
+bloqueantes, siempre solo lectura y sin drenar ni mutar nada por decision
+propia:
+
+- **Outbox del journal:** umbral por defecto `max(1, ceil(1% de
+  maxPendingOperations))` (100 en la politica por defecto de 10000) o
+  antiguedad del indice mas antiguo mayor a 7 dias (`outboxMaxAgeDays`
+  configurable), ambos con override programatico (`outboxWarnThreshold`,
+  `outboxMaxAgeDays`) en `doctor` y `context`. El warning nombra el conteo, la
+  antiguedad del indice mas antiguo y los dos caminos exactos de decision del
+  owner: `scopegrain vantadb sync --project . --apply` (drenar reconocidos)
+  o `scopegrain journal compact --project . --retire-pending --reason TEXT
+  --apply` (retirar pendientes). Un warning de umbral, antiguedad o capacidad
+  nunca cuenta como failure.
+- **Indice de estructura stale:** `doctor` publica el check
+  `structure-index` como warning cuando el indice almacenado existe y su
+  fingerprint difiere del rescan stat-only actual, con el comando
+  `scopegrain structure refresh --project . --apply`; `context` lo anuncia
+  igual en `warnings` y en `structure.recommendedCommand`. Un indice ausente
+  es cache opcional y no genera warning.
+- **Task docs derivados:** `doctor` publica `task-docs` como warning cuando
+  un `.md` derivado de tarea ya no coincide con el JSON autoritativo
+  (`state`/revision u otro campo); `context` emite el conteo y un id de
+  ejemplo. La regeneracion es explicita con `scopegrain task doc --project .
+  <id> --apply`.
+
+### Binding `verify-run` en ruta formal y backfill legacy (tarea 0517d601)
+
+`doctor` clasifica la evidencia de verificacion de tareas con enlace
+formal (`specId` + `designId`) por separado: `verification-evidence` expone
+`legacyUnboundFormal`, `formalLegacyTasks`, `checks`, `bound` y
+`boundOfChecks`, y su detail nombra cuantas de las attestations legacy
+pertenecen a ruta formal. Sigue siendo un warning grandfathered (no bloquea
+la operacion diaria) y el fix indica el unico backfill seguro: ejecutar de
+nuevo el chequeo aprobado con `scopegrain verify run <id>` en un workspace
+enrolado y adjuntar verification `schemaVersion: 2` con el
+`runEvidence.reference` devuelto. Nunca se sintetiza ni se reconstruye un
+`verifyRun` desde una attestation legacy; un binding `schemaVersion: 2`
+invalido sigue siendo failure estricto. La auditoria B4 recurrente
+(`node eval/audit/evidence-audit.mjs --project .`) mide la cobertura real de
+bindings y el pairing tareas sin verificacion/review. Limite declarado: los
+gates de ruta formal ya validan el binding cuando el payload declara
+`schemaVersion: 2`; exigir `schemaVersion: 2` tambien a la evidencia legacy
+de una tarea formal en el gate requiere tocar `src/core/methodology.mjs` /
+`src/core/transition.mjs` y queda fuera de este cambio de `doctor`.
+
+### Stores owned mutables: facade unico y cableado pendiente (tarea 395cd2c2)
+
+`src/core/owned-flow.mjs` define el modelo unico para los cuatro dominios
+mutables owned (tarea, aprobacion, sesion, workspace/areas):
+`MUTABLE_OWNED_DOMAINS` declara tienda y metodos, `createOwnedFlowStores`
+construye las cuatro tiendas bajo un unico grant validado de `areaIds` (el
+store de workspace enlaza primero y falla cerrado si el workspace no esta
+enrolado), `resolveOwnedFlowRoute` decide explicitamente entre `legacy`
+(por defecto, sin adopcion implicita de registros legacy) y `owned`
+(`owned: true`), y `ownedFlowAreas` expone las areas enroladas o `null`.
+Limite declarado: el cableado de consumidores CLI/MCP (`src/cli/task.mjs`,
+`src/cli/session.mjs`, `src/mcp/server.mjs`) queda pendiente porque esta
+fuera de la propiedad de este cambio; los stores siguen siendo opt-in y la
+ruta legacy queda intacta. Los tests `tests/wave-owned-flow.test.mjs`
+ejercitan create/get/update de los cuatro dominios a traves del facade.
+
 ### Migracion de una sola vez del fingerprint de descubrimiento (tareas 274/279, 2026-12-12)
 
 `fingerprintParts` incluye ahora el contenido hasheado acotado de los

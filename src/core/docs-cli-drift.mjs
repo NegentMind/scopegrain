@@ -55,7 +55,7 @@ import {
 import { resolveInside } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 
-const MAX_DOC_FILES = 128;
+const MAX_DOC_FILES = 256;
 const MAX_DIR_ENTRIES = 256;
 const MAX_RESOURCE_DIR_ENTRIES = 4096;
 const MAX_LINK_FINDINGS = 20;
@@ -637,6 +637,10 @@ function creditInvocation(args, verbs, firstWords, referenced, stale) {
 // Scans one markdown document. Returns the real verbs it references and
 // the invoked-but-nonexistent verbs it documents.
 export function scanDocText(text, verbs) {
+  // Escaped backticks (\`...\`) are literal prose punctuation, not inline
+  // code spans: strip the escape so a doc quoting a command inside a code
+  // fence is not read as an invocation with a trailing backslash.
+  text = text.replace(/\\`/g, '');
   const referenced = new Set();
   const stale = new Set();
   const firstWords = new Set([...verbs]
@@ -664,6 +668,24 @@ export function scanDocText(text, verbs) {
     creditInvocation(args, verbs, firstWords, referenced, stale);
   }
   return { referenced, stale };
+}
+
+// Negated mentions (\"no se expone el flag \`--x\`\", \"does not expose\") are
+// documentation of absence, not a claim that the flag exists.
+function flagNegatedBefore(before) {
+  const tail = before.slice(-160);
+  return /(?:\bno\b|\bnot\b|\bnever\b|\bsin\b|\bnunca\b|\bno se\b|\bno hay\b|\bno existe\b|\bdoes not\b|\bdoesn't\b|\bis not\b|\bisn't\b)[^.;\n]{0,90}$/i.test(tail);
+}
+
+// Qualified counts (\"30 herramientas MCP mutantes\", \"49 de 79 tools\",
+// \"22 herramientas de solo lectura\") narrow a subset and are not claims
+// about the whole surface count.
+const QUALIFIER_AFTER_RE = /^\s+(?:MCP|mcp|mutantes?|mutating|read-?only|writes?|writers?|locales?|local|advertised|anunciad[oa]s?|de\s+(?:solo\s+)?lectura|de\s+escritura|del|de|of\s+(?:the\s+)?(?:full|total))(?=$|[\s,.;:()])/i;
+const FRACTION_BEFORE_RE = /(?:^|\s)(?:de|of)\s+$/i;
+function isQualifiedCount(line, match) {
+  const before = line.slice(0, match.index);
+  const after = line.slice(match.index + match[0].length);
+  return FRACTION_BEFORE_RE.test(before) || QUALIFIER_AFTER_RE.test(after);
 }
 
 // A count claim is a STANDALONE number: digits glued to a preceding word
@@ -796,6 +818,7 @@ const BLOCK_START_RE = /^\s*(?:[-*+]|\d+[.)])\s/;
 const HEADING_RE = /^#{1,6}\s/;
 
 export function scanDocSurface(text, { capabilityMap = false } = {}) {
+  text = text.replace(/\\`/g, '');
   const flags = new Map();
   const counts = [];
   const invocations = [];
@@ -868,9 +891,13 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
   let inFence = false;
   let foreignOwnedBlock = false;
   let lineIndex = -1;
+  let paragraphText = '';
   for (const line of lines) {
     lineIndex += 1;
     const trimmed = line.trim();
+    if (trimmed === '' || HEADING_RE.test(trimmed)) {
+      paragraphText = '';
+    }
     if (trimmed === '' || HEADING_RE.test(trimmed) || BLOCK_START_RE.test(line)) {
       foreignOwnedBlock = false;
     }
@@ -892,7 +919,9 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
       const first = span.split(/\s+/)[0] || '';
       if (first.startsWith('--') && !foreignLine && !foreignOwnedBlock) {
         const flag = flagNameOf(first);
-        if (flag !== null && !foreignFlags.has(flag)) noteFlag(flag, 'span');
+        const before = `${paragraphText} ${line.slice(0, m.index)}`;
+        if (flag !== null && !foreignFlags.has(flag)
+            && !flagNegatedBefore(before)) noteFlag(flag, 'span');
       }
     }
     if (inFence) {
@@ -900,15 +929,20 @@ export function scanDocSurface(text, { capabilityMap = false } = {}) {
       if (bare) invocations.push(bare[1]);
     }
     for (const m of line.matchAll(COUNT_RE)) {
+      if (isQualifiedCount(line, m)) continue;
       noteCount(Number(m[1]), m[2].toLowerCase(), trimmed,
         datedLines[lineIndex], lineIndex);
     }
     if (capabilityMap) {
       const normalized = countNormalizedLine(trimmed);
       for (const m of normalized.matchAll(CAPABILITY_COUNT_RE)) {
+        if (isQualifiedCount(normalized, m)) continue;
         noteCount(Number(m[1]), m[2].toLowerCase(), trimmed,
           datedLines[lineIndex], lineIndex);
       }
+    }
+    if (trimmed !== '' && !HEADING_RE.test(trimmed)) {
+      paragraphText = `${paragraphText} ${trimmed}`.slice(-240);
     }
   }
   // Invocation argv is always owned by the Scopegrain command being
@@ -940,6 +974,7 @@ const LINK_SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 // Targets containing spaces must be wrapped in `<...>`; a bare space ends
 // the target (the rest is a title).
 export function scanDocLinks(text) {
+  text = text.replace(/\\`/g, '');
   const targets = [];
   const seen = new Set();
   let inFence = false;

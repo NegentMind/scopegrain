@@ -24,7 +24,7 @@
 // DATA_EDIT_EXCLUDED.
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { err } from './errors.mjs';
+import { err, revisionMismatch } from './errors.mjs';
 import { canonicalJSON } from './digests.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
@@ -605,8 +605,7 @@ function applyTaskField(ctx, spec, target, value, expectedRevision) {
   }
   const task = taskTarget(ctx, target);
   if (task.revision !== expectedRevision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${expectedRevision} but stored ${task.revision}`);
+    throw revisionMismatch(expectedRevision, task.revision);
   }
   const patch = taskPatch(spec, value);
   guardTaskBacklog(ctx, task, patch);

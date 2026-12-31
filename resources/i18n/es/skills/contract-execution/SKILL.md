@@ -27,7 +27,7 @@ si no pasa con evidencia registrada, la tarea no está completa.
 9. Si la implementación cambia, invalida la evidencia vieja y obtén una
    nueva revisión.
 10. Al completar o fallar registra el resultado:
-    `memory add --log outcomes --input {taskId, outcome: ok|fail, skills:[...]}`.
+    `memory add --log outcomes --data '{"taskId":"...","outcome":"ok","skills":[...]}'` (o MCP `scopegrain_memory_add`).
     Los aprendizajes duraderos pertenecen a `memory add --log lessons`; el
     archivo de avance (`progress`) se escribe automáticamente cuando la
     tarea llega a CLOSE.

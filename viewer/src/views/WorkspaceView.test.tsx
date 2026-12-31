@@ -229,7 +229,7 @@ describe('WorkspaceView', () => {
     render(<WorkspaceView />);
 
     expect(await screen.findByText('Estado de almacenes')).toBeInTheDocument();
-    expect(screen.getByText('Inscripción')).toBeInTheDocument();
+    expect(screen.getByText('Enrolamiento')).toBeInTheDocument();
     expect(
       await screen.findByText(/Grafos de ejecución desplegables/),
     ).toBeInTheDocument();

@@ -40,7 +40,7 @@ vida a la vez — depuración paso a paso — ejecuta
    puede encontrar, pregunta al propietario; nunca inventes la tarea.
 2. Lee el registro real de la tarea, la solicitud original, la
    revisión, el ámbito y el código actual. Confirma la autoridad, los
-   criterios de aceptación, la disponibilidad de dependencias y las
+   criterios de aceptación, la preparación de dependencias y las
    comprobaciones autorizadas reales. Una tarea desconocida, una
    decisión de producto sin resolver, un consentimiento ausente o una
    puerta de metodología bloqueada impide la implementación —

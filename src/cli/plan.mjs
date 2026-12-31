@@ -2,7 +2,7 @@
 import { err } from '../core/errors.mjs';
 import { releaseVerifiedLock } from '../core/locks.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput, requireFlag } from './args.mjs';
 
 export async function cmdPlan(sub, positional, flags, io) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
@@ -17,7 +17,7 @@ export async function cmdPlan(sub, positional, flags, io) {
     config: flags['--config'],
   });
   if (sub === 'create') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'plan input');
+    const input = readJsonInput(flags, 'plan input');
     if (!flags['--apply']) {
       const prepared = preparePlan(ctx, input);
       const planned = preflightPlan(ctx.projectRoot, prepared.files);
@@ -67,8 +67,7 @@ export async function cmdPlan(sub, positional, flags, io) {
     // The key stays positional — a patch file carrying its own key is
     // rejected, never silently overridden. Legacy plans are never
     // adopted: the owned store proves its chain or fails closed.
-    const input = readInputFile(requireFlag(flags, '--input'),
-      'plan governance update input');
+    const input = readJsonInput(flags, 'plan governance update input');
     if (input === null || typeof input !== 'object' || Array.isArray(input)) {
       throw err('INVALID_ARGS', 'plan update input must be an object');
     }

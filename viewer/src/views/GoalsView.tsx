@@ -52,9 +52,13 @@ const PRIORITY_TONE: Record<string, Tone> = {
 function formatGoalMetric(m: {
   name: string; operator: string; target: number | string;
   current?: number | string | null;
-}): string {
+}, t: (key: string) => string): string {
   const base = `${m.name} ${m.operator} ${m.target}`;
-  return m.current != null ? `${base} (current: ${m.current})` : base;
+  return m.current != null
+    ? t('goals.metricCurrent')
+      .replace('{base}', base)
+      .replace('{current}', String(m.current))
+    : base;
 }
 
 export function GoalsView() {
@@ -141,14 +145,14 @@ export function GoalsView() {
           if (successMetrics.length > 0) {
             v2Rows.push([
               t('goals.successMetrics'),
-              successMetrics.map(formatGoalMetric).join(' · '),
+              successMetrics.map((m) => formatGoalMetric(m, t)).join(' · '),
             ]);
           }
           if (guardrails.length > 0) {
             v2Rows.push([
               t('goals.guardrails'),
               guardrails
-                .map((x) => (typeof x === 'string' ? x : formatGoalMetric(x)))
+                .map((x) => (typeof x === 'string' ? x : formatGoalMetric(x, t)))
                 .join(' · '),
             ]);
           }

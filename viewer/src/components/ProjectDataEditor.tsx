@@ -166,7 +166,9 @@ function PreviewBox({
                 {line.op === 'add' ? '+' : line.op === 'del' ? '-' : ' '}
               </span>
               <span className="sr-only">
-                {line.op === 'add' ? 'added: ' : line.op === 'del' ? 'removed: ' : ''}
+                {line.op === 'add'
+                  ? `${t('data.diffAdded')} `
+                  : line.op === 'del' ? `${t('data.diffRemoved')} ` : ''}
               </span>
               {line.text === '' ? '\u00a0' : line.text}
             </div>

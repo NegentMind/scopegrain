@@ -12,6 +12,96 @@ permissions:
   - action: subagent
     resource: "*"
     effect: deny
+  - action: scopegrain_approval_answer
+    resource: "*"
+    effect: deny
+  - action: scopegrain_approval_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_checklist_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_checklist_mark
+    resource: "*"
+    effect: deny
+  - action: scopegrain_design_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_goal_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_goal_transition
+    resource: "*"
+    effect: deny
+  - action: scopegrain_goal_update
+    resource: "*"
+    effect: deny
+  - action: scopegrain_memory_add
+    resource: "*"
+    effect: deny
+  - action: scopegrain_migration_apply
+    resource: "*"
+    effect: deny
+  - action: scopegrain_migration_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_next_task
+    resource: "*"
+    effect: deny
+  - action: scopegrain_note_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_outcome_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_plan_update
+    resource: "*"
+    effect: deny
+  - action: scopegrain_specification_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_authorize
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_create
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_disposition
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_link
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_meta
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_reassess
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_repair
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_transition
+    resource: "*"
+    effect: deny
+  - action: scopegrain_task_unlink
+    resource: "*"
+    effect: deny
+  - action: scopegrain_tools_register
+    resource: "*"
+    effect: deny
+  - action: scopegrain_tools_remove
+    resource: "*"
+    effect: deny
+  - action: scopegrain_verify_add
+    resource: "*"
+    effect: deny
+  - action: scopegrain_verify_approve
+    resource: "*"
+    effect: deny
+  - action: scopegrain_verify_run
+    resource: "*"
+    effect: deny
 metadata:
   generated-by: "scopegrain"
   scopegrain-version: "0.2.1"

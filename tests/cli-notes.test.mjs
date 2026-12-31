@@ -199,7 +199,7 @@ test('note MCP tools mirror the CLI with preview/apply and write annotations', a
       ...input, body: 'api_key=sk-1234567890abcdefghij', apply: true,
     });
     assert.equal(blocked.isError, true);
-    assert.equal(JSON.parse(blocked.content[0].text).code,
+    assert.equal(JSON.parse(blocked.content[0].text).error.code,
       'SECRET_INGEST_BLOCKED');
   } finally { cleanup(f.dir); }
 });

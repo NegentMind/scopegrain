@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table';
 import {
   api, type OutcomeMetrics, type SessionConsumption, type SurfaceUsage,
-  type SurfaceUsageSection,
+  type SurfaceUsageSection, type VerifyRunMetrics,
 } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/lib/useApi';
@@ -34,6 +34,135 @@ function ms(v: number | null): string {
   if (v < 60_000) return `${(v / 1000).toFixed(0)}s`;
   if (v < 3_600_000) return `${(v / 60_000).toFixed(1)}m`;
   return `${(v / 3_600_000).toFixed(1)}h`;
+}
+
+// Verification-run durations span sub-second checks up to the full suite, so
+// keep one decimal below a minute instead of collapsing 400 ms to "0s".
+function fmtMs(v: number | null): string {
+  if (v === null) return '—';
+  if (v < 1000) return `${v} ms`;
+  if (v < 60_000) return `${(v / 1000).toFixed(1)} s`;
+  if (v < 3_600_000) return `${(v / 60_000).toFixed(1)} min`;
+  return `${(v / 3_600_000).toFixed(1)} h`;
+}
+
+const VERIFY_BUDGET_VARIANT: Record<
+  VerifyRunMetrics['commands'][number]['budget']['status'],
+  'default' | 'secondary' | 'destructive' | 'outline'
+> = {
+  ok: 'secondary',
+  regression: 'destructive',
+  undeclared: 'outline',
+  'no-samples': 'outline',
+};
+
+function verifyRunStatusLabel(
+  t: (key: string) => string,
+  status: VerifyRunMetrics['commands'][number]['budget']['status'],
+): string {
+  switch (status) {
+    case 'ok': return t('metrics.verifyRunStatusOk');
+    case 'regression': return t('metrics.verifyRunStatusRegression');
+    case 'undeclared': return t('metrics.verifyRunStatusUndeclared');
+    default: return t('metrics.verifyRunStatusNoSamples');
+  }
+}
+
+function VerifyRunsSection({
+  t,
+  vr,
+}: {
+  t: (key: string) => string;
+  vr: VerifyRunMetrics;
+}) {
+  const c = vr.coverage;
+  const coverage = t('metrics.verifyRunsCoverage')
+    .replace('{approved}', String(c.approvedCommands))
+    .replace('{withRuns}', String(c.commandsWithRuns))
+    .replace('{withoutRuns}', String(c.commandsWithoutRuns))
+    .replace('{valid}', String(c.validArtifacts))
+    .replace('{malformed}', String(c.malformedArtifacts))
+    .replace('{unmatched}', String(c.unmatchedArtifacts));
+  return (
+    <section aria-label={t('metrics.verifyRuns')} className="space-y-2">
+      <h3 className="text-sm font-medium">{t('metrics.verifyRuns')}</h3>
+      <p className="text-xs text-muted-foreground">{coverage}</p>
+      {c.truncated ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.verifyRunsTruncated')}
+        </p>
+      ) : null}
+      {vr.commands.length === 0 ? (
+        <EmptyBox>{t('metrics.verifyRunsEmpty')}</EmptyBox>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('metrics.verifyRunCommand')}</TableHead>
+              <TableHead className="w-16 text-right">
+                {t('metrics.verifyRunSamples')}
+              </TableHead>
+              <TableHead className="w-20 text-right">p50</TableHead>
+              <TableHead className="w-20 text-right">p95</TableHead>
+              <TableHead className="w-24 text-right">
+                {t('metrics.verifyRunLast')}
+              </TableHead>
+              <TableHead className="w-24 text-right">
+                {t('metrics.verifyRunBudget')}
+              </TableHead>
+              <TableHead>{t('metrics.verifyRunStatus')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {vr.commands.map((cmd) => (
+              <TableRow key={cmd.commandId}>
+                <TableCell className="font-mono text-xs">
+                  <span className="block break-all">{cmd.command}</span>
+                  {cmd.cwd && cmd.cwd !== '.' ? (
+                    <span className="text-muted-foreground"> @{cmd.cwd}</span>
+                  ) : null}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {cmd.samples}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {fmtMs(cmd.durationMs.p50)}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {fmtMs(cmd.durationMs.p95)}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {fmtMs(cmd.durationMs.last)}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums text-xs">
+                  {cmd.budget.declared && cmd.budget.thresholdMs !== null
+                    ? fmtMs(cmd.budget.thresholdMs)
+                    : '—'}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={VERIFY_BUDGET_VARIANT[cmd.budget.status] ?? 'outline'}
+                    className="font-mono text-2xs"
+                  >
+                    {verifyRunStatusLabel(t, cmd.budget.status)}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {vr.undeclaredBudgetCommands > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.verifyRunUndeclared')
+            .replace('{commands}', String(vr.undeclaredBudgetCommands))}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        {t('metrics.verifyRunsBudgetNote')}
+      </p>
+    </section>
+  );
 }
 
 // Table headers (660): the label/value tables in this view are data under
@@ -211,14 +340,8 @@ function OutcomesSection({
           )}
           {(['p50', 'p95', 'p99'] as const).map((p) =>
             row(`${t('metrics.outcomeDuration')} ${p}`, ms(o.duracionMs[p]), p))}
-          {row(
-            `${t('metrics.estTokens')} (total)`,
-            num(o.estTok.total),
-          )}
-          {row(
-            `${t('metrics.estTokens')} (p50)`,
-            num(o.estTok.p50),
-          )}
+          {row(t('metrics.estTokensTotal'), num(o.estTok.total))}
+          {row(t('metrics.estTokensP50'), num(o.estTok.p50))}
           {row(
             `${t('metrics.interventions')} (${t('metrics.avgPerOutcome')})`,
             `${o.intervenciones.total} · ${avg(o.intervenciones.media)}`,
@@ -543,6 +666,13 @@ export function MetricsView() {
               t={t}
               outcomes={m.outcomes}
             />
+          </CardContent>
+        </Card>
+      ) : null}
+      {m?.verifyRuns ? (
+        <Card>
+          <CardContent className="pt-6">
+            <VerifyRunsSection t={t} vr={m.verifyRuns} />
           </CardContent>
         </Card>
       ) : null}

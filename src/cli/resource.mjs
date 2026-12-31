@@ -7,7 +7,7 @@ import {
   mkdirpVerified, toCanonicalRelative, resolveInside,
 } from '../core/paths.mjs';
 import { writeFileExclusive } from '../core/fsx.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput, requireFlag } from './args.mjs';
 
 export async function cmdResource(sub, rest, flags) {
   const ctx = resolveContext({
@@ -80,7 +80,7 @@ export async function cmdResource(sub, rest, flags) {
   if (!flags['--input']) {
     throw err('INVALID_ARGS', `${sub} requires --input FILE`);
   }
-  const input = readInputFile(flags['--input'], 'resource input');
+  const input = readJsonInput(flags, 'resource input');
   if (sub === 'restore-plan') {
     return prepareResourceRestore(ctx, input);
   }

@@ -10,7 +10,7 @@
 // path above is byte-identical and unchanged.
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { err } from './errors.mjs';
+import { err, revisionMismatch } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited, removeIfExists, writeFileExclusive, renameSyncWithRetry } from './fsx.mjs';
 import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import {
@@ -417,8 +417,7 @@ export function prepareSessionRecord(ctx, input) {
   const file = sessionFileAbs(ctx, input.id);
   const session = readSessionFile(file, input.id);
   if (session.revision !== input.expectedRevision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${input.expectedRevision} but stored ${session.revision}`);
+    throw revisionMismatch(input.expectedRevision, session.revision);
   }
   const check = checkAction(ctx, session.taskId, input.action);
   if (!check.allowed) {
@@ -499,8 +498,7 @@ export function recordSession(ctx, input) {
   try {
     const session = readSessionFile(file, input.id);
     if (session.revision !== input.expectedRevision) {
-      throw err('REVISION_MISMATCH',
-        `expected revision ${input.expectedRevision} but stored ${session.revision}`);
+      throw revisionMismatch(input.expectedRevision, session.revision);
     }
     // Policy first: the action must be allowed for the CURRENT task state.
     const check = checkAction(ctx, session.taskId, input.action);
@@ -775,8 +773,7 @@ export function createOwnedSessionStore(ctx, options) {
     const { session, sidecar, sourceBytes, sidecarBytes,
       sourceRel, ownershipRel } = proven;
     if (session.revision !== recordInput.expectedRevision) {
-      throw err('REVISION_MISMATCH',
-        `expected revision ${recordInput.expectedRevision} but stored ${session.revision}`);
+      throw revisionMismatch(recordInput.expectedRevision, session.revision);
     }
     const check = checkAction(privateCtx, session.taskId, recordInput.action);
     if (!check.allowed) {

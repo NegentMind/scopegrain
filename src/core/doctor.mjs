@@ -14,7 +14,7 @@ import {
   toCanonicalRelative,
 } from './paths.mjs';
 import { secretPatternTag } from './secret-patterns.mjs';
-import { ALL_PATH_KEYS, configDirOf } from './config.mjs';
+import { ALL_PATH_KEYS, PATH_KEYS_OPTIONAL, configDirOf } from './config.mjs';
 import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
 import { buildInitPlan, INSTALL_ROOT, resolveConfigSelection } from './bootstrap.mjs';
@@ -32,6 +32,11 @@ import { verifyGateDecisions } from './gate-decisions.mjs';
 import { validateSessionShape } from './sessions.mjs';
 import { validateVerifyStore, verifyStoreRel } from './verify-commands.mjs';
 import { inspectVerifyRunBinding } from './verify-runs.mjs';
+import {
+  OUTBOX_DEFAULT_MAX_AGE_DAYS, inspectStructureStatus, outboxAgeExceeded,
+  outboxWarningThreshold,
+} from './context-packet.mjs';
+import { renderTaskDoc } from './taskdoc.mjs';
 import { validateVerification, validateReview } from './evidence.mjs';
 import { inspectIntegrityKeyAcl } from './integrity/checkpoints.mjs';
 import { inspectReviewIndependence } from './review-independence.mjs';
@@ -80,6 +85,20 @@ const CHECK_FIX = {
     + '(`npm install -g <installRoot>`)',
   'journal-internals': 'inspect the named outbox entries; quarantine or '
     + 'repair the malformed JSON manually',
+  'structure-index': 'warning only: refresh the derived structure cache '
+    + 'with `scopegrain structure refresh --project . --apply`; doctor '
+    + 'never rewrites the index',
+  'task-docs': 'warning only: regenerate each stale derived markdown with '
+    + '`scopegrain task doc --project . <id> --apply` (the task JSON stays '
+    + 'the source of truth)',
+  'host-roots': 'remove the non-generated or personal-path file from the '
+    + 'host root, then regenerate project-local host artifacts with '
+    + '`scopegrain host activate --project . --host <host> --apply`; host '
+    + 'roots are generated local output and should not be versioned',
+  'opencode-readonly-agents': 'regenerate the OpenCode project host root '
+    + 'with `scopegrain host activate --project . --host opencode --apply`; '
+    + 'the applied read-only agent frontmatter is stale against the policy '
+    + 'readOnlyMcpDeny list',
   'integrity-key': 'owner action only (doctor is read-only and never '
     + 'changes ACLs): restrict the key to the current user, e.g. '
     + '`icacls "<key>" /inheritance:r /grant:r "<DOMAIN\\user>:(F)"` '
@@ -92,7 +111,9 @@ const CHECK_FIX = {
     + 'stay 0 and task lifecycle is not gated by it); only for a strict or '
     + 'release posture execute approved checks through '
     + '`scopegrain verify run <id>` in an enrolled workspace and attach '
-    + 'verification schemaVersion 2 with the returned runEvidence.reference',
+    + 'verification schemaVersion 2 with the returned runEvidence.reference; '
+    + 'never synthesize a verifyRun binding from a legacy attestation - the '
+    + 'only safe backfill is a new executed run (see docs/verification.md)',
   'review-independence': 'legacy label-only reviews are grandfathered: in '
     + 'daily operation this warning is expected and non-blocking (failures '
     + 'stay 0 and task lifecycle is not gated by it); only for a strict or '
@@ -172,11 +193,13 @@ function fixFor(name, detail) {
         + 'file; malformed bytes need a manual restore';
   }
   if (name === 'journal') {
-    if (detail.includes('pending capacity')) {
-      return 'drain or retire pending projections: ack them via sync, or '
-        + 'explicitly `scopegrain journal compact --project . '
+    if (detail.includes('pending capacity')
+        || detail.includes('pending projection')) {
+      return 'decide only after owner review: drain acknowledged projections '
+        + 'with `scopegrain vantadb sync --project . --apply`, or explicitly '
+        + 'retire them with `scopegrain journal compact --project . '
         + '--retire-pending --reason TEXT --apply`; doctor is read-only '
-        + 'and does not compact';
+        + 'and never drains or compacts';
     }
     return detail.includes('active operation')
       ? 'inspect it with `scopegrain journal show <op>`, then '
@@ -863,9 +886,345 @@ function baselineMatchesCheck(check, entry) {
   return false;
 }
 
+// --- Operational-debt helpers (read-only, bounded) ---------------------
+
+const TASK_DOC_SCAN_CAP = 500;
+
+// Derived task markdown docs are projections of the authoritative JSON. A
+// stale state/revision header misleads an operator reading the .md. Bounded,
+// sorted, read-only; returns stale ids without mutating anything.
+function inspectDerivedTaskDocs(ctx) {
+  const out = { checked: 0, stale: [], truncated: false };
+  let dirAbs;
+  try {
+    dirAbs = resolveInside(ctx.projectRoot, ctx.config.paths.tasks,
+      'doctor:task-docs');
+  } catch {
+    return out;
+  }
+  const st = lstatOrNull(dirAbs);
+  if (!st || !st.isDirectory() || st.isSymbolicLink()) return out;
+  let entries;
+  try {
+    entries = readDirBounded(dirAbs, TASK_DOC_SCAN_CAP).entries;
+  } catch {
+    return out;
+  }
+  const md = entries
+    .filter((e) => e.isFile() && !e.isSymbolicLink() && e.name.endsWith('.md'))
+    .map((e) => e.name)
+    .sort();
+  if (entries.length > TASK_DOC_SCAN_CAP) out.truncated = true;
+  const locale = ctx.config.locale ?? 'en';
+  for (const name of md) {
+    if (out.checked >= TASK_DOC_SCAN_CAP) {
+      out.truncated = true;
+      break;
+    }
+    const id = name.slice(0, -3);
+    const jsonAbs = path.join(dirAbs, `${id}.json`);
+    let task;
+    try {
+      const jst = lstatOrNull(jsonAbs);
+      if (!jst || !jst.isFile() || jst.isSymbolicLink()) continue;
+      const jl = readFileLimited(jsonAbs, loadLimits().maxDocumentBytes);
+      if (jl.exceeded) continue;
+      task = validateTaskShape(JSON.parse(decodeUtf8Strict(
+        jl.content, 'MALFORMED_JSON', `${id}.json`)), `task ${id}`);
+    } catch {
+      continue; // malformed task JSON is reported by its own check
+    }
+    let docText;
+    try {
+      const dl = readFileLimited(path.join(dirAbs, name),
+        loadLimits().maxDocumentBytes);
+      if (dl.exceeded) {
+        out.checked += 1;
+        out.stale.push(task.id);
+        continue;
+      }
+      docText = decodeUtf8Strict(dl.content, 'MALFORMED_UTF8', name);
+    } catch {
+      out.checked += 1;
+      out.stale.push(task.id);
+      continue;
+    }
+    out.checked += 1;
+    if (docText !== renderTaskDoc(task, locale)) out.stale.push(task.id);
+  }
+  return out;
+}
+
+const HOST_ROOT_SCAN_MAX_FILES = 10000;
+const HOST_ROOT_SCAN_MAX_DEPTH = 12;
+
+// Absolute references that betray machine-specific paths: drive-qualified
+// paths (including markdown-escaped double backslashes) and POSIX home roots.
+// Project-root prefixes are allowed; anything outside is a leak signal.
+const HOST_ABS_REF =
+  /(?:^|[\s"'`(=])((?:[A-Za-z]:\\{1,2}[^\s"'`<>|)]+|\/(?:Users|home)\/[^\s"'`<>|)]+))/g;
+
+function normalizeAbsoluteRef(raw) {
+  return raw.replace(/\\+/g, '/').replace(/\/+$/, '');
+}
+
+function pathOutsideProject(raw, projectRoot) {
+  const target = normalizeAbsoluteRef(raw);
+  if (target === '') return false;
+  const proj = normalizeAbsoluteRef(path.resolve(projectRoot));
+  const win = /^[A-Za-z]:\//.test(target) || /^[A-Za-z]:\//.test(proj);
+  const t = win ? target.toLowerCase() : target;
+  const p = win ? proj.toLowerCase() : proj;
+  if (t === p || t.startsWith(`${p}/`)) return false;
+  // Paths containing spaces are truncated by the tokenizer: a captured prefix
+  // of the actual project path is part of that project path, not a leak.
+  if (t.length < p.length && p.startsWith(t)) return false;
+  return true;
+}
+
+function containsPersonalPath(text, projectRoot) {
+  for (const m of text.matchAll(HOST_ABS_REF)) {
+    if (pathOutsideProject(m[1], projectRoot)) return true;
+  }
+  return false;
+}
+
+// Candidate project-local host root directories: declared adapter roots in
+// the install policy plus every top-level directory expected by activation.
+function collectHostRootDirs(installRoot, expectedRels) {
+  const roots = new Set();
+  // `.github` is shared repository infrastructure (workflows, templates),
+  // not a Scopegrain-owned generated root; scanning it wholesale would flag
+  // legitimate project files. Host adapters that target `.github/agents` are
+  // covered by host-fragments.
+  const skipRoot = (top) => !top.startsWith('.') || top === '.scopegrain'
+    || top === '.git' || top === '.github';
+  for (const rel of expectedRels) {
+    const top = rel.split('/')[0];
+    if (!skipRoot(top)) roots.add(top);
+  }
+  try {
+    const policyAbs = path.join(installRoot, 'policy', 'native-adapters.json');
+    const limited = readFileLimited(policyAbs, loadLimits().maxDocumentBytes);
+    if (!limited.exceeded) {
+      const doc = JSON.parse(decodeUtf8Strict(
+        limited.content, 'POLICY_MALFORMED', 'native-adapters.json'));
+      for (const host of Object.values(doc?.hosts ?? {})) {
+        if (host === null || typeof host !== 'object') continue;
+        for (const value of Object.values(host)) {
+          if (typeof value !== 'string') continue;
+          const m = /^(\.[A-Za-z0-9._-]+)[\\/]/.exec(value);
+          if (m && !skipRoot(m[1])) roots.add(m[1]);
+        }
+      }
+    }
+  } catch { /* policy absence or malformed policy has its own check */ }
+  return [...roots].sort();
+}
+
+function walkHostRoot(rootAbs, relBase, visit, state) {
+  if (state.files >= HOST_ROOT_SCAN_MAX_FILES) {
+    state.truncated = true;
+    return;
+  }
+  if ((relBase.split('/').length - 1) >= HOST_ROOT_SCAN_MAX_DEPTH) {
+    state.truncated = true;
+    return;
+  }
+  let entries;
+  try {
+    entries = readDirBounded(rootAbs, HOST_ROOT_SCAN_MAX_FILES).entries;
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (state.files >= HOST_ROOT_SCAN_MAX_FILES) {
+      state.truncated = true;
+      return;
+    }
+    if (entry.isSymbolicLink()) continue;
+    const abs = path.join(rootAbs, entry.name);
+    const rel = relBase === '' ? entry.name : `${relBase}/${entry.name}`;
+    if (entry.isDirectory()) {
+      walkHostRoot(abs, rel, visit, state);
+    } else if (entry.isFile()) {
+      state.files += 1;
+      visit(abs, rel);
+    }
+  }
+}
+
+// Host-root hygiene (H-03/H-04): generated host roots are machine-local
+// output, never versioned source. Detect files that are not part of any
+// configured activation plan (unexpected/stale generated copies) and reject
+// absolute personal paths outside the project root in those files. Read-only.
+function inspectHostRootHygiene(projectRoot, installRoot, expectedRels) {
+  const result = {
+    roots: [], filesScanned: 0, expectedFiles: expectedRels.size,
+    unexpected: [], personalPaths: [], truncated: false,
+    unparsed: [],
+  };
+  const candidates = collectHostRootDirs(installRoot, expectedRels);
+  for (const root of candidates) {
+    let abs;
+    try {
+      abs = resolveInside(projectRoot, root, 'host root');
+    } catch {
+      continue;
+    }
+    const st = lstatOrNull(abs);
+    if (!st || !st.isDirectory() || st.isSymbolicLink()) continue;
+    result.roots.push(root);
+    const state = { files: 0, truncated: false };
+    walkHostRoot(abs, root, (fileAbs, rel) => {
+      if (expectedRels.has(rel)) return;
+      result.unexpected.push(rel);
+      let text;
+      try {
+        const l = readFileLimited(fileAbs, loadLimits().maxDocumentBytes);
+        if (l.exceeded) return;
+        text = decodeUtf8Strict(l.content, 'MALFORMED_UTF8', rel);
+      } catch {
+        return;
+      }
+      if (text.includes('\u0000')) return;
+      if (containsPersonalPath(text, projectRoot)) {
+        result.personalPaths.push(rel);
+      }
+    }, state);
+    result.filesScanned += state.files;
+    if (state.truncated) result.truncated = true;
+  }
+  result.unexpected.sort();
+  result.personalPaths.sort();
+  return result;
+}
+
+function readPolicyJson(installRoot, name) {
+  const limited = readFileLimited(
+    path.join(installRoot, 'policy', name), loadLimits().maxDocumentBytes);
+  if (limited.exceeded) return null;
+  return JSON.parse(decodeUtf8Strict(
+    limited.content, 'POLICY_MALFORMED', name));
+}
+
+function permissionDenyActions(frontmatter) {
+  const denied = new Set();
+  let current = null;
+  const commit = () => {
+    if (current && current.resource && current.deny) {
+      denied.add(current.action);
+    }
+  };
+  for (const line of frontmatter.split(/\r?\n/)) {
+    const action = /^\s*-\s*action:\s*["']?([A-Za-z0-9_.*-]+)["']?\s*$/
+      .exec(line);
+    if (action) {
+      commit();
+      current = { action: action[1], resource: false, deny: false };
+      continue;
+    }
+    if (!current) continue;
+    if (/^\s*resource:\s*["']?\*["']?\s*$/.test(line)) current.resource = true;
+    if (/^\s*effect:\s*["']?deny["']?\s*$/.test(line)) current.deny = true;
+  }
+  commit();
+  return denied;
+}
+
+function frontmatterBlock(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  return m ? m[1] : null;
+}
+
+// A-01: applied OpenCode read-only agents must carry the current policy
+// readOnlyMcpDeny list (plus mode: subagent). Stale host files from an older
+// projection silently under-deny mutating MCP tools; this read-only check
+// reports the named agents and missing actions so regeneration is explicit.
+function inspectOpencodeReadonlyAgents(projectRoot, installRoot) {
+  const result = {
+    checked: 0, agents: 0, expectedDeny: 0, stale: [],
+    missing: [], absent: false, skipped: null,
+  };
+  let adapters;
+  let variants;
+  try {
+    adapters = readPolicyJson(installRoot, 'native-adapters.json');
+    variants = readPolicyJson(installRoot, 'native-variants.json');
+  } catch (e) {
+    result.skipped = `policy unavailable: ${e.code ?? e.message}`;
+    return result;
+  }
+  const ids = Array.isArray(adapters?.readOnlyAgentIds)
+    ? adapters.readOnlyAgentIds.filter((x) => typeof x === 'string') : [];
+  const v2 = (variants?.hosts?.opencode ?? [])
+    .find((v) => Array.isArray(v?.readOnlyMcpDeny));
+  const expected = v2?.readOnlyMcpDeny ?? [];
+  result.agents = ids.length;
+  result.expectedDeny = expected.length;
+  if (ids.length === 0 || expected.length === 0) {
+    result.skipped = 'no OpenCode readOnlyMcpDeny policy declared';
+    return result;
+  }
+  let dirAbs;
+  try {
+    dirAbs = resolveInside(projectRoot, '.opencode/agents',
+      'opencode read-only agents');
+  } catch (e) {
+    result.skipped = e.code ?? 'INVALID_PATH';
+    return result;
+  }
+  const dst = lstatOrNull(dirAbs);
+  if (!dst || !dst.isDirectory() || dst.isSymbolicLink()) {
+    result.absent = true;
+    return result;
+  }
+  for (const id of ids) {
+    const rel = `.opencode/agents/scopegrain-${id}.md`;
+    const abs = path.join(dirAbs, `scopegrain-${id}.md`);
+    let st;
+    try { st = lstatOrNull(abs); } catch { continue; }
+    if (!st) continue;
+    if (!st.isFile() || st.isSymbolicLink()) {
+      result.stale.push({ id, rel, reason: 'not a regular file' });
+      continue;
+    }
+    result.checked += 1;
+    let text;
+    try {
+      const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+      if (limited.exceeded) throw new Error('DOCUMENT_TOO_LARGE');
+      text = decodeUtf8Strict(limited.content, 'MALFORMED_UTF8', rel);
+    } catch (e) {
+      result.stale.push({ id, rel, reason: e.code ?? e.message });
+      continue;
+    }
+    const fm = frontmatterBlock(text);
+    if (fm === null) {
+      result.stale.push({ id, rel, reason: 'frontmatter missing' });
+      continue;
+    }
+    const denied = permissionDenyActions(fm);
+    const missing = expected.filter((tool) => !denied.has(tool));
+    if (!/^\s*mode:\s*subagent\s*$/m.test(fm)) {
+      result.stale.push({ id, rel, reason: 'mode: subagent missing' });
+      continue;
+    }
+    if (missing.length > 0) {
+      result.stale.push({ id, rel, missing });
+      if (result.missing.length < 20) {
+        result.missing.push({ id, missingCount: missing.length,
+          missing: missing.slice(0, 5) });
+      }
+    }
+  }
+  return result;
+}
+
 // ctx: {projectRoot, configPath, configDir, config} from resolveContext.
 // A malformed config fails in resolveContext before doctor runs.
 // opts.installRoot allows tests to simulate a missing-template install.
+// opts.outboxWarnThreshold overrides the early-warning threshold (>=1).
 export function runDoctor(ctx, opts = {}) {
   const { projectRoot, config, configPath } = ctx;
   const installRoot = opts.installRoot || INSTALL_ROOT;
@@ -1351,11 +1710,22 @@ export function runDoctor(ctx, opts = {}) {
   }
   if (templatesOk) push('templates', true, 'required templates installed');
 
+  // B-04: these optional folder keys are declared and validated in config but
+  // have no runtime consumer yet; report that state explicitly (absence stays
+  // acceptable, never a failure) instead of implying a live store.
+  const DECLARED_ONLY_PATH_KEYS = new Set([
+    'strategy', 'avance', 'wiki', 'references',
+  ]);
   for (const key of ALL_PATH_KEYS) {
     const rel = config.paths[key];
     const abs = resolveInside(projectRoot, rel, `paths.${key}`);
     const s = statusOf(abs);
-    push(`paths.${key}`, s === 'directory' || s === 'missing', `${rel} -> ${s}`);
+    const declaredOnly = PATH_KEYS_OPTIONAL.includes(key)
+      && DECLARED_ONLY_PATH_KEYS.has(key);
+    push(`paths.${key}`, s === 'directory' || s === 'missing',
+      `${rel} -> ${s}${declaredOnly
+        ? ' (optional declared path; no runtime consumer)' : ''}`,
+      declaredOnly ? { optional: true, runtimeConsumer: false } : {});
   }
 
   // Compare every generated file's bytes against what init would produce
@@ -1546,6 +1916,10 @@ export function runDoctor(ctx, opts = {}) {
               // present; legacy heads without it fall back to a bounded
               // outbox count, exactly like countJournalPending. The age
               // scan is capped and lstat-based (never follows links).
+              const journalPolicy = loadJournalPolicy();
+              const warningThreshold = outboxWarningThreshold(
+                journalPolicy.maxPendingOperations,
+                opts.outboxWarnThreshold);
               let pending = Number.isSafeInteger(head.pendingOperations)
                 ? head.pendingOperations : null;
               let oldest = null;
@@ -1553,7 +1927,7 @@ export function runDoctor(ctx, opts = {}) {
               const ost = lstatOrNull(oAbs);
               if (ost && ost.isDirectory() && !ost.isSymbolicLink()) {
                 const capped = readDirBounded(
-                  oAbs, loadJournalPolicy().maxPendingOperations).entries
+                  oAbs, journalPolicy.maxPendingOperations).entries
                   .filter((e) => e.name.endsWith('.json')
                     && e.isFile() && !e.isSymbolicLink());
                 if (pending === null) pending = capped.length;
@@ -1575,11 +1949,46 @@ export function runDoctor(ctx, opts = {}) {
                   + (oldest ? `, oldest index ${oldest}` : '')
                 : 'journal idle';
               if (pending !== null
-                  && pending >= loadJournalPolicy().maxPendingOperations) {
+                  && pending >= journalPolicy.maxPendingOperations) {
                 push('journal', false,
                   `${detail}; at pending capacity — projections cannot drain `
                   + 'further until acked or retired (journal compact)',
-                  { severity: 'warning' });
+                  { severity: 'warning',
+                    pending,
+                    oldest,
+                    threshold: warningThreshold,
+                    maxPendingOperations: journalPolicy.maxPendingOperations });
+              } else if (pending !== null
+                  && pending >= warningThreshold) {
+                push('journal', false,
+                  `${detail}; above outbox warning threshold `
+                  + `(${warningThreshold} = 1% of `
+                  + `${journalPolicy.maxPendingOperations}) — review and `
+                  + 'decide: `scopegrain vantadb sync --project . --apply` '
+                  + 'or `scopegrain journal compact --project . '
+                  + '--retire-pending --reason TEXT --apply`',
+                  { severity: 'warning',
+                    pending,
+                    oldest,
+                    threshold: warningThreshold,
+                    maxPendingOperations: journalPolicy.maxPendingOperations });
+              } else if (pending !== null && pending > 0 && oldest !== null
+                  && outboxAgeExceeded(oldest, opts.outboxMaxAgeDays)) {
+                const ageDays = Number.isFinite(opts.outboxMaxAgeDays)
+                  && opts.outboxMaxAgeDays > 0
+                  ? opts.outboxMaxAgeDays : OUTBOX_DEFAULT_MAX_AGE_DAYS;
+                push('journal', false,
+                  `${detail}; oldest pending index is older than `
+                  + `${ageDays} day(s) — review and decide: `
+                  + '`scopegrain vantadb sync --project . --apply` or '
+                  + '`scopegrain journal compact --project . '
+                  + '--retire-pending --reason TEXT --apply`',
+                  { severity: 'warning',
+                    pending,
+                    oldest,
+                    ageThresholdDays: ageDays,
+                    threshold: warningThreshold,
+                    maxPendingOperations: journalPolicy.maxPendingOperations });
               } else {
                 push('journal', true, detail);
               }
@@ -1726,6 +2135,70 @@ export function runDoctor(ctx, opts = {}) {
           : `${tmp.length} orphan temp file(s), interrupted journal write: `
             + `${tmp.slice(0, 5).join(', ')}`,
         tmp.length === 0 ? null : { severity: 'warning' });
+    }
+  }
+
+  // Derived structure index freshness (task 85e6d370): warning only, never
+  // blocks. A missing index is simply absent cache (fresh init stays green);
+  // an existing index whose stored fingerprint differs from the live stat
+  // rescan is actionable with the exact refresh command, never auto-run.
+  {
+    try {
+      const status = inspectStructureStatus(ctx);
+      if (!status.indexed) {
+        push('structure-index', true, 'no structure index (optional cache)');
+      } else if (status.stale === true) {
+        const storedFiles = status.summary?.files ?? null;
+        const liveFiles = status.liveFiles ?? null;
+        const command = status.recommendedCommand
+          ?? 'scopegrain structure refresh --project . --apply';
+        push('structure-index', false,
+          `structure index stale: stored fingerprint `
+          + `${String(status.fingerprint.stored).slice(0, 12)} != actual `
+          + `${String(status.fingerprint.actual).slice(0, 12)}`
+          + (storedFiles !== null || liveFiles !== null
+            ? ` (${storedFiles ?? '?'} indexed vs ${liveFiles ?? '?'} live files)`
+            : '')
+          + `; run \`${command}\``,
+          { severity: 'warning',
+            stale: true,
+            indexed: true,
+            recommendedCommand: command,
+            storedFingerprint: status.fingerprint.stored,
+            actualFingerprint: status.fingerprint.actual,
+            files: storedFiles,
+            liveFiles });
+      } else {
+        push('structure-index', true,
+          `structure index fresh (${status.summary?.files ?? 0} files)`);
+      }
+    } catch (e) {
+      push('structure-index', false,
+        `structure status unavailable: ${e.code ?? e.message}`,
+        { severity: 'warning' });
+    }
+  }
+
+  // Derived task markdown docs VS authoritative task JSON (task 85e6d370):
+  // warning only when .md files exist and drifted; never rewrites docs.
+  {
+    const docs = inspectDerivedTaskDocs(ctx);
+    if (docs.checked === 0) {
+      push('task-docs', true, 'no derived task docs');
+    } else if (docs.stale.length === 0) {
+      push('task-docs', true, `${docs.checked} derived task doc(s) current`,
+        { checked: docs.checked, stale: 0 });
+    } else {
+      const first = docs.stale[0];
+      push('task-docs', false,
+        `${docs.stale.length} of ${docs.checked} derived task doc(s) stale`
+        + ' (state/revision drift); regenerate with `scopegrain task doc'
+        + ' --project . <id> --apply` (first: ' + first + ')',
+        { severity: 'warning',
+          checked: docs.checked,
+          stale: docs.stale.length,
+          staleIds: docs.stale.slice(0, 20),
+          truncated: docs.truncated });
     }
   }
 
@@ -2305,6 +2778,9 @@ export function runDoctor(ctx, opts = {}) {
   // sources. Collected while evaluating host-fragments below, then
   // inspected by the host-merge-targets check.
   const mergeTargets = new Map();
+  // Every destination the configured activation plans expect project-local;
+  // consumed by the host-roots hygiene check below.
+  const expectedHostRels = new Set();
 
   // Host-fragment drift: re-render the activation proposals for each
   // configured host and classify destinations. `conflict` means the
@@ -2347,6 +2823,7 @@ export function runDoctor(ctx, opts = {}) {
             try {
               const plan = prepareActivation(
                 ctx, { host, surface: surface ?? undefined, installRoot });
+              for (const f of plan.files) expectedHostRels.add(f.rel);
               supportTiers[label] = plan.supportTier;
               for (const id of plan.readOnlyOmitted ?? []) {
                 readOnlyOmitted.push(`${label}: ${id}`);
@@ -2391,6 +2868,79 @@ export function runDoctor(ctx, opts = {}) {
           { supportTiers,
             ...(readOnlyOmitted.length > 0 ? { readOnlyOmitted } : {}) });
       }
+    }
+  }
+
+  // Host-root hygiene (H-03/H-04): project-local host roots are generated
+  // machine-local output, not source. Report files absent from every
+  // configured activation plan (stale copies / stray tooling files) and
+  // reject absolute personal paths outside the project root. Warnings do not
+  // count as failures; a personal path leak is a blocking finding.
+  {
+    const hygiene = inspectHostRootHygiene(
+      projectRoot, installRoot, expectedHostRels);
+    const personal = hygiene.personalPaths.length > 0;
+    if (hygiene.roots.length === 0 && hygiene.unexpected.length === 0) {
+      push('host-roots', true, 'no project host roots present',
+        { roots: [], filesScanned: 0, unexpected: [], personalPaths: [] });
+    } else if (hygiene.unexpected.length === 0 && !personal) {
+      push('host-roots', true,
+        `host roots consistent (${hygiene.roots.length} root(s), `
+        + `${hygiene.filesScanned} generated file(s))`,
+        { roots: hygiene.roots, filesScanned: hygiene.filesScanned,
+          unexpected: [], personalPaths: [], truncated: hygiene.truncated });
+    } else {
+      const parts = [];
+      if (personal) {
+        parts.push(`${hygiene.personalPaths.length} file(s) with an absolute `
+          + `personal path outside the project root: `
+          + hygiene.personalPaths.slice(0, 5).join(', '));
+      }
+      if (hygiene.unexpected.length > 0) {
+        parts.push(`${hygiene.unexpected.length} non-generated/extra file(s) `
+          + `under host roots: ${hygiene.unexpected.slice(0, 5).join(', ')}`);
+      }
+      push('host-roots', false, parts.join(' | '),
+        { ...(personal ? {} : { severity: 'warning' }),
+          roots: hygiene.roots,
+          filesScanned: hygiene.filesScanned,
+          unexpected: hygiene.unexpected.slice(0, 50),
+          unexpectedCount: hygiene.unexpected.length,
+          personalPaths: hygiene.personalPaths.slice(0, 50),
+          personalPathCount: hygiene.personalPaths.length,
+          truncated: hygiene.truncated });
+    }
+  }
+
+  // A-01: OpenCode read-only agents must be fresh against the policy deny
+  // list; absent host roots are activation-pending, not a defect.
+  {
+    const result = inspectOpencodeReadonlyAgents(projectRoot, installRoot);
+    if (result.skipped !== null) {
+      push('opencode-readonly-agents', true,
+        `skipped: ${result.skipped}`,
+        { skipped: true, checked: result.checked });
+    } else if (result.absent || result.checked === 0) {
+      push('opencode-readonly-agents', true,
+        'no applied OpenCode read-only agents',
+        { checked: 0, expectedDeny: result.expectedDeny });
+    } else if (result.stale.length === 0) {
+      push('opencode-readonly-agents', true,
+        `${result.checked} OpenCode read-only agent(s) cover all `
+        + `${result.expectedDeny} denied MCP action(s)`,
+        { checked: result.checked, expectedDeny: result.expectedDeny,
+          agents: result.agents });
+    } else {
+      const names = result.stale.slice(0, 5)
+        .map((s) => `${s.rel}${s.missing
+          ? ` (${s.missing.length}/${result.expectedDeny} missing)`
+          : ` (${s.reason})`}`).join(', ');
+      push('opencode-readonly-agents', false,
+        `${result.stale.length} of ${result.checked} applied OpenCode `
+        + `read-only agent(s) stale against policy readOnlyMcpDeny: ${names}`,
+        { checked: result.checked, expectedDeny: result.expectedDeny,
+          stale: result.stale.slice(0, 20),
+          missing: result.missing });
     }
   }
 
@@ -2722,7 +3272,8 @@ export function runDoctor(ctx, opts = {}) {
   const scanTaskEvidence = () => {
     const out = {
       checked: 0, malformed: [], verification: {
-        legacyUnbound: 0, bound: 0, invalid: [],
+        legacyUnbound: 0, legacyUnboundFormal: 0, formalLegacyTasks: [],
+        totalChecks: 0, bound: 0, invalid: [],
       }, review: {
         legacyUnregistered: 0, registered: 0, waived: 0, invalid: [],
       },
@@ -2758,6 +3309,7 @@ export function runDoctor(ctx, opts = {}) {
       if (task.verification !== null && task.verification !== undefined) {
         try {
           const verification = validateVerification(task.verification);
+          out.verification.totalChecks += verification.checks.length;
           if (verification.schemaVersion === 2) {
             for (const [index, check] of verification.checks.entries()) {
               const inspected = inspectVerifyRunBinding(ctx, check);
@@ -2769,6 +3321,14 @@ export function runDoctor(ctx, opts = {}) {
             }
           } else {
             out.verification.legacyUnbound += verification.checks.length;
+            const formal = typeof task.specId === 'string'
+              && typeof task.designId === 'string';
+            if (formal) {
+              out.verification.legacyUnboundFormal += verification.checks.length;
+              if (out.verification.formalLegacyTasks.length < 20) {
+                out.verification.formalLegacyTasks.push(task.id);
+              }
+            }
           }
         } catch (e) {
           out.verification.invalid.push(`${task.id}: ${e.code ?? e.message}`);
@@ -2796,7 +3356,15 @@ export function runDoctor(ctx, opts = {}) {
     const strictBad = evidenceScan.verification.invalid.length
       + evidenceScan.malformed.length;
     const legacy = evidenceScan.verification.legacyUnbound;
+    const formalLegacy = evidenceScan.verification.legacyUnboundFormal;
     const ok = strictBad === 0 && legacy === 0;
+    const formalNote = formalLegacy > 0
+      ? `; ${formalLegacy} of them belong to formal-route task(s) `
+        + `(${evidenceScan.verification.formalLegacyTasks.slice(0, 3).join(', ')}) `
+        + 'and must move to executed verify-run bindings for the formal route - '
+        + 'safe backfill requires a new `scopegrain verify run`, never a '
+        + 'synthesized binding'
+      : '';
     const detail = strictBad > 0
       ? `${strictBad} invalid strict verification binding(s): `
         + [...evidenceScan.verification.invalid, ...evidenceScan.malformed]
@@ -2804,15 +3372,21 @@ export function runDoctor(ctx, opts = {}) {
       : legacy > 0
         ? `${legacy} legacy verification check(s) lack executed verify-run evidence `
           + '(declared evidence grandfathered: expected in daily operation, '
-          + 'non-blocking; failures remain 0)'
+          + `non-blocking; failures remain 0)${formalNote}`
         : evidenceScan.verification.bound > 0
           ? `${evidenceScan.verification.bound} check(s) bound to journaled verify-run evidence`
           : 'no verification evidence recorded';
+    const totalChecks = evidenceScan.verification.totalChecks;
     push('verification-evidence', ok, detail, {
       ...(strictBad === 0 && legacy > 0 ? { severity: 'warning' } : {}),
       checkedTasks: evidenceScan.checked,
+      checks: totalChecks,
       legacyUnbound: legacy,
+      legacyUnboundFormal: formalLegacy,
+      formalLegacyTasks: evidenceScan.verification.formalLegacyTasks,
       bound: evidenceScan.verification.bound,
+      boundOfChecks: totalChecks === 0 ? null
+        : evidenceScan.verification.bound / totalChecks,
       invalid: evidenceScan.verification.invalid.slice(0, 20),
     });
   }

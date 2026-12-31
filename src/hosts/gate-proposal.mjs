@@ -552,6 +552,68 @@ function normalizeToolRisk(toolRisk) {
   return { enabled: true, minRisk: toolRisk.minRisk };
 }
 
+// Project-local opt-in for the tool-risk hold: <configDir>/policy/tool-risk.json
+// with a closed shape { schemaVersion: 1, minRisk: medium|high|critical }.
+// A missing file keeps the hold disabled (pre-370 behaviour); a present
+// malformed file fails closed instead of silently disabling the hold. An
+// explicit `toolRisk` argument always wins (null disables even when the file
+// opts in). This gives `host gate` / `host activate` a CLI-reachable control
+// without changing the CLI layer; the host APIs accept `toolRisk` directly.
+const TOOL_RISK_POLICY_FILE = 'policy/tool-risk.json';
+const TOOL_RISK_POLICY_MAX_BYTES = 64 * 1024;
+
+function validateToolRiskPolicy(doc, rel) {
+  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
+    throw err('POLICY_MALFORMED', `${rel} must be an object`);
+  }
+  for (const key of Object.keys(doc)) {
+    if (key !== 'schemaVersion' && key !== 'minRisk') {
+      throw err('POLICY_MALFORMED', `${rel} has unknown key '${key}'`);
+    }
+  }
+  if (doc.schemaVersion !== 1) {
+    throw err('POLICY_MALFORMED', `${rel}.schemaVersion must be 1`);
+  }
+  if (!['medium', 'high', 'critical'].includes(doc.minRisk)) {
+    throw err('POLICY_MALFORMED',
+      `${rel}.minRisk must be one of medium|high|critical`);
+  }
+  return normalizeToolRisk({ minRisk: doc.minRisk });
+}
+
+/**
+ * @param {{toolRisk?: any, projectRoot?: string, configRel?: string}} [options]
+ */
+export function resolveToolRisk({
+  toolRisk, projectRoot, configRel,
+} = {}) {
+  if (toolRisk !== undefined) return normalizeToolRisk(toolRisk);
+  if (typeof projectRoot !== 'string' || projectRoot === ''
+      || typeof configRel !== 'string' || configRel === '') {
+    return normalizeToolRisk(undefined);
+  }
+  const rel = `${cfgPrefix(configRel)}${TOOL_RISK_POLICY_FILE}`;
+  const abs = resolveInside(projectRoot, rel, 'tool risk policy');
+  const st = lstatOrNull(abs);
+  if (!st) return normalizeToolRisk(undefined);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('POLICY_MALFORMED', `${rel} must be a regular file`);
+  }
+  const limited = readFileLimited(abs, TOOL_RISK_POLICY_MAX_BYTES);
+  if (limited.exceeded) {
+    throw err('POLICY_MALFORMED',
+      `${rel} exceeds ${TOOL_RISK_POLICY_MAX_BYTES} bytes`);
+  }
+  let doc;
+  try {
+    doc = JSON.parse(decodeHostText(limited.content, 'POLICY_MALFORMED', rel));
+  } catch (e) {
+    if (e?.code === 'POLICY_MALFORMED') throw e;
+    throw err('POLICY_MALFORMED', `${rel} is not valid JSON`);
+  }
+  return validateToolRiskPolicy(doc, rel);
+}
+
 const DEVIN_EDIT_MATCHER = '^(edit|write|multi_edit|notebook_edit)$';
 const ANTIGRAVITY_EDIT_MATCHER =
   '^(write_file|edit_file|replace_file_content|write_to_file)$';
@@ -881,10 +943,11 @@ function gateEntry({
 export function renderGateArtifacts({
   configRel, projectRoot, installRoot = INSTALL_ROOT, hosts = [], toolRisk, shell,
 }) {
-  // Task 370: the risk hold is an explicit opt-in (`toolRisk: { minRisk }`)
-  // and this slice wires it for OpenCode only. Absent/invalid input either
-  // disables it silently or fails rendering — never a half-enabled gate.
-  const risk = normalizeToolRisk(toolRisk);
+  // Task 370: the risk hold is an explicit opt-in (`toolRisk: { minRisk }`
+  // or the project-local opt-in file) and this slice wires it for OpenCode
+  // only. An invalid explicit input or a malformed opt-in file fails
+  // rendering — never a half-enabled or silently disabled gate.
+  const risk = resolveToolRisk({ toolRisk, projectRoot, configRel });
   const selected = GATE_HOSTS.filter((host) => hosts.includes(host));
   if (selected.length === 0) return { files: [], entries: [] };
   // Explicit shell grammar for the command-hook wrappers (task 273);
@@ -1176,14 +1239,14 @@ function codexProposal() {
   };
 }
 
-function nativeHookProposal(ctx, host, toolRisk, shell) {
+function nativeHookProposal(ctx, host, risk, shell) {
   const grammar = resolveExplicitShell(shell);
   const { files } = renderGateArtifacts({
     configRel: ctx.configPath,
     projectRoot: ctx.projectRoot,
     hosts: [host],
     shell: grammar,
-    ...(toolRisk === undefined ? {} : { toolRisk }),
+    toolRisk: risk.enabled ? { minRisk: risk.minRisk } : null,
   });
   const mergeTarget = host === 'devin' ? '.devin/hooks.v1.json'
     : host === 'antigravity' ? '.agents/hooks.json'
@@ -1203,7 +1266,7 @@ function nativeHookProposal(ctx, host, toolRisk, shell) {
     shell: host === 'opencode' ? null : shellKind(grammar),
     // Task 370: disclosed only where it can take effect (OpenCode). The
     // proposal stays installable only through explicit activation either way.
-    ...(host === 'opencode' ? { toolRisk: normalizeToolRisk(toolRisk) } : {}),
+    ...(host === 'opencode' ? { toolRisk: risk } : {}),
     fragment,
     note: 'installable only through explicit `host activate --apply`; '
       + 'the bridge fails closed when it can run and gates '
@@ -1223,11 +1286,13 @@ function nativeHookProposal(ctx, host, toolRisk, shell) {
 // hand-merged shared config that diverges from the proposal reports as not
 // installed instead of claiming a half-truth. Only full-file activation
 // destinations are consulted; shared host config is never written by us.
-function gateInstalled(ctx, host, shell) {
+function gateInstalled(ctx, host, shell, risk) {
   if (!GATE_HOSTS.includes(host)) return false;
   const { files, entries } = renderGateArtifacts({
     configRel: ctx.configPath, projectRoot: ctx.projectRoot, hosts: [host],
     shell: resolveExplicitShell(shell),
+    ...(risk === undefined ? {}
+      : { toolRisk: risk.enabled ? { minRisk: risk.minRisk } : null }),
   });
   if (entries.length === 0) return false;
   const sources = new Map(files.map((f) => [f.rel, f.content]));
@@ -1307,13 +1372,18 @@ export function gateProposal(ctx, { host, toolRisk, shell }) {
         + ` interception claim. No fragment emitted.`,
     };
   }
+  const risk = host === 'opencode'
+    ? resolveToolRisk({
+      toolRisk, projectRoot: ctx.projectRoot, configRel: ctx.configPath,
+    })
+    : normalizeToolRisk(toolRisk);
   const proposal = host === 'claude' ? claudeProposal(ctx, shell)
     : host === 'codex' ? codexProposal()
-    : nativeHookProposal(ctx, host, toolRisk, shell);
+    : nativeHookProposal(ctx, host, risk, shell);
   return {
     ...base,
     status: 'proposal',
-    installed: gateInstalled(ctx, host, shell),
+    installed: gateInstalled(ctx, host, shell, risk),
     // The 0/1/2/3 exit contract belongs to command hooks. The OpenCode
     // plugin returns JSON decisions through permission.evaluate and never
     // sets a process exit code, so printing the contract there would be a

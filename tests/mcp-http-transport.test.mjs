@@ -119,7 +119,7 @@ test('http transport disables write tools without the opt-in', async () => {
     assert.equal(res.status, 200);
     const parsed = JSON.parse(res.body);
     assert.equal(parsed.result.isError, true);
-    const payload = JSON.parse(parsed.result.content[0].text);
+    const payload = JSON.parse(parsed.result.content[0].text).error;
     assert.equal(payload.code, 'WRITE_DISABLED');
     assert.match(payload.message, /allow-write/);
     assert.equal(listGoals(ctx).goals.length, 0,
@@ -134,7 +134,7 @@ test('http transport disables verify_run without the allow-write opt-in', async 
     assert.equal(res.status, 200);
     const parsed = JSON.parse(res.body);
     assert.equal(parsed.result.isError, true);
-    const payload = JSON.parse(parsed.result.content[0].text);
+    const payload = JSON.parse(parsed.result.content[0].text).error;
     assert.equal(payload.code, 'WRITE_DISABLED');
     assert.match(payload.message, /allow-write/);
   });

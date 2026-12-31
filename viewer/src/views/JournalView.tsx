@@ -437,7 +437,7 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
       </div>
       <dl className="space-y-0.5 text-2xs">
         {metaRow(
-          'intent.createdAt',
+          t('journal.meta.intentCreatedAt'),
           fmtDateTime(op.intent.createdAt, locale),
           op.intent.createdAt,
         )}
@@ -471,18 +471,18 @@ function OperationPanel({ op }: { op: JournalOperationDetail }) {
               />
             </p>
             <dl className="mt-1.5 space-y-0.5 text-2xs">
-              {metaRow('eventId', ev.eventId)}
-              {metaRow('operationId', ev.operationId)}
-              {metaRow('previousHash', ev.previousHash, undefined, ev.previousHash ?? undefined)}
-              {metaRow('snapshotRef', ev.snapshotRef, undefined, ev.snapshotRef ?? undefined)}
-              {metaRow('sourceRevision', ev.sourceRevision)}
-              {metaRow('recordId', ev.recordId)}
-              {metaRow('areaIds', (ev.areaIds ?? []).length > 0 ? ev.areaIds.join(', ') : null)}
-              {metaRow('workspaceId', ev.workspaceId)}
-              {metaRow('projectId', ev.projectId)}
-              {metaRow('repositoryId', ev.repositoryId)}
-              {metaRow('createdAt', fmtDateTime(ev.createdAt, locale), ev.createdAt)}
-              {metaRow('schemaVersion', ev.schemaVersion)}
+              {metaRow(t('journal.meta.eventId'), ev.eventId)}
+              {metaRow(t('journal.meta.operationId'), ev.operationId)}
+              {metaRow(t('journal.meta.previousHash'), ev.previousHash, undefined, ev.previousHash ?? undefined)}
+              {metaRow(t('journal.meta.snapshotRef'), ev.snapshotRef, undefined, ev.snapshotRef ?? undefined)}
+              {metaRow(t('journal.meta.sourceRevision'), ev.sourceRevision)}
+              {metaRow(t('journal.meta.recordId'), ev.recordId)}
+              {metaRow(t('journal.meta.areaIds'), (ev.areaIds ?? []).length > 0 ? ev.areaIds.join(', ') : null)}
+              {metaRow(t('journal.meta.workspaceId'), ev.workspaceId)}
+              {metaRow(t('journal.meta.projectId'), ev.projectId)}
+              {metaRow(t('journal.meta.repositoryId'), ev.repositoryId)}
+              {metaRow(t('journal.meta.createdAt'), fmtDateTime(ev.createdAt, locale), ev.createdAt)}
+              {metaRow(t('journal.meta.schemaVersion'), ev.schemaVersion)}
             </dl>
             <SnapshotContent operationId={ev.operationId} eventId={ev.eventId} />
           </li>

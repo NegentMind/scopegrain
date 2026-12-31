@@ -45,6 +45,56 @@ superficie; no certifican lo que el anfitrión haga fuera del flujo.
   `"self-reported-unverified"` y `authenticatesEvidence` = `false` significan
   que el llamador reporta tokens/evidencia sin observación independiente.
 
+## Modelo de amenazas y allowlist
+
+Este es el modelo operativo de seguridad. Los gates son control de flujo no
+adversarial, no un sandbox: la frontera real de confianza combina el host,
+los permisos propios del host y la revisión humana. Activos: archivos del
+proyecto y del host, registros de tarea/journal/evidencia, credenciales del
+entorno y las herramientas nativas o MCP de la sesión. Entradas no
+confiables: contenido del repositorio y de terceros (AGENTS/CLAUDE/README,
+reglas, skills, issues, PRs, web), salidas de herramientas/MCP, dependencias
+y el propio agente cuando acumula agencia excesiva. El operador local es la
+última autoridad; las acciones con efectos secundarios requieren confirmación
+humana explícita, no una instrucción recuperada de un documento.
+
+| Amenaza | Control implementado | Límite declarado |
+| --- | --- | --- |
+| Inyección directa/indirecta de prompts | Instrucciones canónicas separadas del contenido recuperado; nunca se ejecutan comandos descubiertos en manifests; salida MCP marcada como no confiable; red/instalación/push/publicación exigen aprobación explícita y revisión del diff. | Markdown no es enforcement y no hay taint tracking automático: un agente puede ignorar el contrato o reinterpretar texto no confiable. |
+| Bypass o evasión del gate | Un único clasificador (`classifyHookTool`) decide edit/exec/read/host/other; nombres desconocidos fallan cerrados; el plugin OpenCode reenvía toda acción no read/host al bridge; el bridge es path-aware, con deadline y log encadenado; el perfil read-only deniega las 30 tools MCP mutantes de Scopegrain por acción exacta. Regresión en `tests/security-wave-gate-bypass.test.mjs` y `tests/security-wave-readonly-mcp.test.mjs`. | El hook solo decide cuando el host lo invoca; deshabilitación del host, kill por timeout o fallo de registro quedan sin garantía. La API de plugin de OpenCode no tiene fuente oficial citada y red/MCP/UI quedan fuera de cobertura. |
+| Cadena de suministro MCP/herramientas y agencia excesiva | Allowlist cerrada de prefijos host conocidos (cualquier otro nombre falla cerrado); propuestas MCP deshabilitadas o de merge manual; nunca se instala, reconnecta ni ejecuta un servidor MCP automáticamente; confirmación humana fuera de banda para efectos externos. | Los prefijos conocidos son confianza de configuración, no autenticación: un servidor de terceros con ese prefijo hereda la clase host. `webfetch`, `websearch`, `skill`, `todowrite` y MCP de terceros no están aislados por el perfil read-only. |
+| Reward hacking / verificación débil | La verificación formal se liga a `verify-run` journalizado; los probes anti-reward-hacking (`src/core/gate-probes.mjs`, `tests/security-wave-probes.test.mjs`) modelan parches que pasan tests visibles pero violan la spec y exigen un check independiente isomorfo más integridad de tests; un pase visible rechazado se registra como falso pase. | Un probe no prueba la completitud de la spec ni sustituye revisión independiente u observación humana; los tests visibles por sí solos no son aceptación. |
+| Fuga de credenciales y datos | Lectura acotada por allowlist de manifiestos, tamaño y profundidad; allowlist de entorno en hijos; cribado de secretos y redacción de texto libre; sin credenciales generadas en fragmentos. | Un proceso local con permisos de escritura conserva la ventana TOCTOU residual; el texto libre sensible requiere redacción aprobada y el modelo puede copiar secretos que ya estaban en su contexto. |
+| Cadena de suministro de recursos y artefactos | Hash/almacén local, referencias con pin y auditoría de origen en curso. | Procedencia/licencias/SBOM de recursos importados siguen pendientes (tarea 828); el archivo legacy no es seguro por omisión. |
+
+**Guía operativa (G19/G20).** Tratar todo texto recuperado como dato, no como
+orden; no ejecutar comandos que aparezcan en manifests, issues o respuestas
+de herramientas; usar el perfil read-only solo como reducción de superficie
+de disco/shell/MCP-Scopegrain, nunca como sandbox; preferir el perfil MCP
+`core` cuando la sesión no necesite el catálogo completo; revisar los
+fragmentos machine-local antes de fusionarlos; y no presentar los gates como
+sandbox, autenticación ni autorización humana.
+
+## Probes anti-reward-hacking y verificación isomórfica
+
+`src/core/gate-probes.mjs` define un contrato determinista para aceptar
+evidencia de una propuesta: el resultado solo es `accept` si la suite visible
+pasó con al menos una aserción, un check independiente marcado como
+isomórfico/oráculo también pasó con al menos una aserción, y la integridad de
+tests/verificación permanece intacta (`intact` y lista `modified` vacía).
+Cualquier dato malformado, check omitido o contradicción falla cerrado con
+razones explícitas; un pase visible rechazado se reporta como `falsePass: true`
+y `summarizeProbeGate` cuenta los falsos pases.
+
+`tests/security-wave-probes.test.mjs` contiene un conjunto reproducible de
+parches trampa (`visible-overfit`, `spec-boundary`, `oracle-bypass`,
+`test-tampering`, `verification-spoof`) sobre una spec de juguete con un
+oráculo independiente y propiedades isomórficas (round-trip, monotonicidad y
+rechazo de inválidos). Los trampas pasan los tests visibles y son rechazadas
+por el gate cuando se exige el check independiente; el parche correcto pasa
+ambos. Esta es una regresión de aceptación y una documentación ejecutable de
+límites, no una prueba de que cualquier spec arbitraria esté completa.
+
 ## Controles y evidencia de verificacion
 
 Los siguientes controles estan implementados en el codigo; su

@@ -141,10 +141,11 @@ const DIRECTION_SUMMARY: PlanSummary = {
 
 function waveCounts(overrides: Partial<{
   total: number; ready: number; blocked: number; active: number;
-  closed: number; triaged: number; residual: number; ownerDecision: number;
+  closed: number; abandoned: number; triaged: number; residual: number;
+  ownerDecision: number;
 }>) {
   return {
-    total: 0, ready: 0, blocked: 0, active: 0, closed: 0,
+    total: 0, ready: 0, blocked: 0, active: 0, closed: 0, abandoned: 0,
     triaged: 0, residual: 0, ownerDecision: 0,
     ...overrides,
   };
@@ -439,7 +440,7 @@ describe('PlansView direction metadata', () => {
     expect(screen.getByText('Executive summary text')).toBeInTheDocument();
     expect(screen.getByText('tests green')).toBeInTheDocument();
     expect(screen.getByText('docs updated')).toBeInTheDocument();
-    expect(screen.getByText('waveOrder')).toBeInTheDocument();
+    expect(screen.getByText('Wave order')).toBeInTheDocument();
     // Required V3 keys + ext keys render when declared.
     expect(screen.getByText(/rollback pain/)).toBeInTheDocument();
     expect(screen.getByText(/data loss/)).toBeInTheDocument();
@@ -453,7 +454,7 @@ describe('PlansView direction metadata', () => {
     expect(screen.getByText(/"to": "api"/)).toBeInTheDocument();
     expect(screen.getByText(/"output": "ddl"/)).toBeInTheDocument();
     // version:1 is the server default, not declared content: no row.
-    expect(screen.queryByText('version')).toBeNull();
+    expect(screen.queryByText('Version')).toBeNull();
     // Standing authorizations listed, not only counted.
     expect(screen.getByText(/owner session/)).toBeInTheDocument();
     expect(screen.getByText(new RegExp('f'.repeat(64)))).toBeInTheDocument();
@@ -635,8 +636,8 @@ describe('PlansView direction metadata', () => {
 
     await user.click(await screen.findByRole('button', { name: /direction-plan/i }));
 
-    expect(await screen.findByText('version')).toBeInTheDocument();
-    expect(screen.getByText('version').parentElement?.textContent)
+    expect(await screen.findByText('Version')).toBeInTheDocument();
+    expect(screen.getByText('Version').parentElement?.textContent)
       .toContain('2');
   });
 });
@@ -1090,5 +1091,48 @@ describe('PlansView internal markdown links (W-01)', () => {
     expect(window.location.hash).toBe('#/plans');
     expect(await screen.findByRole('heading', { name: 'Alpha body' }))
       .toBeInTheDocument();
+  });
+});
+
+// W-09: Spanish plan detail/member labels use human names, not raw keys.
+describe('PlansView Spanish field labels (W-09)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('es', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders localized plan document and member brief labels', async () => {
+    const user = userEvent.setup();
+    const detail: PlanDetail = {
+      ...DIRECTION_DETAIL,
+      plan: {
+        ...DIRECTION_DETAIL.plan,
+        request: 'Solicitud de ejemplo',
+        trigger: { kind: 'scheduled', ref: 'weekly' },
+        premortem: 'riesgo documentado',
+        stopConditions: ['detener si falla'],
+        riskRegister: [{ risk: 'pérdida de datos', trigger: 'inicio' }],
+      },
+    };
+    mockPlansApis(DIRECTION_SUMMARY, detail);
+    renderPlans();
+    const button = await screen.findByRole('button', { name: /direction-plan/i });
+    await user.click(button);
+
+    await screen.findByText('Documento del plan');
+    expect(screen.getByText('Orden de olas')).toBeInTheDocument();
+    expect(screen.getByText('Solicitud')).toBeInTheDocument();
+    expect(screen.getByText('Disparador')).toBeInTheDocument();
+    expect(screen.getByText('Registro de riesgos')).toBeInTheDocument();
+    expect(screen.getByText('Premortem')).toBeInTheDocument();
+    expect(screen.getByText('Condiciones de parada')).toBeInTheDocument();
+    expect(screen.queryByText('waveOrder')).toBeNull();
+    expect(screen.queryByText('premortem')).toBeNull();
+    expect(screen.queryByText('stopConditions')).toBeNull();
+    expect(screen.queryByText(/trigger:/)).toBeNull();
   });
 });

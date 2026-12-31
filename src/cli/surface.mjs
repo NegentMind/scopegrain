@@ -455,7 +455,7 @@ export const COMMAND_SPECS = {
   },
   'design show': {
     flags: ['--project', '--config', '--owned'], pos: 1,
-    usage: 'design show --project PATH UUID --owned',
+    usage: 'design show --project PATH UUID [--owned]',
   },
   'outcome create': {
     flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
@@ -463,7 +463,7 @@ export const COMMAND_SPECS = {
   },
   'outcome show': {
     flags: ['--project', '--config', '--owned'], pos: 1,
-    usage: 'outcome show --project PATH UUID --owned',
+    usage: 'outcome show --project PATH UUID [--owned]',
   },
   'approval target': {
     flags: ['--project', '--config', '--input'], pos: 0,
@@ -881,6 +881,16 @@ export const COMMAND_SPECS = {
   },
 };
 
+// Every JSON-input verb accepts the three equivalent input sources:
+// --input FILE, --input - (stdin), --data JSON (inline). --print-template
+// prints the input guide/template for the verb without reading or writing.
+for (const spec of Object.values(COMMAND_SPECS)) {
+  if (!spec.flags.includes('--input')) continue;
+  for (const flag of ['--data', '--print-template']) {
+    if (!spec.flags.includes(flag)) spec.flags.push(flag);
+  }
+}
+
 // Aliases are derived from canonical catalog command ids at dispatch time;
 // the flag set is fixed by the settled interface.
 export const WORKFLOW_ALIAS_FLAGS = [
@@ -1138,8 +1148,10 @@ const FLAG_HELP = {
   '--project': 'project root (defaults to the nearest ancestor holding .scopegrain/config.json)',
   '--config': 'config path relative to the project (default .scopegrain/config.json)',
   '--apply': 'persist the preview; without it mutations are dry-run',
-  '--input': 'JSON input document file',
-  '--evidence': 'JSON evidence document file (verification/review)',
+  '--input': 'JSON input document file; use --input - to read stdin (bounded) or pass inline JSON with --data',
+  '--data': 'inline JSON input document (mutually exclusive with --input)',
+  '--print-template': 'print the input template or schema guide for the verb without reading input or writing',
+  '--evidence': 'JSON evidence document file (verification/review); on verify run it is also the documented opt-in write target for derived v2 checks (writes without --apply)',
   '--baseline': 'baseline JSON document for comparison',
   '--fields': 'CSV of top-level result keys to keep',
   '--compact': 'emit single-line JSON',
@@ -1148,7 +1160,7 @@ const FLAG_HELP = {
   '--state': 'filter by task state (e.g. PLAN, ACT, VERIFY, CLOSE)',
   '--priority': 'filter by priority (p0|p1|p2|p3|backlog)',
   '--backlog': 'filter by backlog name (null backlog matches default)',
-  '--summary': 'force summary rows even on a TTY (non-TTY defaults to summary)',
+  '--summary': 'task list only: request compact summary rows {id,title,state,priority,updatedAt} (opt-in; full records stay the default)',
   '--revision': 'expected current revision (CAS)',
   '--title': 'task or record title',
   '--contract': 'falsifiable contract',
@@ -1489,7 +1501,7 @@ export function helpResult() {
       'intake.mode (off|capture|suggest|auto) lives in .scopegrain/config.json under "intake"; edit the key directly — it is not an interactive wizard question and init --answers does not carry it',
       'Methodology checks and stored approvals are not native tool permissions',
       '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',
-      '--owned opts design/outcome create/show into journal ownership; new show commands require it',
+      '--owned opts design/outcome create/show into journal ownership; without it show reads the typed artifact (design, or report for outcome evidence)',
       'adopt/update/backup/restore/uninstall preview first; --apply is create-only and never overwrites, merges or reinitializes',
       'update --reconcile rewrites ONLY diverged generated files under harness-owned roots (the config dir and generated subdirs) and applyable host destinations (.claude/.devin/.agents/.opencode/.codex/.cursor/.vscode/.github); root-level files (AGENTS.md, CLAUDE.md), the config and manual merge targets always stay conflict',
       'init --defaults skips the prompt loop: answers come from the existing config (noop re-init) or from the investigation suggestions plus the wizard defaults; --apply still gates writes; mutually exclusive with --answers; host selection is narrow by default (repo host signals, then user-global hosts, then CLIs detected on this machine, then the declared minimum generic) and --all-hosts widens it to every known host',
@@ -1503,9 +1515,10 @@ export function helpResult() {
       'verify add/approve/discover preview first; discover --approve bulk-approves the literal candidates just shown; approve-discovered without candidates approves all stored inferred and needs --all; verify run executes only an explicitly approved command as literal argv (bounded, never a shell)',
       'verify run prints the result JSON and exits 0 by default; --fail-on-error propagates the command exit code (or 1 on timeout/signal/assert failure)',
       'verify run accepts literal-substring asserts: --expect-exit N, --expect-stdout PAT, --expect-stderr PAT — evaluated checks are recorded as structured evidence in the result JSON',
+      'verify run --evidence FILE is a documented preview/apply exception: it writes/extends the derived v2 verification evidence file (including parent directories) after the approved run, without requiring --apply; every other mutation keeps the dry-run default',
       'view serves a loopback API and keeps running; press Ctrl+C to stop; the server auto-reloads (Worker thread respawn) when the install src tree changes — --no-reload disables; an occupied default port walks to the next free one (an explicit --port fails fast); --allow-write opts in to the bounded catalog-doc edit endpoint (CAS-checked PUT), --allow-config-write to the governed project-config editor (closed field catalog, preview then CAS apply) and --allow-data-write to the governed project-data editor (owner context.md, superseding notes, task semantic fields; closed catalog, preview then CAS apply) and --allow-global-config-write to the governed global user-config editor (onboarding defaults of the user; closed catalog, preview then CAS apply; never a workspace config) — the API stays read-only without them',
       'a caller-supplied input file resolving outside the resolved project root — --input, --baseline, --answers, --evidence or --assessment on a project-bound verb, or the FILE positional of journal verify-anchor when a project is bound (--project, or --config with a detected root) — emits an INPUT_OUTSIDE_PROJECT warning on stderr before dispatch: advisory defense-in-depth, never a block (TEMP/tooling inputs keep working); operator toolchain paths and project-relative contained reads are the documented exceptions in docs/security.md',
-      'intent shortcuts are pure catalog aliases: start -> plan-work, work -> implement-task, finish -> verify-work (quick), status -> report-status, handoff -> coordinate-plan',
+      'intent shortcuts are pure catalog aliases: start -> plan-work, work -> implement-task, finish -> verify-work (quick), workflow-status -> report-status, handoff -> coordinate-plan',
     ],
   };
 }

@@ -72,8 +72,9 @@ test('reassess repairs a wedged record; authorize completes the path', async () 
     ], io);
     assert.equal(applied, 0);
     const next = lastJson(io);
-    assert.equal(next.revision, 1);
-    const last = next.history[next.history.length - 1];
+    assert.equal(next.mode, 'applied');
+    assert.equal(next.task.revision, 1);
+    const last = next.task.history[next.task.history.length - 1];
     assert.equal(last.event, 'reassessed');
     assert.equal(last.from, 'sdd');
     // Gate now reports the honest missing authorization, which

@@ -2,7 +2,7 @@
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
 import {
-  decimalInt, projectFlag, readInputFile, requireFlag,
+  decimalInt, projectFlag, readJsonInput, requireFlag,
 } from './args.mjs';
 
 // Goals are the meta/objective layer: append-only entries in goals.jsonl,
@@ -17,7 +17,7 @@ export async function cmdGoal(sub, positional, flags) {
     config: flags['--config'],
   });
   if (sub === 'create') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'goal input');
+    const input = readJsonInput(flags, 'goal input');
     if (!flags['--apply']) {
       return {
         mode: 'dry-run', applied: false,
@@ -48,7 +48,7 @@ export async function cmdGoal(sub, positional, flags) {
     // advertise a shape the apply path would refuse. CAS is checked only
     // by the apply path, under the store lock.
     const patch = validateGoalUpdatePatch(
-      readInputFile(requireFlag(flags, '--input'), 'goal update input'));
+      readJsonInput(flags, 'goal update input'));
     if (!flags['--apply']) {
       return {
         mode: 'dry-run', applied: false,

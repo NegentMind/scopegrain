@@ -25,7 +25,8 @@ import {
   type RepoWorkflowRun,
 } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { useT, useTEnum } from '@/lib/i18n';
+import { useLocale, useT, useTEnum } from '@/lib/i18n';
+import { fmtDateTime, fmtRel } from '@/lib/format';
 import {
   EmptyBox,
   ErrorBox,
@@ -189,6 +190,7 @@ function ErrorNotes({ errors }: { errors: RepoStatusError[] }) {
 
 function SummaryCard({ data }: { data: RepoStatus }) {
   const t = useT();
+  const locale = useLocale();
   const agg = data.aggregate;
   return (
     <SectionCard title={t('repo.summary')}>
@@ -236,8 +238,11 @@ function SummaryCard({ data }: { data: RepoStatus }) {
               value={runKey(agg.lastRun)}
               tone={RUN_TONE[runKey(agg.lastRun)] ?? 'neutral'}
             />
-            <span className="font-mono text-muted-foreground">
-              {agg.lastRun.createdAt}
+            <span
+              className="font-mono text-muted-foreground"
+              title={fmtDateTime(agg.lastRun.createdAt, locale)}
+            >
+              {fmtRel(agg.lastRun.createdAt, locale)}
             </span>
           </div>
         ) : null}
@@ -249,6 +254,7 @@ function SummaryCard({ data }: { data: RepoStatus }) {
 
 function PullRequestsCard({ items }: { items: RepoPullRequest[] }) {
   const t = useT();
+  const locale = useLocale();
   return (
     <SectionCard title={t('repo.pullRequests')} count={items.length}>
       {items.length === 0 ? (
@@ -298,8 +304,11 @@ function PullRequestsCard({ items }: { items: RepoPullRequest[] }) {
                 <TableCell className="font-mono text-xs">
                   {pr.headRefName || '?'} → {pr.baseRefName || '?'}
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                  {pr.updatedAt || t('common.none')}
+                <TableCell
+                  className="whitespace-nowrap font-mono text-xs text-muted-foreground"
+                  title={pr.updatedAt || undefined}
+                >
+                  {pr.updatedAt ? fmtDateTime(pr.updatedAt, locale) : t('common.none')}
                 </TableCell>
               </TableRow>
             ))}
@@ -312,6 +321,7 @@ function PullRequestsCard({ items }: { items: RepoPullRequest[] }) {
 
 function IssuesCard({ items }: { items: RepoIssue[] }) {
   const t = useT();
+  const locale = useLocale();
   return (
     <SectionCard title={t('repo.issues')} count={items.length}>
       {items.length === 0 ? (
@@ -360,8 +370,11 @@ function IssuesCard({ items }: { items: RepoIssue[] }) {
                 <TableCell className="font-mono text-xs">
                   {issue.author || t('common.none')}
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                  {issue.updatedAt || t('common.none')}
+                <TableCell
+                  className="whitespace-nowrap font-mono text-xs text-muted-foreground"
+                  title={issue.updatedAt || undefined}
+                >
+                  {issue.updatedAt ? fmtDateTime(issue.updatedAt, locale) : t('common.none')}
                 </TableCell>
               </TableRow>
             ))}
@@ -374,6 +387,7 @@ function IssuesCard({ items }: { items: RepoIssue[] }) {
 
 function WorkflowRunsCard({ items }: { items: RepoWorkflowRun[] }) {
   const t = useT();
+  const locale = useLocale();
   return (
     <SectionCard title={t('repo.workflows')} count={items.length}>
       {items.length === 0 ? (
@@ -418,8 +432,11 @@ function WorkflowRunsCard({ items }: { items: RepoWorkflowRun[] }) {
                 <TableCell className="font-mono text-xs">
                   {run.event || t('common.none')}
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                  {run.createdAt || t('common.none')}
+                <TableCell
+                  className="whitespace-nowrap font-mono text-xs text-muted-foreground"
+                  title={run.createdAt || undefined}
+                >
+                  {run.createdAt ? fmtDateTime(run.createdAt, locale) : t('common.none')}
                 </TableCell>
               </TableRow>
             ))}

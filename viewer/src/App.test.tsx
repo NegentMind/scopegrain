@@ -122,8 +122,10 @@ describe('App shell navigation', () => {
 
     // 420: Board sits between Tasks and Plans in the Today section,
     // so the first ArrowDown from Tasks now activates Board.
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Board');
+    });
     const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading).toHaveTextContent('Board');
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 

@@ -420,12 +420,15 @@ function PlanRow({
   );
 }
 
-function formatRiskEntry(r: PlanRiskRegisterEntry): string {
+function formatRiskEntry(
+  r: PlanRiskRegisterEntry,
+  t: (key: string) => string,
+): string {
   const grades = [r.likelihood, r.impact].filter(Boolean).join('/');
   const parts = [r.risk];
   if (grades) parts.push(`(${grades})`);
   if (r.mitigation) parts.push(`— ${r.mitigation}`);
-  if (r.trigger) parts.push(`trigger: ${r.trigger}`);
+  if (r.trigger) parts.push(`${t('plans.field.trigger')}: ${r.trigger}`);
   return parts.join(' ');
 }
 
@@ -440,6 +443,7 @@ function MemberBriefLines({
   task: PlanMemberTask;
   stored?: PlanMemberBriefFields;
 }) {
+  const t = useT();
   const premortem = stored?.premortem ?? task.premortem;
   const stopConditions = stored?.stopConditions ?? task.stopConditions;
   const cynefin = stored?.cynefin ?? task.cynefin;
@@ -451,34 +455,53 @@ function MemberBriefLines({
     stored?.parameterOverrides ?? task.parameterOverrides;
   const instructionPatches =
     stored?.instructionPatches ?? task.instructionPatches;
-  const rows: Array<[string, string]> = [];
-  if (premortem) rows.push(['premortem', premortem]);
+  const rows: Array<[string, string, string]> = [];
+  if (premortem) rows.push(['premortem', t('plans.field.premortem'), premortem]);
   if (stopConditions && stopConditions.length > 0) {
-    rows.push(['stopConditions', stopConditions.join('; ')]);
+    rows.push([
+      'stopConditions', t('plans.field.stopConditions'), stopConditions.join('; '),
+    ]);
   }
-  if (cynefin) rows.push(['cynefin', cynefin]);
+  if (cynefin) rows.push(['cynefin', t('plans.field.cynefin'), cynefin]);
   if (riskRegister && riskRegister.length > 0) {
-    rows.push(['riskRegister', riskRegister.map(formatRiskEntry).join('; ')]);
+    rows.push([
+      'riskRegister', t('plans.field.riskRegister'),
+      riskRegister.map((entry) => formatRiskEntry(entry, t)).join('; '),
+    ]);
   }
-  if (gateJustification) rows.push(['gateJustification', gateJustification]);
-  if (verifiedEvidence) rows.push(['verifiedEvidence', verifiedEvidence]);
-  if (isItNow) rows.push(['isItNow', isItNow]);
+  if (gateJustification) {
+    rows.push([
+      'gateJustification', t('plans.field.gateJustification'), gateJustification,
+    ]);
+  }
+  if (verifiedEvidence) {
+    rows.push([
+      'verifiedEvidence', t('plans.field.verifiedEvidence'), verifiedEvidence,
+    ]);
+  }
+  if (isItNow) rows.push(['isItNow', t('plans.field.isItNow'), isItNow]);
   if (parameterOverrides && Object.keys(parameterOverrides).length > 0) {
-    rows.push(['parameterOverrides', Object.entries(parameterOverrides)
-      .map(([k, v]) => `${k}=${String(v)}`).join(', ')]);
+    rows.push([
+      'parameterOverrides', t('plans.field.parameterOverrides'),
+      Object.entries(parameterOverrides)
+        .map(([k, v]) => `${k}=${String(v)}`).join(', '),
+    ]);
   }
   if (instructionPatches && instructionPatches.length > 0) {
-    rows.push(['instructionPatches', instructionPatches.join('; ')]);
+    rows.push([
+      'instructionPatches', t('plans.field.instructionPatches'),
+      instructionPatches.join('; '),
+    ]);
   }
   if (rows.length === 0) return null;
   return (
     <>
-      {rows.map(([k, v]) => (
+      {rows.map(([key, label, v]) => (
         <span
-          key={k}
+          key={key}
           className="mt-0.5 block text-2xs text-muted-foreground break-words"
         >
-          <span className="font-mono">{k}:</span> {v}
+          <span className="font-mono">{label}:</span> {v}
         </span>
       ))}
     </>
@@ -487,6 +510,7 @@ function MemberBriefLines({
 
 function PlanDetail({ planKey }: { planKey: string }) {
   const t = useT();
+  const te = useTEnum();
   const locale = useLocale();
   const detail = useApi(() => api.plan(planKey), [planKey], `plan:${planKey}`);
   if (detail.loading) return <ListSkeleton rows={3} label={t('common.loading')} />;
@@ -504,12 +528,18 @@ function PlanDetail({ planKey }: { planKey: string }) {
   // V3 document fields present on the record (BC-VI-018): rendered only
   // when declared, never invented for legacy plans.
   const docRows: Array<[string, ReactNode]> = [];
+  const fieldLabel = (k: string) => t(`plans.field.${k}`);
   const pushStr = (k: string, v: string | null | undefined) => {
-    if (v) docRows.push([k, <span className="whitespace-pre-wrap break-words">{v}</span>]);
+    if (v) {
+      docRows.push([
+        fieldLabel(k),
+        <span className="whitespace-pre-wrap break-words">{v}</span>,
+      ]);
+    }
   };
   const pushList = (k: string, v: string[] | null | undefined) => {
     if (v && v.length > 0) {
-      docRows.push([k, (
+      docRows.push([fieldLabel(k), (
         <ul className="list-inside list-disc">
           {v.map((item, i) => <li key={i}>{item}</li>)}
         </ul>
@@ -520,7 +550,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
     if (v === null || v === undefined) return;
     if (Array.isArray(v) && v.length === 0) return;
     if (typeof v === 'string') { pushStr(k, v); return; }
-    docRows.push([k, (
+    docRows.push([fieldLabel(k), (
       <pre className="max-h-48 overflow-auto rounded-md border bg-muted/50 p-2 font-mono text-2xs whitespace-pre-wrap break-all">
         {JSON.stringify(v, null, 2)}
       </pre>
@@ -538,7 +568,10 @@ function PlanDetail({ planKey }: { planKey: string }) {
   pushUnknown('concurrencyPolicy', plan.concurrencyPolicy);
   if (plan.ttlSeconds != null) pushStr('ttlSeconds', String(plan.ttlSeconds));
   if (plan.supersedes) {
-    docRows.push(['supersedes', <span className="font-mono break-all">{plan.supersedes}</span>]);
+    docRows.push([
+      fieldLabel('supersedes'),
+      <span className="font-mono break-all">{plan.supersedes}</span>,
+    ]);
   }
   // version 1 is the server default on every V3 write: showing it would
   // manufacture a document section for plans that declared nothing.
@@ -552,7 +585,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
   pushUnknown('ioBindings', plan.ioBindings);
   pushList('directives', plan.directives);
   if (plan.sharedContext && Object.keys(plan.sharedContext).length > 0) {
-    docRows.push(['sharedContext', (
+    docRows.push([fieldLabel('sharedContext'), (
       <span className="font-mono">
         {Object.entries(plan.sharedContext)
           .map(([k, v]) => `${k}: ${v}`).join(' · ')}
@@ -561,7 +594,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
   }
   pushStr('dataClassification', plan.dataClassification);
   if (plan.triage && Object.keys(plan.triage).length > 0) {
-    docRows.push(['triage', (
+    docRows.push([fieldLabel('triage'), (
       <ul className="list-inside list-disc">
         {Object.entries(plan.triage).map(([k, v]) => (
           <li key={k}>
@@ -715,7 +748,7 @@ function PlanDetail({ planKey }: { planKey: string }) {
                       variant="outline"
                       className={toneClasses(READINESS_TONE[r.status] ?? 'neutral').badge}
                     >
-                      {t(`plans.${r.status}`)}
+                      {te('plans.readiness', r.status)}
                     </Badge>
                   ) : task.triage ? (
                     <>

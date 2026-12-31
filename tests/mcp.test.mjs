@@ -145,7 +145,7 @@ test('task_repair mirrors the CLI: dry-run previews, apply persists, owned fails
       ...input, clear: ['verification', 'verification'],
     });
     assert.equal(dup.isError, true);
-    assert.equal(JSON.parse(dup.content[0].text).code, 'INVALID_VALUE');
+    assert.equal(JSON.parse(dup.content[0].text).error.code, 'INVALID_VALUE');
     // Dry-run by default: previews the exact record, writes nothing.
     const dry = await repair.handler(input);
     assert.equal(dry.isError, undefined);
@@ -172,7 +172,7 @@ test('task_repair mirrors the CLI: dry-run previews, apply persists, owned fails
       ...input, expectedRevision: applied.task.revision, apply: true,
     });
     assert.equal(again.isError, true);
-    assert.equal(JSON.parse(again.content[0].text).code, 'INVALID_VALUE');
+    assert.equal(JSON.parse(again.content[0].text).error.code, 'INVALID_VALUE');
     // Owned-store records fail closed on this surface too (core-owned),
     // with zero bytes written to task or sidecar.
     const owned = createTask(ctx, {
@@ -192,7 +192,7 @@ test('task_repair mirrors the CLI: dry-run previews, apply persists, owned fails
       apply: true,
     });
     assert.equal(refused.isError, true);
-    assert.equal(JSON.parse(refused.content[0].text).code,
+    assert.equal(JSON.parse(refused.content[0].text).error.code,
       'OWNED_TASK_REPAIR_UNSUPPORTED');
     assert.ok(fs.readFileSync(ownedFile).equals(ownedBefore));
   } finally { cleanup(dir); }

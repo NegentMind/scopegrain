@@ -4,14 +4,14 @@
 > English translation. The canonical Spanish document is
 > [`../viewer.md`](../viewer.md); the Spanish text prevails if they diverge.
 
-Read-only-by-default local viewer — **3 opt-in UI editors and 1 catalogue PUT API-only** — for Scopegrain stores. Two pieces:
+Read-only-by-default local viewer - **3 opt-in UI editors and 1 catalog PUT API-only** - for Scopegrain stores. Two pieces:
 
 - `src/api/` - a localhost-only JSON API over the configured stores
   (`node:http`, zero dependencies, read-only by default; the only writes
   are four bounded opt-in PUTs: catalog documents —API-only route—, safe fields of the
   project configuration, governed project data and onboarding defaults of
   the user's global configuration, see below). The UI uses three opt-in
-  editors (project config, global config and data); the catalogue PUT has no
+  editors (project config, global config and data); the catalog PUT has no
   UI editor and is API-only.
 - `viewer/` - a self-contained Vite + React + TypeScript + Tailwind +
   shadcn/ui package that renders the API data.
@@ -285,13 +285,17 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/captures?limit=&offset=&order=` | per-capture `status` + `ownershipConfirmed` + scoped record or error; the Proposals view filters by `category` over the loaded set (rule proposals are captures with `category='rule'`) |
 | `GET /api/notes?q=&limit=` | the project's proven notes (same core reader as the CLI, `createNoteStore`): `{notes:[{id,title,body,bodyTruncated,tags,createdAt,scope:{areaIds}}], malformed[], truncated}`; optional `q` searches title/body/tags case-insensitively (blank → 400 `INVALID_QUERY`), `limit` is 1..500 (default 200) and `truncated` declares the cut; `body` is capped at 16384 chars with `bodyTruncated` as the sole signal. Read-only: no write route exists |
 | `GET /api/memory?log=&tail=&archives=` | bounded JSONL worklogs (`lessons`, `outcomes`, `progress`, `activity`): `{log, entries, malformed}`; `archives=1` includes archived segments; a worklog with invalid UTF-8 answers 422 `MALFORMED` (not 500) |
+| `GET /api/checklists` | reviewer-owned verification checklists bound to tasks (`{checklists, malformed, truncated, scanTruncated}`), with items and per-status counts; `?limit=&offset=&order=` pagination |
+| `GET /api/constitution` | project constitution (`{constitution}`: principles, complexity and history) or `{constitution: null}` when not adopted |
+| `GET /api/active-task` | active-task pointer resolved from `SCOPEGRAIN_TASK` or the persisted file: `{task, source}` (`source`: `env`\|`file`\|`null`); when the pointer fails, `task: null` plus a declared `error` |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
-| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens) and declared `sessionConsumption`; when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
+| `GET /api/goals/:id` | single-goal rollup (goal, linked tasks, counts, percentage, plans and health) |
+| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens), `verifyRuns` (verify-run durations per approved command: p50/p95, samples, declared coverage and deviation from `scripts/verify-timing-baseline.json`, read-only) and declared `sessionConsumption`; when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
 | `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`, where `<stamp>` is the canonical ISO instant with `:`/`.` → `-` in fixed width (`YYYY-MM-DDTHH-MM-SS-SSS-Z`); only stamps that are real dates are snapshots, so name order is chronological by construction. Other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, a name that is not a valid CLI stamp — e.g. `zzz-status.json` — or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
 | `GET /api/catalog` | workspace resource catalog and hash verification |
-| `GET /api/catalog/:kind/:id` | projected file body of a catalog entry (confined to configDir, bounded, `sha256` included); resolves aliases; `writable` reports whether PUT is enabled for this doc. `?locale=xx` serves the display variant at `resources/i18n/<locale>/<entry.path>` when it exists (read-only, `writable:false`); the response `doc.locale` reports which language was served |
+| `GET /api/catalog/:kind/:id` | projected file body of a catalog entry (confined to configDir, bounded, `sha256` included); resolves aliases; `writable` reports whether PUT is enabled for this doc. `?locale=xx` serves the display variant at `resources/i18n/<locale>/<entry.path>` when it exists: it resolves against the harness install root (falling back to the project's `resources/i18n`) so an installed project without `resources/` still receives the translation (read-only, `writable:false`); the response `doc.locale` reports which language was served |
 | `PUT /api/catalog/:kind/:id` | projected file edit, only with `--allow-write` and the `X-Scopegrain-Write-Token` header: `{content, expectedSha256}` → `{kind,id,path,sha256,applied}`; CAS 409 `WRITE_CONFLICT`, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
 | `GET /api/config` | CLOSED catalog of editable project-configuration fields with their current value, `digest` (sha256 of the current bytes), `writable` (whether the server started with `--allow-config-write`) and `excluded[]` (dangerous fields declared with their reason); read-only |
 | `PUT /api/config` | governed edit of one catalog field, only with `--allow-config-write` and the `X-Scopegrain-Write-Token` header: `{field, value}` → preview `{mode:"dry-run", current, proposed, digest, changed}` without writing; `{field, value, expectedDigest}` → `{mode:"applied", previous, current, digest, backup, changed}` with CAS 409 `WRITE_CONFLICT`; invalid field/value 400, 403 `WRITE_DISABLED`/`WRITE_TOKEN_REQUIRED`/`WRITE_TOKEN_INVALID` |
@@ -326,6 +330,16 @@ no new telemetry and no writes. A zero row means no attributed signal,
 not proven non-use; `limits` declares the known attribution biases.
 Embedders that call `createApiServer` without a catalog keep the previous
 payload without the key.
+
+`verifyRuns` (always present) aggregates the durations of the
+`<paths.state>/verify-runs/*.json` artifacts per approved command in the
+verification store: `samples`, `durationMs.p50/p95/last`, `pass/fail/error`
+counts and a read-only comparison against `scripts/verify-timing-baseline.json`
+(`threshold = max(baseline × multiplier, baseline + slack)`; status `ok`,
+`regression`, `undeclared` or `no-samples`). Declared coverage counts
+approved commands with/without runs and valid, malformed, unmatched or
+truncated artifacts; missing data stays `null` and is never invented. The
+Metrics view renders the table and thresholds.
 
 Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 `abandoned`. Capture `status` values:
@@ -431,7 +445,7 @@ The viewer is **read-only by default** (loopback-only, no authentication): its o
 
 | View | Inspected data & interactions |
 |---|---|
-| **Summary** | Day cockpit: open tasks by state, blocked work, pending approvals, health, recent activity and plans; project identity and store counts. |
+| **Summary** | Day panel: open tasks by state, blocked work, pending approvals, health, recent activity and plans; project identity and store counts. |
 | **Domains** | Compact per-domain status with shortcuts: tasks, plans, goals, governance, sessions, approvals, journal, artifacts, proposals, memory, reports, map, metrics, catalog and system. |
 | **Tasks** | Combined filters (text, state, backlog, priority, type, disposition); full task detail with contract, methodology assessment (`request`, `authorization`, `understanding`, `uncertainty`, `risk`, `continuity`, `evidence`), verification, review, steps, dependencies, notes, history and rendered Markdown doc. |
 | **Board** | Kanban derived from the lifecycle-state records: one column per state, cards capped per column and a move proposal validated against the allowed transitions (the proposal prints the command; the viewer never writes). |
@@ -474,11 +488,29 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 > deleted.
 
 - Full walkthrough video (EN + ES): [`../assets/viewer-walkthrough.webm`](../assets/viewer-walkthrough.webm)
-- Workspace (EN): ![Workspace EN](../assets/viewer-workspace-en.png)
-- Work items & detail (EN): ![Tasks detail EN](../assets/viewer-task-detail-en.png)
+- Summary (EN): ![Summary EN](../assets/viewer-workspace-en.png)
+- Tasks & detail (EN): ![Tasks detail EN](../assets/viewer-task-detail-en.png)
 - Goals & linked tasks (EN): ![Goals EN](../assets/viewer-goals-en.png)
 - Session context & resume handoff (EN): ![Sessions EN](../assets/viewer-session-detail-en.png)
 - Lifecycle funnel & dependency map (EN): ![Graph EN](../assets/viewer-graph-en.png) — the graph is the structure; the view is called Map.
+
+## Accessibility (WCAG 2.2)
+
+Condensed checklist from the viewer audit (G23). Claims reflect what the
+tests and code cover; they do not replace a manual screen-reader audit nor
+cover every view:
+
+| Criterion | Status and evidence |
+| --- | --- |
+| Contrast (1.4.3/1.4.11) | Color tokens with computed AA contrast documented in `viewer/src/index.css` (text ≥4.5:1, components ≥3:1 in light and dark). |
+| Keyboard and focus (2.1.1/2.4.3/2.4.7) | Tab navigation moves focus to the view heading (`App.test.tsx`), roving tabindex in lists, global `:focus-visible` and skip link. |
+| Accessible names (2.5.3) | The task-doc trigger includes its label plus the visible bytes/date (`TaskDetailPanel.test.tsx`); `CopyValue` names the copied object. |
+| Forms and labels (1.3.1/3.3.2) | Governed editor fields carry translated `label`/`aria-label` (`ProjectDataEditor`, `ProjectConfigEditor`, `GlobalConfigEditor`). |
+| Target size ≥24 px (2.5.8) | Interactive controls use a minimum 24 px height (button/input `h-*` scale). |
+| Reduced motion (2.3.3) | Global `@media (prefers-reduced-motion: reduce)` guard neutralizes animations and transitions. |
+| Reflow at 200% (1.4.10) | Header and views use wrapping layouts; 320 px reflow and 200% zoom are verified manually in a browser (visual recapture pending). |
+| Errors and i18n (3.3.1) | `ErrorBox`/`ErrorBoundary` with retry action; ES/EN dictionaries with key parity and glossary terms (`i18n.test.ts`). |
+| Automated check | `axe.test.tsx` (base harness) and `A11ySmoke.test.tsx` (one view per group: Board, Proposals, Metrics); zero critical/serious violations in jsdom. |
 
 ## Viewer structure
 
@@ -490,6 +522,7 @@ viewer/
   src/components/ui/   shadcn/ui components
   src/components/      StatusBits, ErrorBoundary, Markdown, PlansCard, viz,
                        ProjectConfigEditor (opt-in config editor),
+                       GlobalConfigEditor (opt-in global config editor),
                        ProjectDataEditor (opt-in data editor)
   src/views/           19 views (Summary, Domains, Tasks, Board, Plans,
                        Goals, Governance, Sessions, Approvals, GitHub,

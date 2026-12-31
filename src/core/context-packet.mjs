@@ -10,12 +10,139 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { err } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
-import { decodeUtf8Strict, lstatOrNull, readFileLimited } from './fsx.mjs';
-import { loadLimits as loadOperationLimits } from './policy.mjs';
+import {
+  decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
+} from './fsx.mjs';
+import {
+  loadJournalPolicy, loadLimits as loadOperationLimits,
+} from './policy.mjs';
 import { readProjectSummary } from '../discovery/summary.mjs';
+import {
+  readStructureIndex, storedStructureStatus, structureStatus,
+} from '../discovery/structure.mjs';
 import { personalPacketBlock } from './personal-policy.mjs';
+import { renderTaskDoc } from './taskdoc.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
+
+// Shared read-only structure freshness probe for doctor/context. Stat-only,
+// never writes (debounce 0): stale:true tells the caller to propose the
+// generated `recommendedCommand` (structure refresh --apply) to the owner.
+export function inspectStructureStatus(ctx) {
+  return structureStatus(ctx, { debounceMs: 0 });
+}
+
+const TASK_DOC_SCAN_CAP = 500;
+
+// Derived task markdown docs are projections of the authoritative JSON:
+// stale state/revision headers degrade trust in the readable surface. Bounded
+// read-only scan, returns counts + sample ids; never mutates.
+export function inspectTaskDocs(ctx, tasks, locale) {
+  const out = { checked: 0, stale: [], missing: [], truncated: false };
+  let dirAbs;
+  try {
+    dirAbs = resolveInside(ctx.projectRoot, ctx.config.paths.tasks,
+      'doctor:task-docs');
+  } catch {
+    return out;
+  }
+  const st = lstatOrNull(dirAbs);
+  if (!st || !st.isDirectory() || st.isSymbolicLink()) return out;
+  let entries;
+  try {
+    entries = readDirBounded(dirAbs, TASK_DOC_SCAN_CAP).entries;
+  } catch {
+    return out;
+  }
+  const byId = new Map(
+    (Array.isArray(tasks) ? tasks : [])
+      .filter((t) => t && typeof t.id === 'string')
+      .map((t) => [t.id.toLowerCase(), t]));
+  const md = entries
+    .filter((e) => e.isFile() && !e.isSymbolicLink()
+      && e.name.endsWith('.md'))
+    .map((e) => e.name)
+    .sort();
+  if (entries.length > TASK_DOC_SCAN_CAP) out.truncated = true;
+  for (const name of md) {
+    if (out.checked >= TASK_DOC_SCAN_CAP) {
+      out.truncated = true;
+      break;
+    }
+    const id = name.slice(0, -3);
+    const task = byId.get(id.toLowerCase());
+    if (!task) continue;
+    const abs = path.join(dirAbs, name);
+    let limited;
+    try {
+      limited = readFileLimited(abs, loadOperationLimits().maxDocumentBytes);
+    } catch {
+      continue;
+    }
+    if (limited.exceeded) continue;
+    out.checked += 1;
+    let text;
+    try {
+      text = decodeUtf8Strict(limited.content, 'MALFORMED_UTF8', name);
+    } catch {
+      out.stale.push(task.id);
+      continue;
+    }
+    const expected = renderTaskDoc(task, locale);
+    if (text !== expected) out.stale.push(task.id);
+  }
+  return out;
+}
+
+// Apply the documented operational-debt warning threshold: 1% of the journal
+// pending capacity (>=1), overridable by the caller for focused diagnostics.
+export function outboxWarningThreshold(maxPendingOperations,
+  override = undefined) {
+  if (Number.isSafeInteger(override) && override > 0) return override;
+  const max = Number.isSafeInteger(maxPendingOperations)
+    && maxPendingOperations > 0 ? maxPendingOperations : 1;
+  return Math.max(1, Math.ceil(max * 0.01));
+}
+
+export const OUTBOX_DEFAULT_MAX_AGE_DAYS = 7;
+
+// Second operational trigger (M-07): an old pending index ages out even when
+// its count is below the percentage threshold. Age alone never mutates.
+export function outboxAgeExceeded(oldestIso, maxAgeDays = undefined,
+  nowMs = Date.now()) {
+  if (typeof oldestIso !== 'string' || oldestIso === '') return false;
+  const at = Date.parse(oldestIso);
+  if (!Number.isFinite(at)) return false;
+  const days = Number.isFinite(maxAgeDays) && maxAgeDays > 0
+    ? maxAgeDays : OUTBOX_DEFAULT_MAX_AGE_DAYS;
+  return nowMs - at > days * 24 * 3600 * 1000;
+}
+
+// Oldest pending outbox index mtime: cheap lstat over a bounded outbox listing
+// (same cap as the journal policy). Never follows symlinks and never writes.
+function oldestOutboxIndex(bound, resolveWorkspaceState, policy) {
+  try {
+    const state = resolveWorkspaceState(bound);
+    const outboxAbs = resolveInside(state.operationalRootAbs,
+      `${state.stateRel}/journal/outbox`, 'journal outbox');
+    const st = lstatOrNull(outboxAbs);
+    if (!st || !st.isDirectory() || st.isSymbolicLink()) return null;
+    const entries = readDirBounded(outboxAbs,
+      policy.maxPendingOperations).entries;
+    let min = null;
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.isSymbolicLink()
+          || !entry.name.endsWith('.json')) continue;
+      const s = lstatOrNull(path.join(outboxAbs, entry.name));
+      if (s && s.isFile() && (min === null || s.mtimeMs < min)) {
+        min = s.mtimeMs;
+      }
+    }
+    return min === null ? null : new Date(min).toISOString();
+  } catch {
+    return null; // age is advisory; the count remains authoritative
+  }
+}
 
 const CONTEXT_MD_MAX = 32 * 1024;
 const SESSION_CAP = 3;
@@ -53,13 +180,12 @@ export async function assembleContextPacket(ctx, opts = {}) {
   const { listTasks } = await import('./tasks.mjs');
   const { readWorklog, listGoals, isGoalOpen } = await import('./worklog.mjs');
   const { getSession, sessionsDirAbs } = await import('./sessions.mjs');
-  const { bindWorkspace, getWorkspace } = await import('./workspaces.mjs');
+  const { bindWorkspace, getWorkspace, resolveWorkspaceState } =
+    await import('./workspaces.mjs');
   const { countJournalPending } = await import('./journal.mjs');
   const { buildPlanRegistry } = await import('./plans.mjs');
   const { readiness, compareTaskOrder } = await import('./readiness.mjs');
   const { terminalStates } = await import('./policy.mjs');
-  const { structureStatus, storedStructureStatus, readStructureIndex } =
-    await import('../discovery/structure.mjs');
   // Workspace identity is degradable like the savepoint below: `init`
   // never creates the descriptor and AGENTS.md orders `context` at session
   // start, so a freshly initialized project must still get a usable
@@ -72,13 +198,18 @@ export async function assembleContextPacket(ctx, opts = {}) {
     if (!e || e.code !== 'WORKSPACE_NOT_FOUND') throw e;
   }
   const { tasks } = listTasks(ctx);
+  const taskDocs = inspectTaskDocs(ctx, tasks, ctx.config.locale ?? 'en');
   const byState = {};
   for (const t of tasks) byState[t.state] = (byState[t.state] ?? 0) + 1;
   const terminal = new Set(terminalStates());
   const open = tasks.filter((t) => !terminal.has(t.state));
   const tail = opts.tail ?? 5;
   let pendingJournal = 0;
+  let pendingJournalOldest = null;
   let pendingJournalError = null;
+  const journalPolicy = loadJournalPolicy();
+  const journalWarnThreshold = outboxWarningThreshold(
+    journalPolicy.maxPendingOperations, opts.outboxWarnThreshold);
   if (workspace === null) {
     // No workspace, no journal to read. Keep the historical numeric field
     // at 0 but declare the reason, so a host never mistakes it for
@@ -93,6 +224,10 @@ export async function assembleContextPacket(ctx, opts = {}) {
       const bound = bindWorkspace(ctx,
         { areaIds: workspace.areas.map((a) => a.id) });
       pendingJournal = countJournalPending(bound);
+      if (pendingJournal > 0) {
+        pendingJournalOldest = oldestOutboxIndex(
+          bound, resolveWorkspaceState, journalPolicy);
+      }
     } catch (e) {
       // An unreadable journal is not "nothing pending": it can be the very
       // state that blocks every write. Keep the historical numeric field at
@@ -158,11 +293,13 @@ export async function assembleContextPacket(ctx, opts = {}) {
   // <configDir>/active-task file). A dangling pointer degrades to a
   // structured error, never aborts the session-start packet.
   let activeTask = null;
+  let activeTaskRecord = null;
   let activeScope = [];
   try {
     const { getActiveTask } = await import('./active.mjs');
     const found = getActiveTask(ctx);
     if (found.task) {
+      activeTaskRecord = found.task;
       activeTask = { id: found.task.id, slug: found.task.slug ?? null,
         title: found.task.title, state: found.task.state,
         source: found.source };
@@ -171,6 +308,19 @@ export async function assembleContextPacket(ctx, opts = {}) {
   } catch (e) {
     activeTask = { error: { code: e.code ?? 'INTERNAL',
       message: String(e.message ?? e) } };
+  }
+  // Next-step block for the active task (same predicate as check-action):
+  // null when no active task is bound, structured error otherwise so a
+  // degraded task record never aborts the session-start packet.
+  let nextSteps = null;
+  if (activeTaskRecord !== null) {
+    try {
+      const { taskNextSteps } = await import('./next-steps.mjs');
+      nextSteps = taskNextSteps(ctx, activeTaskRecord);
+    } catch (e) {
+      nextSteps = { error: { code: e.code ?? 'INTERNAL',
+        message: String(e.message ?? e) } };
+    }
   }
   let personalBlock = {};
   try {
@@ -209,6 +359,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
         areaKeys: workspace.areas.map((a) => a.key),
       },
     activeTask,
+    nextSteps,
     // Structured context save point: the journaled working-state snapshot
     // (active task, open hypotheses, pending decisions, next step) left by
     // the previous session. Read through its journal proof — a tampered or
@@ -523,6 +674,50 @@ export async function assembleContextPacket(ctx, opts = {}) {
       })(),
     }),
   };
+  // Actionable operational-debt warnings (non-blocking, declared in the
+  // packet itself): the operator decides whether to drain the outbox, refresh
+  // the structure index or regenerate stale derived task docs. Counts and
+  // oldest index are included so the warning is self-sufficient.
+  if (pendingJournalError === null && pendingJournal > 0
+      && (pendingJournal >= journalWarnThreshold
+        || outboxAgeExceeded(pendingJournalOldest, opts.outboxMaxAgeDays))) {
+    const atCapacity = pendingJournal >= journalPolicy.maxPendingOperations;
+    const aged = outboxAgeExceeded(pendingJournalOldest, opts.outboxMaxAgeDays);
+    const ageDays = Number.isFinite(opts.outboxMaxAgeDays)
+      && opts.outboxMaxAgeDays > 0
+      ? opts.outboxMaxAgeDays : OUTBOX_DEFAULT_MAX_AGE_DAYS;
+    const reason = atCapacity
+      ? ` at pending capacity (${journalPolicy.maxPendingOperations})`
+      : pendingJournal >= journalWarnThreshold
+        ? ` above warning threshold ${journalWarnThreshold}`
+          + ` (1% of ${journalPolicy.maxPendingOperations})`
+        : ` oldest index older than ${ageDays} day(s)`;
+    packet.warnings.push(
+      `journal outbox: ${pendingJournal} pending projection(s)`
+        + (pendingJournalOldest
+          ? `, oldest index ${pendingJournalOldest}` : '')
+        + reason + (aged && !atCapacity
+          && pendingJournal >= journalWarnThreshold
+          ? `; oldest index also older than ${ageDays} day(s)` : '')
+        + '; decide: `scopegrain vantadb sync --project . --apply` to drain'
+        + ' or `scopegrain journal compact --project . --retire-pending'
+        + ' --reason TEXT --apply` to retire pending projections');
+  }
+  if (packet.structure?.indexed === true && packet.structure.stale === true) {
+    packet.warnings.push(
+      'structure index stale'
+        + (packet.structure.recommendedCommand
+          ? `; run \`${packet.structure.recommendedCommand}\``
+          : '; run `scopegrain structure refresh --project . --apply`'));
+  }
+  if (taskDocs.stale.length > 0) {
+    const first = taskDocs.stale[0];
+    packet.warnings.push(
+      `task docs stale: ${taskDocs.stale.length} of ${taskDocs.checked}`
+        + ' derived markdown doc(s) no longer match task JSON'
+        + ' (state/revision drift); regenerate with `scopegrain task doc'
+        + ' --project . ' + first + ' --apply` (and the other stale ids)');
+  }
   // Adaptive trim (opt-in via tokenBudget): shed the lowest-value payload
   // until the rough estimate fits, then the block below reports the exact
   // result. Sections are dropped in ascending value: shared-memory
@@ -743,6 +938,13 @@ function explainPacket(ctx, packet, opts) {
               + `${packet.workspace.revision}`);
         }
         break;
+      case 'nextSteps': {
+        push(k, 'active-task pointer + workflow policy',
+          packet.nextSteps === null
+            ? 'no active task bound'
+            : 'permitted actions, legal next states and missing ACCEPT evidence');
+        break;
+      }
       case 'activeTask': {
         const notes = [];
         if (packet.activeTask?.error) {

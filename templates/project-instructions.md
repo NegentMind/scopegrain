@@ -17,7 +17,10 @@ evidence, approvals or review verdicts.
 
 The configuration directory holds `catalog.json`, `task-contract.md` and
 project resource snapshots. Select only the relevant command, roles, skills,
-rules, references, prompts and MCP descriptors through that catalog.
+rules, references, prompts and MCP descriptors through that catalog. Applied
+host roots (for example `.opencode/skills`) may be partial or stale projections
+of that catalog; discover through the catalog snapshot and `host activate`
+rather than assuming the host root is complete.
 A workflow packet supplies procedures, current state and actual capabilities;
 it does not execute a model, native agent, shell or external service.
 

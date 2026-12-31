@@ -267,9 +267,17 @@ test('activation applies ECC bridges + 606 gate plugin, idempotent, nothing glob
     assert.ok(!fs.existsSync(path.join(dir, '.opencode'))
       || !fs.readdirSync(path.join(dir, '.opencode'), { recursive: true })
         .some((f) => String(f).includes('ecc-common-agents')));
-    // MCP fragment stays a disclosed manual merge; the ECC adapter map
-    // and instructions are written only as reviewable proposals inside
+    // A-11: the instructions must state MCP activation via the project-local
+    // `.opencode/opencode.json` written by host activate; the shared root
+    // `opencode.jsonc` stays only an optional manual merge. The ECC adapter
+    // map and instructions are written only as reviewable proposals inside
     // the config dir (destination == source), never as host surfaces.
+    const instructions = fs.readFileSync(path.join(dir,
+      '.scopegrain/integrations/native/opencode/instructions.md'), 'utf8');
+    assert.match(instructions, /\.opencode\/opencode\.json/);
+    assert.match(instructions, /host activate --host opencode/);
+    assert.match(instructions, /never auto-applied and never required for MCP/);
+    assert.ok(!/MCP stays a manual merge/.test(instructions));
     assert.ok(preview.skipped.some((s) => s.destination === 'opencode.jsonc'));
     assert.ok(!preview.skipped.some((s) => s.destination === ADAPTER_REL));
     assert.ok(preview.files.some((f) => f.rel === ADAPTER_REL

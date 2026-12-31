@@ -5,7 +5,7 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { err } from './errors.mjs';
+import { err, revisionMismatch } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readDirBounded,
   readFileLimited, removeIfExists, writeFileExclusive,
@@ -672,8 +672,7 @@ export function prepareApprovalAnswer(ctx, input) {
 // journal byte-CAS (the owned path claims a previousHash instead).
 function buildAnsweredApproval(ctx, a, input, at, { checkRevision = true } = {}) {
   if (checkRevision && input.expectedRevision !== a.revision) {
-    throw err('REVISION_MISMATCH',
-      `expected revision ${input.expectedRevision} but stored ${a.revision}`);
+    throw revisionMismatch(input.expectedRevision, a.revision);
   }
   if (input.expectedTargetDigest !== a.target.digest) {
     throw err('APPROVAL_STALE_TARGET',
@@ -1036,8 +1035,7 @@ export function createOwnedApprovalStore(ctx, options) {
       const proved = readOwnedApproval(input.id);
       const tipRevision = proved.ownership.sourceRevision;
       if (input.expectedRevision > tipRevision) {
-        throw err('REVISION_MISMATCH',
-          `expected revision ${input.expectedRevision} but stored ${tipRevision}`);
+        throw revisionMismatch(input.expectedRevision, tipRevision);
       }
       // The claimed base pins the CAS previousHash through the proven
       // chain: a stale revision declares old bytes and the kernel

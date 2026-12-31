@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { err } from '../core/errors.mjs';
 import { resolveGlobalStateRoot } from '../core/paths.mjs';
-import { readInputFile, requireFlag } from './args.mjs';
+import { readJsonInput } from './args.mjs';
 
 export async function cmdUserConfig(sub, flags) {
   const {
@@ -28,7 +28,7 @@ export async function cmdUserConfig(sub, flags) {
     };
   }
   if (sub === 'set') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'user config');
+    const input = readJsonInput(flags, 'user config');
     return saveUserConfig(input, { apply: !!flags['--apply'] });
   }
   throw err('INVALID_ARGS', `unknown config subcommand '${sub}'`);

@@ -230,6 +230,7 @@ export function PlanWaveReadinessPanel({
             ['blocked', t('plans.readiness.blocked'), 'warn'],
             ['active', t('plans.readiness.active'), 'info'],
             ['closed', t('plans.readiness.closed'), 'neutral'],
+            ['abandoned', t('plans.readiness.abandoned'), 'err'],
             ['residual', t('plans.direction.residual'), 'info'],
             ['ownerDecision', t('plans.direction.ownerDecision'), 'warn'],
           ];
@@ -253,7 +254,7 @@ export function PlanWaveReadinessPanel({
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {counts.map(([key, label, tone]) =>
-                  countBadge(key, label, row.counts[key], tone))}
+                  countBadge(key, label, row.counts[key] ?? 0, tone))}
               </div>
             </div>
           );
@@ -444,11 +445,15 @@ export function PlanGovernancePanel({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-muted-foreground">{t('plans.governance.budget')}</span>
-            {limits.map((entry) => (
-              <Badge key={entry.key} variant="outline" className="font-mono text-2xs">
-                {entry.key}: {entry.value ?? t('plans.governance.disabled')}
-              </Badge>
-            ))}
+            {limits.map((entry) => {
+              const key = `plans.budget.${entry.key}`;
+              const label = t(key) === key ? entry.key : t(key);
+              return (
+                <Badge key={entry.key} variant="outline" className="font-mono text-2xs">
+                  {label}: {entry.value ?? t('plans.governance.disabled')}
+                </Badge>
+              );
+            })}
           </div>
           {budget?.notes ? (
             <p className="text-muted-foreground">{budget.notes}</p>

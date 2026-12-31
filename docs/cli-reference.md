@@ -248,6 +248,16 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
 - Los prompts interactivos (`init` sin `--answers`/`--defaults`) van a
   stderr: stdout nunca lleva otra cosa que el JSON de resultado.
 
+### Entrada JSON, envelope uniforme y errores estructurados
+
+- Todo verbo con `--input` acepta tres fuentes equivalentes: `--input FILE`, `--input -` (stdin acotado al limite de documento) y `--data JSON` (documento inline; mutuamente excluyente con `--input`). `--print-template` imprime la plantilla o guia de schema del verbo sin leer input ni escribir; en `task create` genera una plantilla con el bloque `methodology` cuando el modo configurado no es `manual`.
+- `MALFORMED_JSON` informa `line`, `column` y `position` estructurados (ademas del mensaje); `REVISION_MISMATCH` informa `expectedRevision` y `actualRevision`. `task show` y `scopegrain context` exponen `nextSteps` (estado, revision, acciones permitidas, estados siguientes y evidencia que falta para ACCEPT), derivado del mismo predicado que `task check-action`.
+- Las mutaciones de tarea (`meta`, `note`, `step`, `link`/`unlink`, `disposition`, `authorize`, `reassess`, `repair`, `transition`) devuelven el mismo envelope en preview y apply: `{mode:'dry-run'|'applied',applied:boolean,task}` (CLI y MCP); CLOSE añade `document` y `activeTask:null`.
+- `task list --summary` es opt-in: pide filas resumen `{id,title,state,priority,updatedAt}`; sin el flag el listado devuelve registros completos (salvo TTY interactiva si corresponde). `--limit`/`--cursor` paginan de forma estable y siempre declaran `total`/`returned`/`nextCursor`.
+- El fallback CLI `scopegrain context` incluye `mcpParity` (perfil efectivo resuelto desde `SCOPEGRAIN_MCP_TOOLS` o `full`), igual que la tool MCP `scopegrain_context`.
+- El alias de catalogo para `report-status` es `workflow-status`; el antiguo `status` se renombro para no colisionar con el nombre MCP `scopegrain_status` (doctor). El catalogo advierte/testea colisiones de alias contra verbos CLI y tools `scopegrain_*`.
+- `verify run --evidence FILE` es una excepcion explicita a la disciplina preview/apply: tras una corrida aprobada y journaled escribe (o amplia, incluido `mkdir`) el archivo de evidencia v2 derivado sin exigir `--apply`; el resto de mutaciones mantiene el dry-run por defecto.
+
 Familias de codigos de error (lista orientativa — el envelope siempre
 es `{error:{code,message,retryable}}`; la tabla canonica de comandos y
 sus usos sale de `scopegrain --help`):
@@ -256,7 +266,7 @@ sus usos sale de `scopegrain --help`):
 |---|---|
 | `INVALID_*`, `MALFORMED`, `UNKNOWN_KEY` | Entrada, flag o documento rechazado por forma |
 | `NOT_FOUND`, `*_NOT_FOUND`, `INPUT_NOT_FOUND` | Recurso, registro o fichero inexistente |
-| `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | Colision de estado/version; los `*MISMATCH`, `STATE_CONFLICT`, `WRITE_FAILED` y `JOURNAL_BUSY` son `retryable: true` |
+| `CONFLICT`, `*_CONFLICT`, `INIT_CONFLICT`, `CAS_MISMATCH`, `REVISION_MISMATCH`, `STATE_CONFLICT` | Colision de estado/version; de los codigos vivos solo `REVISION_MISMATCH` y `WRITE_FAILED` son `retryable: true` (`CAS_MISMATCH`/`STATE_CONFLICT`/`JOURNAL_BUSY` estan declarados aunque no emitidos) |
 | `READ_FAILED`, `WRITE_FAILED`, `INVALID_PATH`, `DOCUMENT_TOO_LARGE`, `INPUT_TOO_LARGE` | Problemas de acceso o tamano en disco |
 | `GOAL_LOG_TRUNCATED` | La ventana legible de `goals.jsonl` no cubre el log: las operaciones que resuelven ids de meta (`goal create` con `parentGoalId`, `goal transition`, `goal update`) fallan cerrado en lugar de responder `INVALID_ID` |
 | `WORKSPACE_*`, `JOURNAL_*` | Enrolamiento y kernel del journal |
@@ -280,7 +290,7 @@ Un fallo al cargar un modulo o comando del CLI (por ejemplo un
 concurrente) se reporta con `code: "INTERNAL"` y un mensaje seguro y
 accionable: `module load failed: <modulo relativo> (<tipo>: <detalle
 corto>); the Scopegrain CLI could not load this module - fix the
-installation, then run \`scopegrain doctor\` or restart the host`. No
+installation, then run scopegrain doctor or restart the host`. No
 incluye rutas absolutas ni stack. El bridge generado del gate propaga
 ese detalle como `gate exited 1: ...` y sigue fallando cerrado
 (deny/block), distinguible de una denegacion normal.
@@ -802,8 +812,10 @@ Atajos de intencion nivel-0 (aliases puros, sin composicion):
 | `start` | `plan-work` | `default` (default) |
 | `work` | `implement-task` | `default` (default) |
 | `finish` | `verify-work` | `quick` (default) |
-| `status` | `report-status` | `default` (default) |
+| `workflow-status` | `report-status` | `default` (default) |
 | `handoff` | `coordinate-plan` | `default` (default) |
+
+El alias `status` se renombro a `workflow-status` para no colisionar con la tool MCP `scopegrain_status` (doctor); el dispatch/test de catalogo falla si un alias colisiona con un verbo CLI top-level o un nombre `scopegrain_*`.
 
 Ejemplos:
 
@@ -962,6 +974,7 @@ session resume UUID [--no-vantadb] [--timeout MS]
   pensado para packets grandes del que solo interesan unas secciones.
 - `--compact` emite el documento JSON en una sola linea (sin indentar),
   igual que en `workflow`.
+- `mcpParity` viaja tambien en el packet CLI: perfil efectivo resuelto desde `SCOPEGRAIN_MCP_TOOLS` (o `full`) y lista `cliOnly` completa, igual que en la tool MCP `scopegrain_context`.
 - `--explain` anade `explain`: procedencia por seccion (origen, regla
   de seleccion, `estimatedTokens`), flags aplicadas y, con `--fields`,
   la proyeccion pedida/matched/unknown. Capa de depuracion opt-in —
@@ -1653,7 +1666,7 @@ propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI. En un
 workspace enrolled, `run` ademas journala evidencia `verify-run` y devuelve
 `runEvidence`; solo `runEvidence.reference` de una operacion confirmada puede
 alimentar verification `schemaVersion:2` (ver `docs/verification.md`).
-`--evidence FILE` escribe ese check v2 ya montado
+`--evidence FILE` es la excepcion documentada a preview/apply: escribe ese check v2 ya montado
 (`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
 a FILE, o lo acumula si el fichero ya existe (un check por corrida, sin
 duplicar el mismo runId); exige una corrida journaled y falla con
@@ -1800,7 +1813,7 @@ requisitos free-text siguen declarativos. `plan next KEY --waves` devuelve
 legacy `{tasks}`. Cada entrada de miembro mantiene el mismo vocabulario de
 `status` (`ready|blocked|active|closed|triaged|abandoned`) y la misma lista
 `blockedBy` de claves de plan, pero el status ahora sale del predicado
-único de readiness: un miembro que el DAG por sí solo llamaría `ready` y
+único de preparación: un miembro que el DAG por sí solo llamaría `ready` y
 una decisión del owner, el triage del miembro, el stall o una compuerta de
 metodología deniegan se informa `blocked` con una lista aditiva
 `reasons` (es un cambio de contrato, no solo campos nuevos).

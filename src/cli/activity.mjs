@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput } from './args.mjs';
 
 // Retroactive activity registration: actions done outside the task loop
 // (direct commits, ad-hoc edits) are recorded as a task plus a progress
@@ -16,8 +16,7 @@ export async function cmdActivity(sub, flags) {
     project: projectFlag(flags),
     config: flags['--config'],
   });
-  const input = readInputFile(
-    requireFlag(flags, '--input'), 'activity input');
+  const input = readJsonInput(flags, 'activity input');
   if (!flags['--apply']) {
     return { mode: 'dry-run', activity: normalizeActivityInput(input) };
   }

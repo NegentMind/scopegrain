@@ -11,7 +11,7 @@ import { resolveContext } from './core/context.mjs';
 import { detectProjectRoot } from './core/paths.mjs';
 import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, helpResult, familyHelpResult,
   commandHelpResult, intentionHelpResult, isMutatingCommand } from './cli/surface.mjs';
-import { projectFlag, readInputFile, requireFlag, warnInputOutsideProject,
+import { projectFlag, readInputFile, readJsonInput, warnInputOutsideProject,
   withAncestorProjectRoot }
   from './cli/args.mjs';
 // Command families load on demand: a one-shot invocation only pays for the
@@ -303,7 +303,7 @@ const VALUE_FLAGS = new Set([
   '--branch', '--base', '--path', '--plan', '--integration-branch',
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
-  '--entry', '--name', '--purpose', '--root', '--category', '--tag',
+  '--entry', '--name', '--purpose', '--root', '--category', '--tag', '--data',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -311,6 +311,7 @@ const BOOL_FLAGS = new Set([
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--allow-config-write', '--allow-data-write', '--allow-global-config-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
   '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--personal', '--usage', '--summary',
+  '--print-template',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
@@ -350,7 +351,8 @@ function parseArgs(argv) {
     } else if (typeof a !== 'string') {
       // Programmatic callers (tests, embedders) may pass non-string argv
       // elements; reject structurally instead of crashing on .startsWith.
-      throw err('INVALID_ARGS', 'argv elements must be strings');
+      throw err('INVALID_ARGS',
+        `argv[${i}] must be a string; got ${a === null ? 'null' : typeof a}`);
     } else if (a.startsWith('--')) {
       const eq = a.indexOf('=');
       if (eq <= 2) {
@@ -514,6 +516,42 @@ export async function run(argv, io) {
       throw err('INVALID_ARGS',
         `wrong argument count for ${cmdKey}: ${spec.usage}`);
     }
+    // --print-template: print the verb's input template/schema guide and
+    // exit without reading input or writing anything.
+    if (flags['--print-template'] === true) {
+      if (Object.hasOwn(flags, '--input') || Object.hasOwn(flags, '--data')) {
+        throw err('INVALID_ARGS',
+          '--print-template is mutually exclusive with --input and --data');
+      }
+      if (!spec.flags.includes('--input')) {
+        throw err('INVALID_ARGS',
+          `--print-template is not valid for ${cmdKey}`);
+      }
+      let templateResult;
+      if (cmdKey === 'task create') {
+        const { taskCreateTemplate } =
+          await importCliModule('./cli/templates.mjs');
+        const ctx = resolveContext({
+          project: projectFlag(flags), config: flags['--config'],
+        });
+        templateResult = taskCreateTemplate(ctx);
+      } else {
+        const help = commandHelpResult(cmdKey);
+        templateResult = {
+          command: cmdKey,
+          template: 'input-schema-guide',
+          inputSchema: help.inputSchema,
+          requiredFlags: help.requiredFlags,
+          usage: help.usage,
+          example: help.example,
+          notes: [
+            'pass the JSON document with --input FILE, --input - (stdin) or --data JSON',
+          ],
+        };
+      }
+      io.stdout(JSON.stringify(templateResult, null, 2));
+      return 0;
+    }
     // SEC-06: capture the ancestor-detected root before dispatch so a
     // mutating verb that bound its project implicitly can disclose it.
     const ancestorProjectRoot = flags['--project'] === undefined
@@ -607,11 +645,14 @@ export async function run(argv, io) {
       result = await cmdPlan(cmdKey.slice(5), rest, flags, io);
     } else if (cmdKey.startsWith('artifact ')) {
       result = await cmdArtifact(cmdKey.slice(9), rest, flags);
-    } else if (positional[0] === 'specification' && flags['--owned']) {
-      result = await cmdOwnedSpecification(positional[1], rest, flags);
-    } else if (['design', 'outcome'].includes(positional[0])
-        && (flags['--owned'] || positional[1] === 'show')) {
-      result = await cmdOwnedFormalArtifact(positional[0], positional[1], rest, flags);
+    } else if (['specification', 'design', 'outcome'].includes(positional[0])
+        && flags['--owned']) {
+      // One routing rule for all three families: --owned explicitly selects
+      // the journal-backed owned store; without it the typed artifact store
+      // is read (specification/design/outcome show).
+      result = positional[0] === 'specification'
+        ? await cmdOwnedSpecification(positional[1], rest, flags)
+        : await cmdOwnedFormalArtifact(positional[0], positional[1], rest, flags);
     } else if (['specification', 'design', 'outcome'].includes(positional[0])) {
       result = await cmdTypedArtifact(positional[0], positional[1], rest, flags);
     } else if (cmdKey.startsWith('approval ')) {
@@ -645,8 +686,7 @@ export async function run(argv, io) {
       const ctx = resolveContext({
         project: projectFlag(flags), config: flags['--config'],
       });
-      const fixture = readInputFile(
-        requireFlag(flags, '--input'), 'eval fixture');
+      const fixture = readJsonInput(flags, 'eval fixture');
       const baseline = flags['--baseline'] !== undefined
         ? readInputFile(flags['--baseline'], 'eval baseline')
         : undefined;

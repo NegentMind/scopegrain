@@ -233,8 +233,9 @@ test('CLI task create/meta input documents accept both fields', async () => {
       '--input', metaInput, '--apply',
     ], io), 0);
     const updated = lastJson(io);
-    assert.deepEqual(updated.tags, ['cli', 'meta']);
-    assert.deepEqual(updated.blastRadius, {
+    assert.equal(updated.mode, 'applied');
+    assert.deepEqual(updated.task.tags, ['cli', 'meta']);
+    assert.deepEqual(updated.task.blastRadius, {
       summary: 'Metadata-updated impact', affectedPaths: ['src/cli'],
     });
   } finally { cleanup(dir); }

@@ -45,8 +45,10 @@ Use Scopegrain MCP tools (`scopegrain_*`) before shell or CLI for Scopegrain
 operations whenever the server is connected. The default OpenCode profile is
 `full` (79 tools, no progressive discovery): the active project config generated
 at `.opencode/opencode.json` by `host activate --host opencode --apply` defines
-the local `scopegrain` server with `disabled: false`. If you change host or MCP
-configuration, ask the owner to restart the host before expecting the new tools.
+the local `scopegrain` server with `disabled: false`; the shared root
+`opencode.jsonc` is only an optional manual-merge route, never required for
+MCP. If you change host or MCP configuration, ask the owner to restart the host
+before expecting the new tools.
 
 The `scopegrain_context` packet carries `mcpParity`:
 
@@ -111,7 +113,13 @@ own.
 ## Skills and prompts
 
 Projected Scopegrain skills live under `.opencode/skills/scopegrain-<id>/SKILL.md`
-(OpenCode) and canonical copies under `<configDir>/skills/<id>/SKILL.md`. Load
+(OpenCode) and canonical copies under `<configDir>/skills/<id>/SKILL.md`. The
+applied `.opencode/skills` root can be a partial projection (only the skills
+selected by the workspace catalog/profile, or a stale subset such as 44 of 323
+catalog skills until `host activate --host opencode --apply` regenerates it);
+never treat its contents as the full catalog. Canonical copies under
+`<configDir>/skills/` and `scopegrain_skills_search` / `scopegrain_catalog_list`
+remain authoritative for discovery. Load
 the matching skill through the host's skill mechanism before acting; do not
 reconstruct or guess a skill body. Core skills to load when they match the work:
 

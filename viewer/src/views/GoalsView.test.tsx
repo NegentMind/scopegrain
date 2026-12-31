@@ -403,3 +403,39 @@ describe('GoalsView malformed surfacing', () => {
     expect(screen.getByText('Beta task 11')).toBeInTheDocument();
   });
 });
+
+// W-09: Spanish UI carries no English current-value literal or raw keys.
+describe('GoalsView Spanish terminology (W-09)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('es', { persist: false });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders the localized current-value label in Spanish', async () => {
+    vi.spyOn(api, 'goals').mockResolvedValue({
+      goals: [{
+        id: '22222222-2222-4222-8222-222222222222',
+        title: 'Meta V2',
+        description: null,
+        status: 'open',
+        horizon: null,
+        metrics: null,
+        successMetrics: [
+          { name: 'teams', operator: 'gte', target: 10, current: 4 },
+        ],
+        tasks: [],
+        taskCount: 0, tasksDone: 0, progress: null,
+      }],
+      malformed: [],
+    } as never);
+    render(<GoalsView />);
+
+    expect(await screen.findByText('teams gte 10 (actual: 4)'))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/\(current:/)).toBeNull();
+  });
+});

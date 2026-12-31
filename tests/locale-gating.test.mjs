@@ -157,7 +157,9 @@ test('task note/transition preview the exact record; --apply writes', async () =
     const io2 = fakeIO();
     await run(['task', 'note', '--project', dir, id,
       '--revision', '0', '--text', 'hi', '--apply'], io2);
-    assert.equal(JSON.parse(io2.out.stdout.at(-1)).notes.length, 1);
+    const appliedNote = JSON.parse(io2.out.stdout.at(-1));
+    assert.equal(appliedNote.mode, 'applied');
+    assert.equal(appliedNote.task.notes.length, 1);
     assert.equal(getTask(ctx, id).notes.length, 1);
     // transition: dry-run evaluates policy and CAS like the write path.
     const io3 = fakeIO();

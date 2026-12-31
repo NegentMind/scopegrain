@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { loadPersonalPolicy } from './personal-policy.mjs';
-import { err } from './errors.mjs';
+import { err, revisionMismatch } from './errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, mkdirpSync,
   readFileLimited, renameSyncWithRetry }
   from './fsx.mjs';
@@ -1120,8 +1120,7 @@ export function updateGoal(ctx, id, { revision, patch } = {}) {
       throw err('INVALID_ID', `goal ${id} not found`);
     }
     if (current.revision !== revision) {
-      throw err('REVISION_MISMATCH',
-        `expected revision ${revision} but stored ${current.revision}`);
+      throw revisionMismatch(revision, current.revision);
     }
     result = {
       ...appendWorklog(ctx, 'goals', {

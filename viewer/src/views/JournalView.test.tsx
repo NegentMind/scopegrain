@@ -263,7 +263,7 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
       fmtDateTime('2026-01-02T00:00:00.000Z', 'en'));
   });
 
-  it('shows intent.createdAt and copies hashes with one click (BC-VI-026)', async () => {
+  it('shows the localized intent creation label and copies hashes with one click (BC-VI-026)', async () => {
     vi.spyOn(api, 'journalOperations').mockResolvedValue({
       operations: [OPERATION], malformed: [], truncated: false,
     });
@@ -279,14 +279,14 @@ describe('JournalView identity and metadata (BC-VD-014)', () => {
     });
 
     // Operation-level createdAt present (mobile reaches it via detail).
-    expect(await screen.findByText('intent.createdAt')).toBeInTheDocument();
+    expect(await screen.findByText('Intent created')).toBeInTheDocument();
     expect(document.querySelector('[title="2026-01-01T00:00:00.000Z"]'))
       .not.toBeNull();
     // Copy buttons per hash: digest first.
     await user.click(screen.getByRole('button', { name: /Copy digest/i }));
     expect(writeText).toHaveBeenCalledWith(OPERATION.intentDigest);
     // SnapshotRef copy button carries the full ref.
-    await user.click(screen.getByRole('button', { name: /Copy snapshotRef/ }));
+    await user.click(screen.getByRole('button', { name: /Copy Snapshot reference/ }));
     expect(writeText).toHaveBeenCalledWith('snapshots/op/event-42.json');
   });
 
@@ -629,5 +629,69 @@ describe('JournalView pending/archived surface (BC-VI-027)', () => {
     expect(await screen.findByText('Confirmed')).toBeInTheDocument();
     expect(document.querySelector('[title="2026-01-03T00:00:00.000Z"]'))
       .not.toBeNull();
+  });
+});
+
+// W-09: Spanish journal metadata labels are human labels, not raw keys.
+describe('JournalView Spanish metadata labels (W-09)', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('es', { persist: false });
+    vi.spyOn(api, 'journalPending').mockResolvedValue({
+      pending: [], nextAfterSequence: null,
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('renders localized metadata labels without raw field keys', async () => {
+    vi.spyOn(api, 'journalOperations').mockResolvedValue({
+      operations: [OPERATION], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'journalOperation').mockResolvedValue({
+      operationId: OPERATION_ID,
+      state: 'committed',
+      intentDigest: OPERATION.intentDigest,
+      intent: {
+        schemaVersion: 1,
+        operationId: OPERATION_ID,
+        state: 'committed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        events: [{
+          schemaVersion: 1,
+          eventId: '11111111-1111-4111-8111-111111111111',
+          operationId: OPERATION_ID,
+          journalSequence: 42,
+          workspaceId: '22222222-2222-4222-8222-222222222222',
+          projectId: '33333333-3333-4333-8333-333333333333',
+          repositoryId: '44444444-4444-4444-8444-444444444444',
+          areaIds: ['area-alpha'],
+          sourceKind: 'task',
+          recordId: 'e'.repeat(64),
+          sourceRevision: 7,
+          sourceRel: '.scopegrain/tasks/x.json',
+          previousHash: 'b'.repeat(64),
+          sourceHash: 'a'.repeat(64),
+          snapshotRef: 'snapshots/op/event-42.json',
+          operation: 'transition',
+          createdAt: '2026-01-01T01:00:00.000Z',
+        }],
+      },
+      recovery: null,
+    } as never);
+    const user = userEvent.setup();
+    renderJournal();
+    await user.click(await screen.findByText(OPERATION_ID.slice(0, 8)));
+
+    expect(await screen.findByText('Intención creada')).toBeInTheDocument();
+    expect(screen.getByText('ID de evento')).toBeInTheDocument();
+    expect(screen.getByText('Revisión de origen')).toBeInTheDocument();
+    expect(screen.getByText('Referencia de instantánea')).toBeInTheDocument();
+    expect(screen.queryByText('intent.createdAt')).toBeNull();
+    expect(screen.queryByText('sourceRevision')).toBeNull();
+    expect(screen.queryByText('snapshotRef')).toBeNull();
+    expect(screen.queryByText('eventId')).toBeNull();
   });
 });

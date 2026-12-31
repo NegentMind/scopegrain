@@ -16,7 +16,8 @@ export async function cmdMetrics(flags) {
     config: flags['--config'],
   });
   const { taskMetrics } = await import('../core/worklog.mjs');
-  const base = taskMetrics(ctx);
+  const { verifyRunMetrics } = await import('../core/metrics.mjs');
+  const base = { ...taskMetrics(ctx), verifyRuns: verifyRunMetrics(ctx) };
   if (flags['--usage'] !== true) {
     if (flags['--days'] !== undefined || flags['--tail'] !== undefined) {
       throw err('INVALID_ARGS',

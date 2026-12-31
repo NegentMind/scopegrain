@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.3",
+  "version": "0.2.5",
   "entries": [
     {
       "kind": "command",
@@ -4336,7 +4336,7 @@
     },
     {
       "kind": "command",
-      "id": "status",
+      "id": "workflow-status",
       "mode": "default",
       "default": true,
       "target": "report-status",

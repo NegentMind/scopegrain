@@ -25,9 +25,9 @@ const USAGES = [
   'specification create --project PATH --input FILE [--owned] [--apply]',
   'specification show --project PATH UUID [--owned]',
   'design create --project PATH --input FILE [--owned] [--apply]',
-  'design show --project PATH UUID --owned',
+  'design show --project PATH UUID [--owned]',
   'outcome create --project PATH --input FILE [--owned] [--apply]',
-  'outcome show --project PATH UUID --owned',
+  'outcome show --project PATH UUID [--owned]',
   'approval target --project PATH --input FILE',
   'approval create --project PATH --input FILE [--apply]',
   'approval show --project PATH DIGEST',
@@ -156,8 +156,9 @@ async function advance(f, task, to, evidence) {
     '--revision', String(task.revision)];
   if (evidence) args.push('--evidence', input(f, evidence, 'evidence.json'));
   // Transitions follow the same dry-run/--apply gate as the other
-  // mutating verbs (FIND-028); the helper applies the evaluated record.
-  return invoke(f, [...args, '--apply']);
+  // mutating verbs (FIND-028); the helper applies the evaluated record and
+  // returns the task from the uniform {mode,applied,task} envelope.
+  return (await invoke(f, [...args, '--apply'])).task;
 }
 
 test('C2-E help exposes exact eleven usages, JSON task usage and notes', async () => {

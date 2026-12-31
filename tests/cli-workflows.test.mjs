@@ -74,7 +74,7 @@ test('all 17 catalog command ids dispatch as workflow aliases', async () => {
   const dir = bootstrapped();
   try {
     for (const name of [
-      'pipeline', 'spec', 'backlog', 'status', 'start', 'work', 'finish',
+      'pipeline', 'spec', 'backlog', 'workflow-status', 'start', 'work', 'finish',
       'handoff', 'audit', 'harness',
       'research', 'ship', 'rollback', 'code-simplify', 'codeGraph',
       'cleanCA', 'webperf',

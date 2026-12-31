@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { err, toErrorPayload } from './errors.mjs';
+import { err, revisionMismatch, toErrorPayload } from './errors.mjs';
 import { configRel, resolveInside } from './paths.mjs';
 import {
   lstatOrNull, readFileLimited, decodeUtf8Strict, renameSyncWithRetry,
@@ -218,7 +218,7 @@ function syncDir(dirAbs) {
 export function validateChecklistMark(checklist, chkId,
     { status, note, expectedRevision }) {
   if (expectedRevision !== undefined && expectedRevision !== checklist.revision) {
-    throw err('REVISION_MISMATCH',
+    throw revisionMismatch(expectedRevision, checklist.revision,
       `checklist revision ${checklist.revision}, expected ${expectedRevision}`);
   }
   const item = checklist.items.find((i) => i.id === chkId);

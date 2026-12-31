@@ -134,13 +134,13 @@ const WAVE_READINESS: PlanWaveReadiness = {
     {
       wave: 'W15',
       counts: {
-        total: 1, ready: 1, blocked: 0, active: 0, closed: 0,
+        total: 1, ready: 1, blocked: 0, active: 0, closed: 0, abandoned: 0,
         triaged: 0, residual: 0, ownerDecision: 0,
       },
       lanes: [{
         lane: 'backend', laneMode: 'serial-within-lane', tasks: ['base'],
         counts: {
-          total: 1, ready: 1, blocked: 0, active: 0, closed: 0,
+          total: 1, ready: 1, blocked: 0, active: 0, closed: 0, abandoned: 0,
           triaged: 0, residual: 0, ownerDecision: 0,
         },
       }],
@@ -154,13 +154,13 @@ const WAVE_READINESS: PlanWaveReadiness = {
     {
       wave: 'W16',
       counts: {
-        total: 2, ready: 0, blocked: 1, active: 1, closed: 0,
+        total: 2, ready: 0, blocked: 1, active: 1, closed: 0, abandoned: 0,
         triaged: 0, residual: 1, ownerDecision: 1,
       },
       lanes: [{
         lane: 'backend', laneMode: 'serial-within-lane', tasks: ['residual'],
         counts: {
-          total: 1, ready: 0, blocked: 1, active: 0, closed: 0,
+          total: 1, ready: 0, blocked: 1, active: 0, closed: 0, abandoned: 0,
           triaged: 0, residual: 1, ownerDecision: 1,
         },
       }],
@@ -170,14 +170,14 @@ const WAVE_READINESS: PlanWaveReadiness = {
   unassigned: {
     wave: null,
     counts: {
-      total: 1, ready: 1, blocked: 0, active: 0, closed: 0,
+      total: 1, ready: 1, blocked: 0, active: 0, closed: 0, abandoned: 0,
       triaged: 0, residual: 0, ownerDecision: 0,
     },
     lanes: [],
     tasks: [],
   },
   counts: {
-    total: 4, ready: 2, blocked: 1, active: 1, closed: 0,
+    total: 4, ready: 2, blocked: 1, active: 1, closed: 0, abandoned: 0,
     triaged: 0, residual: 1, ownerDecision: 1,
   },
 };
@@ -245,7 +245,7 @@ describe('PlanGovernancePanel', () => {
     expect(screen.getByText('2 requirements')).toBeInTheDocument();
     expect(screen.getByText('verification evidence linked')).toBeInTheDocument();
     expect(screen.getByText('1 standing authorizations')).toBeInTheDocument();
-    expect(screen.getByText('maxIterations: 4')).toBeInTheDocument();
+    expect(screen.getByText('Max iterations: 4')).toBeInTheDocument();
     expect(screen.getByText('bounded release')).toBeInTheDocument();
   });
 

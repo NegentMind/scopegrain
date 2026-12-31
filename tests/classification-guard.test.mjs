@@ -216,8 +216,9 @@ test('CLI: task meta refuses a downgrade without approval and accepts one with i
       '--revision', '0', '--input', approvedInput, '--apply',
     ], io), 0);
     const out = JSON.parse(io.out.stdout.at(-1));
-    assert.equal(out.dataClassification, 'internal');
-    assert.equal(out.history.at(-1).approvalRef, ref);
+    assert.equal(out.mode, 'applied');
+    assert.equal(out.task.dataClassification, 'internal');
+    assert.equal(out.task.history.at(-1).approvalRef, ref);
   } finally { cleanup(dir); }
 });
 
@@ -238,11 +239,11 @@ test('MCP: scopegrain_task_meta goes through the same guard', async () => {
     assert.match(refused.content[0].text, /CLASSIFICATION_DOWNGRADE/);
     const ref = taskApproval(ctx, dir, task.id);
     const accepted = await meta.handler({
-      id: task.id, expectedRevision: 0,
+      id: task.id, expectedRevision: 0, apply: true,
       set: { dataClassification: 'public' }, approvalRef: ref,
     });
     assert.equal(accepted.isError, undefined);
-    assert.equal(JSON.parse(accepted.content[0].text).dataClassification,
+    assert.equal(JSON.parse(accepted.content[0].text).task.dataClassification,
       'public');
   } finally { cleanup(dir); }
 });

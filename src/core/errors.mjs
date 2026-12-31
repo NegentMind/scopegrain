@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Scopegrain error primitive: {code, message} carried on Error instances.
+import { RETRYABLE_CODES } from './error-codes.mjs';
+
 export class TaskError extends Error {
   constructor(code, message) {
     super(message);
@@ -14,20 +16,39 @@ export function err(code, message) {
   return new TaskError(code, message);
 }
 
+// Structured CAS refusal: machine consumers read expectedRevision /
+// actualRevision from the error payload instead of parsing the message.
+export function revisionMismatch(expectedRevision, actualRevision, message) {
+  const error = err('REVISION_MISMATCH', message
+    ?? `expected revision ${expectedRevision} but stored ${actualRevision}`);
+  if (expectedRevision !== undefined) {
+    /** @type {any} */ (error).expectedRevision = expectedRevision;
+  }
+  if (actualRevision !== undefined) {
+    /** @type {any} */ (error).actualRevision = actualRevision;
+  }
+  return error;
+}
+
 export function isTaskError(e) {
   return e instanceof TaskError;
 }
 
-// Retryable codes come from concurrency or transient fs behavior; callers
-// may re-attempt after refreshing state. Semantic rejections are final.
-const RETRYABLE_CODES = new Set([
-  'CAS_MISMATCH', 'REVISION_MISMATCH', 'STATE_CONFLICT', 'WRITE_FAILED',
-  'JOURNAL_BUSY', 'LOCKED', 'ETIMEDOUT', 'EBUSY', 'EAGAIN',
-]);
+const RETRYABLE_SET = new Set(RETRYABLE_CODES);
 
 export function isRetryable(code) {
-  return RETRYABLE_CODES.has(code);
+  return RETRYABLE_SET.has(code);
 }
+
+// Structured fields a typed error may attach for machine consumers
+// (REVISION_MISMATCH carries expected/actual revision, MALFORMED_JSON carries
+// line/column/position, gate errors carry their plan blocking, ...). Only
+// these fields cross the error envelope; everything else stays internal.
+export const ERROR_STRUCTURED_FIELDS = Object.freeze([
+  'expectedRevision', 'actualRevision', 'line', 'column', 'position',
+  'issues', 'result', 'planKey', 'memberKey', 'decisionRef', 'blocking',
+  'details',
+]);
 
 // INTERNAL keeps a stable message: a raw exception message can carry absolute
 // paths or implementation detail. SCOPEGRAIN_DEBUG=1 opts into the raw text in
@@ -36,7 +57,13 @@ const INTERNAL_MESSAGE = 'internal error';
 
 export function toErrorPayload(e) {
   if (isTaskError(e)) {
-    return { code: e.code, message: e.message, retryable: isRetryable(e.code) };
+    const payload = {
+      code: e.code, message: e.message, retryable: isRetryable(e.code),
+    };
+    for (const field of ERROR_STRUCTURED_FIELDS) {
+      if (e[field] !== undefined) payload[field] = e[field];
+    }
+    return payload;
   }
   const payload = {
     code: 'INTERNAL', message: INTERNAL_MESSAGE, retryable: false,

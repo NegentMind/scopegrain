@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { projectFlag, readJsonInput } from './args.mjs';
 
 // Structured context save points: `savepoint save` writes (or supersedes)
 // the journaled working-state snapshot; `savepoint show` reads the current
@@ -18,8 +18,7 @@ export async function cmdSavepoint(sub, positional, flags) {
     config: flags['--config'],
   });
   if (sub === 'save') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'savepoint input');
+    const input = readJsonInput(flags, 'savepoint input');
     if (!flags['--apply']) {
       const prepared = prepareSavepointSave(ctx, input);
       return {

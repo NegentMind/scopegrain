@@ -67,7 +67,7 @@ fragmento `.scopegrain/integrations/opencode-mcp.json`.
 gate (`.opencode/plugins/scopegrain-gate.js` y su bridge); sin el, `init`
 solo proyecta propuestas y el doctor reporta el gate como pendiente.
 
-## 3. Activar las proyecciones locales
+## 3. Activar las proyecciones locales y el MCP
 
 ```powershell
 scopegrain host activate --project . --host opencode
@@ -76,56 +76,26 @@ scopegrain host activate --project . --host opencode --apply
 
 Sin `--apply` es vista previa. Con `--apply` se crean (solo si no existen y
 son identicos o nuevos) las raices locales del proyecto:
-`.opencode/skills/scopegrain-*/SKILL.md`, `.opencode/agents/*.md` y
-`.opencode/commands/*.md`. Los archivos existentes divergentes son
-`conflict` y nunca se sobrescriben.
+`.opencode/skills/scopegrain-*/SKILL.md`, `.opencode/agents/*.md`,
+`.opencode/commands/*.md`, el plugin del gate (`.opencode/plugins/`) y el
+archivo proyecto-local `.opencode/opencode.json` con
+`mcp.servers.scopegrain` activo (`type: "local"`, `disabled: false`). Los
+archivos existentes divergentes son `conflict` y nunca se sobrescriben: si
+`.opencode/opencode.json` ya existe con otro contenido, fusiona el servidor a
+mano o reconcilia el archivo.
 
-**Importante:** `host activate --apply` **no** fusiona el fragmento MCP en la
-configuracion de OpenCode. El destino `opencode.jsonc` aparece como
-`skipped`; la fusion es manual en el paso 4.
+OpenCode carga y fusiona `.opencode/opencode.json` con el `opencode.json` o
+`opencode.jsonc` de la raiz del proyecto. Scopegrain nunca toca esos archivos
+de la raiz; el fragmento `.scopegrain/integrations/opencode-mcp.json`
+(`disabled: true`) queda solo como propuesta de fusion manual para quien
+prefiera configurar la raiz.
 
-## 4. Fusionar el MCP a mano y quitar `disabled`
+## 4. Perfil de tools recomendado (`core`)
 
-Revisa `.scopegrain/integrations/opencode-mcp.json`. Tiene esta forma (rutas
-absolutas machine-local de tu maquina):
-
-```json
-{
-  "mcp": {
-    "servers": {
-      "scopegrain": {
-        "type": "local",
-        "command": [
-          "node",
-          "C:\\ruta\\a\\scopegrain\\src\\mcp\\server.mjs",
-          "--project",
-          "C:\\ruta\\a\\mi-proyecto",
-          "--config",
-          ".scopegrain/config.json"
-        ],
-        "disabled": true
-      }
-    }
-  }
-}
-```
-
-Fusiona el bloque `mcp.servers.scopegrain` en el `opencode.jsonc` del
-proyecto (o `opencode.json` si el proyecto usa ese nombre) y cambia
-`"disabled": true` por `"disabled": false`. El fragmento nace deshabilitado:
-una fusion literal deja el servidor MCP desconectado (`disabled: false` es
-obligatorio para que conecte). Conserva el resto de tu configuracion.
-
-Si ya tienes una raiz `mcp.servers.scopegrain` en `opencode.jsonc`, sustituye
-solo ese bloque. No hay ningun comando de Scopegrain que escriba
-`opencode.jsonc`: es configuracion compartida del host y queda fuera de la
-activacion.
-
-### Perfil de tools recomendado (`core`)
-
-Sin `--tools`, el servidor usa el perfil `full`: 79 tools, incluidas las de
-escritura y ejecucion de verificacion. Para una superficie diaria mas
-pequena, anade `--tools core` al array `command` del bloque fusionado:
+Sin `--tools`, el servidor usa el perfil `full`: 79 tools, incluidas todas
+las de escritura y las lecturas backend de memoria. Para una superficie
+diaria mas pequena, anade `--tools core` al array `command` de
+`.opencode/opencode.json` (o del bloque fusionado en la raiz):
 
 ```json
 "command": [
@@ -138,22 +108,29 @@ pequena, anade `--tools core` al array `command` del bloque fusionado:
 ]
 ```
 
-Con `core` se anuncian 20 tools (subconjunto diario mas
-`scopegrain_find_tool`, el descubrimiento progresivo). El fragmento generado
-por `host activate`/`init` todavia no emite `--tools core`; la adicion es
-manual tras la fusion.
+Con `core` se anuncian 26 tools: el subconjunto diario (contexto, status,
+ciclo de tarea y creacion/metadatos/transiciones, memoria read/add, notas,
+plan next, catalogo list/get, workflow package, skills search, verify
+list/add/approve/run) mas `scopegrain_find_tool`, el descubrimiento
+progresivo que activa por sesion cualquier tool fuera de core. Pierdes
+del listado inicial el resto del perfil full (aprobaciones, goals,
+checklists, migraciones, tools registry, plan update/preview/get, skills
+list/show/status, lecturas backend de memoria, task authorize/reassess/link,
+getters de artefactos/specs/sessions/tools...). El `.opencode/opencode.json`
+generado por `host activate`/`init` todavia no emite `--tools core`; la
+adicion es manual tras la activacion.
 
 ### Reubicacion
 
-Las rutas del fragmento son absolutas. Si mueves el proyecto o la
-instalacion, regenera con `host activate --host opencode --apply`, vuelve a
-fusionar el fragmento y repite la limpieza de `disabled` (el fragmento
-regenerado vuelve a nacer `disabled: true`).
+Las rutas del servidor son absolutas. Si mueves el proyecto o la
+instalacion, regenera con `host activate --host opencode --apply`; si el
+`.opencode/opencode.json` previo divergia, reconcilialo a mano (la
+activacion reporta conflicto y no lo sobrescribe).
 
 ## 5. Reiniciar OpenCode y verificar
 
-Reinicia OpenCode (o recarga la sesion) para que lea la configuracion
-fusionada. La configuracion se resuelve al iniciar; no hay watcher.
+Reinicia OpenCode (o recarga la sesion) para que lea la configuracion. La
+configuracion se resuelve al iniciar; no hay watcher.
 
 ```powershell
 scopegrain doctor --project .
@@ -199,17 +176,17 @@ scopegrain task list --project .
 ```
 
 Con la tarea creada, una sesion de OpenCode puede leerla con `context` y las
-tools MCP (`scopegrain_task_show`, `scopegrain_task_transition`) o el CLI.
+tools MCP (`scopegrain_get_task`, `scopegrain_task_transition`) o el CLI.
 Cierra la tarea con el ciclo `ACT -> VERIFY -> EVALUATE -> REVIEW -> ACCEPT ->
 CLOSE` del quickstart, adjuntando `--evidence`.
 
 ## Que hace y que no hace OpenCode en este flujo
 
 - **Hace:** descubre `.opencode/skills/`, `.opencode/agents/`,
-  `.opencode/commands/` y el servidor MCP declarado en `opencode.jsonc`; el
+  `.opencode/commands/` y el servidor MCP declarado en `.opencode/opencode.json` (fusionado con la raiz); el
   gate instalado con `--install-hooks` evalua tools de edicion y ejecucion
   contra la tarea activa (`task gate`).
-- **No hace:** `host activate` no escribe `opencode.jsonc`; no instala
+- **No hace:** `host activate` no escribe `opencode.json`/`opencode.jsonc` de la raiz; no instala
   configuracion global; no activa MCP externos; no aisla red, MCP de
   terceros ni la UI del host. El rol de solo lectura deniega `edit`, `shell` y
   `subagent`, pero no es un sandbox sobre red o MCP ([limites de superficie
@@ -217,10 +194,10 @@ CLOSE` del quickstart, adjuntando `--evidence`.
 
 ## Si algo falla
 
-- `host activate` reporta el fragmento MCP en `skipped`: es esperado; fusiona
-  a mano y quita `disabled`.
-- El servidor MCP no aparece en OpenCode: revisa que `opencode.jsonc` este en
-  la raiz del proyecto, que `disabled` sea `false`, que las rutas absolutas
+- `host activate` escribe `.opencode/opencode.json`; si ya existia con otro
+  contenido reporta `conflict`: reconcilialo a mano.
+- El servidor MCP no aparece en OpenCode: revisa `.opencode/opencode.json`,
+  que `disabled` sea `false`, que las rutas absolutas
   existan y que `@modelcontextprotocol/sdk`/`zod` esten instalados en el
   origen.
 - `doctor` reporta `PLAN_CONFLICT`: hay un archivo existente divergente; no

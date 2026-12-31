@@ -603,7 +603,9 @@ export function loadNativeVariants({ installRoot = INSTALL_ROOT } = {}) {
   const ROOT_KEYS = new Set(['schemaVersion', 'hosts']);
   const VARIANT_KEYS = new Set(['id', 'surfaces', 'selectionRequired',
     'emitAgents', 'agentFrontmatter', 'readOnlyAgentFrontmatter',
-    'compatibility', 'modelSelection', 'permissionScope', 'sources']);
+    'readOnlyMcpDeny', 'compatibility', 'modelSelection', 'permissionScope',
+    'sources']);
+  const MCP_DENY_ACTION_RE = /^[a-z][a-z0-9_]{1,63}$/;
   if (v === null || typeof v !== 'object' || Array.isArray(v)
       || v.schemaVersion !== 1
       || v.hosts === null || typeof v.hosts !== 'object'
@@ -660,6 +662,22 @@ export function loadNativeVariants({ installRoot = INSTALL_ROOT } = {}) {
           || va.permissionScope === '') {
         throw err('POLICY_MALFORMED',
           `variants.${host}.${va.id} shape invalid`);
+      }
+      // Optional exact MCP action denies rendered into the read-only agent
+      // frontmatter after the base rules (last matching rule wins in the
+      // OpenCode V2 permission list). Closed shape: unique bounded action
+      // names only, never wildcards or host interpolation.
+      if (va.readOnlyMcpDeny !== undefined) {
+        if (!Array.isArray(va.readOnlyMcpDeny)
+            || va.readOnlyMcpDeny.length === 0
+            || va.readOnlyMcpDeny.length > 128
+            || !va.readOnlyMcpDeny.every((a) => typeof a === 'string'
+              && MCP_DENY_ACTION_RE.test(a))
+            || new Set(va.readOnlyMcpDeny).size !== va.readOnlyMcpDeny.length) {
+          throw err('POLICY_MALFORMED',
+            `variants.${host}.${va.id}.readOnlyMcpDeny must be unique `
+            + 'lowercase action tokens (1..128)');
+        }
       }
       // Sources: unique, trimmed HTTPS URLs with a real hostname.
       if (!Array.isArray(va.sources) || va.sources.length === 0) {
@@ -830,6 +848,7 @@ export function cursorEccInstructions(cfgPrefix) {
  * @param {any} config
  * @param {{configRel?: string, installRoot?: string, catalog?: any,
  *   projectRoot?: string, serverPath?: string, agentRouting?: any,
+ *   toolRisk?: any,
  *   launch?: any, resolveScopegrainShim?: any, useScopegrainShim?: any,
  *   env?: any, platform?: any}} options
  *   agentRouting optionally supplies an already-loaded project routing
@@ -845,7 +864,7 @@ export function cursorEccInstructions(cfgPrefix) {
  */
 export function renderNativeAdapters(config, {
   configRel, installRoot = INSTALL_ROOT, catalog: givenCatalog,
-  projectRoot, serverPath, agentRouting: givenAgentRouting,
+  projectRoot, serverPath, agentRouting: givenAgentRouting, toolRisk,
   ...launchOpts
 } = {}) {
   const policy = loadNativePolicy({ installRoot });
@@ -1168,8 +1187,17 @@ export function renderNativeAdapters(config, {
         readOnlyAgentFrontmatter: null }];
     for (const va of units) {
       const agentFm = va.agentFrontmatter ?? (hp.agentFrontmatter || '');
-      const roFm = va.readOnlyAgentFrontmatter
+      const roBase = va.readOnlyAgentFrontmatter
         ?? (hp.readOnlyAgentFrontmatter || '');
+      const roDenyRules = Array.isArray(va.readOnlyMcpDeny)
+        ? va.readOnlyMcpDeny.map((action) => `  - action: ${action}\n`
+          + '    resource: "*"\n    effect: deny\n').join('')
+        : '';
+      let roFm = roBase;
+      if (roDenyRules !== '') {
+        if (roBase === '') roFm = `permissions:\n${roDenyRules}`;
+        else roFm = `${roBase.endsWith('\n') ? roBase : `${roBase}\n`}${roDenyRules}`;
+      }
       const variantDir = va.id === null ? '' : `${va.id}/`;
       const meta = va.id === null ? {} : {
         variant: va.id, surfaces: va.surfaces,
@@ -2089,6 +2117,7 @@ export function renderNativeAdapters(config, {
   // absolute paths, so their entries are machineLocal like the MCP files.
   const gateArtifacts = renderGateArtifacts({
     configRel, projectRoot, installRoot, hosts: config.hosts,
+    ...(toolRisk === undefined ? {} : { toolRisk }),
   });
   files.push(...gateArtifacts.files);
   entries.push(...gateArtifacts.entries);

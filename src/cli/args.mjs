@@ -42,7 +42,66 @@ export function withAncestorProjectRoot(result, ancestorRoot) {
 }
 
 // CLI JSON inputs are bounded by the authored document limit.
+// Parse errors carry the 1-based line/column (and 0-based character
+// position) as structured fields next to the malformed-JSON message.
+export function parseJsonText(text, label, source = label) {
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    const raw = String(e?.message ?? e);
+    const match = /position (\d+)/.exec(raw);
+    const position = match ? Number(match[1]) : null;
+    let line = null;
+    let column = null;
+    if (position !== null && Number.isFinite(position)) {
+      const prefix = text.slice(0, position);
+      line = prefix.split('\n').length;
+      column = position - prefix.lastIndexOf('\n');
+    }
+    const where = line !== null ? ` line ${line} column ${column}` : '';
+    const error = err('MALFORMED_JSON',
+      `malformed JSON in ${label}: ${source}${where}`);
+    if (line !== null) {
+      error.line = line;
+      error.column = column;
+      error.position = position;
+    }
+    throw error;
+  }
+}
+
+// `--input -` reads the JSON document from stdin under the same byte cap.
+// Cached after the first read: the pre-dispatch backlog guard and the verb
+// handler both resolve the same input without consuming the stream twice.
+let stdinBytesCache = null;
+function readStdinBytes() {
+  if (stdinBytesCache !== null) return stdinBytesCache;
+  try {
+    stdinBytesCache = fs.readFileSync(0);
+  } catch {
+    throw err('READ_FAILED', 'cannot read input from stdin');
+  }
+  return stdinBytesCache;
+}
+
+function readStdinLimited(label, maxBytes) {
+  const buffer = readStdinBytes();
+  if (buffer.length > maxBytes) {
+    throw err('INPUT_TOO_LARGE', `${label} exceeds ${maxBytes} bytes`);
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    throw err('MALFORMED_JSON', `malformed JSON in ${label}: stdin`);
+  }
+}
+
 export function readInputFile(file, label) {
+  if (file === '-') {
+    const maxBytes = loadLimits().maxDocumentBytes;
+    const text = readStdinLimited(label, maxBytes);
+    return parseJsonText(text, label, 'stdin');
+  }
   const abs = path.resolve(file);
   let st;
   try {
@@ -61,15 +120,38 @@ export function readInputFile(file, label) {
     throw err('INPUT_TOO_LARGE',
       `${label} exceeds ${loadLimits().maxDocumentBytes} bytes`);
   }
-  try {
-    const text = limited.content.toString('utf8');
-    if (!Buffer.from(text, 'utf8').equals(limited.content)) {
-      throw err('MALFORMED_JSON', `malformed JSON in ${label}: ${abs}`);
-    }
-    return JSON.parse(text);
-  } catch {
+  const text = limited.content.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(limited.content)) {
     throw err('MALFORMED_JSON', `malformed JSON in ${label}: ${abs}`);
   }
+  return parseJsonText(text, label, abs);
+}
+
+// Unified JSON input source for the --input flags: FILE, `-` (stdin) or an
+// inline document through --data. --input and --data are mutually exclusive.
+export function readJsonInput(flags, label, { required = true } = {}) {
+  const hasInput = Object.hasOwn(flags, '--input');
+  const hasData = Object.hasOwn(flags, '--data');
+  if (hasInput && hasData) {
+    throw err('INVALID_ARGS',
+      '--input and --data are mutually exclusive');
+  }
+  if (hasData) {
+    if (typeof flags['--data'] !== 'string' || flags['--data'].trim() === '') {
+      throw err('INVALID_ARGS', '--data requires a JSON document');
+    }
+    const maxBytes = loadLimits().maxDocumentBytes;
+    if (Buffer.byteLength(flags['--data'], 'utf8') > maxBytes) {
+      throw err('INPUT_TOO_LARGE',
+        `${label} exceeds ${maxBytes} bytes`);
+    }
+    return parseJsonText(flags['--data'], label, '--data');
+  }
+  if (!hasInput) {
+    if (!required) return undefined;
+    return readInputFile(requireFlag(flags, '--input'), label);
+  }
+  return readInputFile(flags['--input'], label);
 }
 
 // INPUT_OUTSIDE_PROJECT (SEC-04 / task 533): every project-bound verb that
@@ -128,6 +210,7 @@ export function warnInputOutsideProject(io, cmdKey, spec, flags, rest) {
     candidates.push(['FILE', rest[0]]);
   }
   for (const [label, value] of candidates) {
+    if (value === '-') continue; // stdin is not a path claim
     const inputAbs = path.resolve(value);
     const rel = path.relative(root, inputAbs);
     if (rel === '..' || rel.startsWith(`..${path.sep}`)

@@ -303,10 +303,11 @@ function previewActions(projectRoot, files) {
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
  *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
- *   entry?: string | string[]}} options
+ *   entry?: string | string[], toolRisk?: any}} options
  */
 export function buildActivation(ctx, {
   host, surface, installRoot, gateOnly = false, select, only, entry,
+  toolRisk,
 } = {}) {
   const { projectRoot, configRel, config } = assertCtx(ctx);
   if (typeof host !== 'string' || !KNOWN_HOSTS.includes(host)) {
@@ -350,8 +351,10 @@ export function buildActivation(ctx, {
   }
   const { files: rendered, activationPlan,
     warnings: renderWarnings = [], readOnlyOmitted = [] } =
-    renderNativeAdapters(config,
-      { configRel, projectRoot, installRoot, catalog });
+    renderNativeAdapters(config, {
+      configRel, projectRoot, installRoot, catalog,
+      ...(toolRisk === undefined ? {} : { toolRisk }),
+    });
   const byRel = new Map(rendered.map((f) => [f.rel, f.content]));
   const warnings = [...renderWarnings];
 
@@ -642,13 +645,14 @@ function conflictError(cause, host, blocked) {
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
  *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
- *   entry?: string | string[]}} options
+ *   entry?: string | string[], toolRisk?: any}} options
  */
 export function prepareActivation(ctx, {
   host, surface, installRoot, gateOnly = false, select, only, entry,
+  toolRisk,
 } = {}) {
   const plan = buildActivation(ctx, {
-    host, surface, installRoot, gateOnly, select, only, entry,
+    host, surface, installRoot, gateOnly, select, only, entry, toolRisk,
   });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const blocked = sharedConfigConflicts(planned);
@@ -679,13 +683,14 @@ export function prepareActivation(ctx, {
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
  *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
- *   entry?: string | string[]}} options
+ *   entry?: string | string[], toolRisk?: any}} options
  */
 export function applyActivation(ctx, {
   host, surface, installRoot, gateOnly = false, select, only, entry,
+  toolRisk,
 } = {}) {
   const plan = buildActivation(ctx, {
-    host, surface, installRoot, gateOnly, select, only, entry,
+    host, surface, installRoot, gateOnly, select, only, entry, toolRisk,
   });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const blocked = sharedConfigConflicts(planned);

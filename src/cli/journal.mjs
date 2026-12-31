@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { resolveContext } from '../core/context.mjs';
 import { err } from '../core/errors.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { decimalInt, projectFlag, readInputFile, readJsonInput, requireFlag } from './args.mjs';
 
 export async function cmdJournal(sub, positional, flags, io) {
   if (sub === 'verify-anchor') {
@@ -338,7 +338,7 @@ export async function cmdJournal(sub, positional, flags, io) {
       ...releaseJournalLegalHold(bound, operationId,
         { owner, reference, reason, expectedHoldDigest }) };
   }
-  const input = readInputFile(requireFlag(flags, '--input'), 'journal recovery input');
+  const input = readJsonInput(flags, 'journal recovery input');
   return flags['--apply']
     ? recoverJournalOperation(bound, positional[0], input)
     : prepareJournalRecovery(bound, positional[0], input);

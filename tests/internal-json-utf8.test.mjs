@@ -1157,7 +1157,7 @@ test('mcp catalog_get rejects non-roundtrippable resource bytes (CATALOG_MALFORM
     const get = tools.find((x) => x.name === 'scopegrain_catalog_get');
     const res = await get.handler({ kind: 'command', id: 'c1' });
     assert.equal(res.isError, true);
-    const payload = JSON.parse(res.content[0].text);
+    const payload = JSON.parse(res.content[0].text).error;
     assert.equal(payload.code, 'CATALOG_MALFORMED');
   } finally { cleanup(dir); }
 });

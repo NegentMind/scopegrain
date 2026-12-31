@@ -5,13 +5,13 @@
 `scopegrain mcp --project .` arranca el servidor MCP del proyecto (stdio). Hay dos perfiles:
 
 - `--tools full` (**defecto**): la superficie completa (79 herramientas hoy), sin descubrimiento progresivo.
-- `--tools core`: conjunto acotado (20 anunciadas hoy: el subconjunto diario más `scopegrain_find_tool`, el descubrimiento progresivo que solo existe en core).
+- `--tools core`: conjunto acotado (26 anunciadas hoy: 25 herramientas del subconjunto diario más `scopegrain_find_tool`, el descubrimiento progresivo que solo existe en core): `scopegrain_context`, `scopegrain_status`, `scopegrain_list_tasks`, `scopegrain_get_task`, `scopegrain_next_task`, `scopegrain_task_create`, `scopegrain_task_transition`, `scopegrain_task_meta`, `scopegrain_task_disposition`, `scopegrain_check_action`, `scopegrain_memory_read`, `scopegrain_memory_add`, `scopegrain_note_create`, `scopegrain_note_get`, `scopegrain_note_list`, `scopegrain_note_search`, `scopegrain_plan_next`, `scopegrain_catalog_list`, `scopegrain_catalog_get`, `scopegrain_workflow_packet`, `scopegrain_skills_search`, `scopegrain_verify_list`, `scopegrain_verify_add`, `scopegrain_verify_approve`, `scopegrain_verify_run` + `scopegrain_find_tool`. Pierde el resto del perfil full (aprobaciones, goals, checklists, migraciones, tools registry, plan update/preview/get, skills list/show/status, lecturas backend de memoria, task authorize/reassess/link, getters de artefactos/specs/sessions/tools...), recuperables por sesión con `scopegrain_find_tool` (activate:true) o reiniciando con `--tools full`.
 
 El perfil `full` permite completar el flujo real de una tarea sin shell: crear/transicionar la tarea, autorizar o reevaluar su metodología, registrar y aprobar comandos de verificación (`scopegrain_verify_list|add|approve|run`), crear objetivos de aprobación y responderlos (`scopegrain_approval_target|create|answer`, incluida la forma batch acotada por `policy/auto-approve.json`), crear especificaciones/diseños/outcomes tipados u owned (`scopegrain_specification_create`, `scopegrain_design_create`, `scopegrain_outcome_create`), enlazar tareas (`scopegrain_task_link|unlink`), gestionar checklists de revisor (`scopegrain_checklist_*`) y consultar el rollup de un goal (`scopegrain_goal_show`). Las mutaciones mantienen el contrato CLI de dry-run por defecto y `apply: true` explícito; `scopegrain_verify_run` solo ejecuta un comando previamente aprobado mediante argv literal, sin shell, y respeta `--allow-write` sobre HTTP.
 
 ### Matriz de paridad y fallback shell
 
-`scopegrain_context` incluye `mcpParity` (solo en la tool MCP; el packet de CLI no cambia): `profile`, `fullTaskFlowViaMcp`, `fullTaskFlowScope`, `shellFallbackRequired` (`true` cuando queda alguna capacidad `cliOnly` con `needsShell`, hoy ambos perfiles) y `cliOnly` con la lista explícita de capacidades sin tool MCP (`capability`, `command`, `needsShell`, `whenRequired`, `reason`). El perfil `full` cubre el flujo light/typed-v1 de una tarea por MCP; `plan create`, `session create` para contextos v2, `artifact add` legacy, lecturas design/outcome, operaciones admin y `journal recover` siguen siendo CLI-only.
+`scopegrain_context` incluye `mcpParity`; el fallback CLI `scopegrain context` añade el mismo bloque con el perfil efectivo (resuelto desde `SCOPEGRAIN_MCP_TOOLS` o `full`): `profile`, `fullTaskFlowViaMcp`, `fullTaskFlowScope`, `shellFallbackRequired` (`true` cuando queda alguna capacidad `cliOnly` con `needsShell`, hoy ambos perfiles) y `cliOnly` con la lista explícita de capacidades sin tool MCP (`capability`, `command`, `needsShell`, `whenRequired`, `reason`). El perfil `full` cubre el flujo light/typed-v1 de una tarea por MCP; las capacidades fuera de ese flujo están enumeradas en `cliOnly` (34 entradas: plan create/list, sesiones, artifacts legacy, admin, journals, distribution, structure, etc.).
 
 | Capacidad / gate | Superficie MCP | Razón CLI-only |
 |---|---|---|
@@ -25,9 +25,52 @@ El perfil `full` permite completar el flujo real de una tarea sin shell: crear/t
 | `plan create` | ninguno | CLI-only: no hay tool MCP para crear planes; usar `scopegrain plan create`. |
 | `session create for schema v2 review contexts` | ninguno | CLI-only: las revisiones fresh schemaVersion 2 requieren sesiones registradas creadas con `scopegrain session create`. |
 | `artifact add for review/decision/research/report-v1/handoff/lesson` | `specification_create`/`design_create`/`outcome_create` solo para tipos tipados | CLI-only: otros tipos y reportes V1 requieren `scopegrain artifact add`. |
-| `design/outcome show` | ninguno (solo `artifact_get`/`specification_get`) | CLI-only: lecturas owned con `scopegrain design show` / `scopegrain outcome show --owned`. |
-| `admin host activate/update/structure refresh/inspect --save` | ninguno | CLI-only: operaciones administrativas de host, update, estructura e inspect --save. |
+| `design/outcome show` | ninguno (solo `get_task`/artifacts) | CLI-only: `specification show`, `design show` y `outcome show` leen el store tipado; con `--owned` leen el registro owned. |
+| `admin host activate/manifest/parity/gate/update/structure refresh/inspect --save` | ninguno | CLI-only: operaciones administrativas de host, update, estructura e inspect --save. |
 | `journal recover` | ninguno | CLI-only: la recuperación del journal es administrativa. |
+
+### Capacidades CLI-only declaradas
+
+`mcpParity.cliOnly` enumera todas las capacidades sin tool MCP; ninguna otra superficie CLI queda sin declarar:
+
+- `plan create`
+- `session create for schema v2 review contexts`
+- `artifact add for review/decision/research/report-v1/handoff/lesson`
+- `design/outcome show`
+- `admin host activate/manifest/parity/gate/update/structure refresh/inspect --save`
+- `journal recover`
+- `workspace init/show/register`
+- `capture create / capture review / capture show / capture proposals`
+- `rule list/show/propose/approve/archive/import`
+- `report save/list`
+- `savepoint save/show`
+- `verify discover/approve-discovered`
+- `hooks install/uninstall/halt/resume`
+- `config path/show/set`
+- `worktree create/list/remove/sync`
+- `dist run/stack/compose/validate/bundle-validate/extension-register/extension-list/extension-activate/extension-deactivate/extension-remove/bundle-install/bundle-mount/bundle-unmount/bundle-uninstall/mounted-list/selftest/journal/pack/preset-register/preset-list/preset-remove`
+- `view`
+- `eval replay`
+- `catalog check/select/legacy/legacy-show`
+- `resource restore-plan/restore/ecc-convert`
+- `skills index`
+- `lifecycle init/adopt/update/backup/restore/uninstall/helper install/helper list`
+- `plan create/list/show/status/validate/conclude/merge-step/run/stories/doc`
+- `specification clarify`
+- `constitution show/set`
+- `activity record`
+- `artifact add/list`
+- `session create/record`
+- `journal list/show/verify/checkpoint/export-anchor/verify-anchor/export-telemetry/verify-telemetry/export-siem/compact/legal-hold place/release/rotate-key`
+- `migration list`
+- `structure scan/status/show/refresh`
+- `vantadb setup/sync/list/reinforce/distill/sync-memory/sync-persona`
+- `task activate/active/deactivate/doc/gate/analyze/converge`
+- `investigate/assess`
+
+### Contrato JSON y errores MCP
+
+Las tools MCP devuelven el mismo envelope que el CLI: las mutaciones usan `{mode:'dry-run'|'applied',applied:boolean,task|record}` (preview por defecto; `apply:true` persiste), y los errores viajan como `{error:{code,message,retryable,...}}` tanto en `content[0].text` como en `structuredContent` (con campos estructurados como `expectedRevision`/`actualRevision` en `REVISION_MISMATCH` o `line`/`column` en `MALFORMED_JSON`). `scopegrain_context` acepta además `tokenBudget`, `fields` y `compact` (paridad con el CLI) y los schemas de entrada son cerrados (sin `z.record(unknown)` en `task_meta.set`, `task_create.methodology`/`relations`, `goal_create.metrics`; `workflow_packet.mode` es un token acotado). El entrypoint directo `node src/mcp/server.mjs` usa un parser estricto: flags desconocidos o sin valor fallan con `INVALID_ARGS` y exit 2.
 
 ### Frontera de seguridad de las escrituras MCP
 

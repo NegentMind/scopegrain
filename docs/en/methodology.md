@@ -249,7 +249,7 @@ applies. See also [workflows](workflows.md) for lanes and worktrees.
 
 ## Boundary, derived-state and clock tests
 
-The [testing patterns reference](../resources/core/references/testing-patterns.md)
+The [testing patterns reference](../../resources/core/references/testing-patterns.md)
 fixes three rules every requirement must follow when writing scenarios:
 
 - **Boundary terms**: "up to", "at least", "at most", "minimum", "maximum" or a

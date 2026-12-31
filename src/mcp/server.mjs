@@ -80,7 +80,7 @@ import {
   getChecklist, listChecklistsDetailed, prepareChecklist,
   markChecklistItem, validateChecklistMark, MAX_CHECKLIST_ITEMS,
 } from '../core/checklists.mjs';
-import { finishCreation } from '../cli/creation.mjs';
+import { finishCreation } from '../core/creation.mjs';
 import { checkMethodology } from '../core/methodology.mjs';
 import { getSession, resumeSession } from '../core/sessions.mjs';
 import { bindWorkspace, getWorkspace } from '../core/workspaces.mjs';
@@ -167,6 +167,12 @@ export const CORE_TOOL_NAMES = [
   'scopegrain_plan_next',
   'scopegrain_catalog_list',
   'scopegrain_catalog_get',
+  'scopegrain_workflow_packet',
+  'scopegrain_skills_search',
+  'scopegrain_verify_list',
+  'scopegrain_verify_add',
+  'scopegrain_verify_approve',
+  'scopegrain_verify_run',
 ];
 const CORE_TOOL_SET = new Set(CORE_TOOL_NAMES);
 // Progressive-disclosure meta-tool (task 753), advertised only in the
@@ -235,9 +241,11 @@ function textResult(value) {
 }
 
 function errorResult(e) {
+  const payload = { error: toErrorPayload(e) };
   return {
     isError: true,
-    content: [{ type: 'text', text: JSON.stringify(toErrorPayload(e)) }],
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
+    structuredContent: payload,
   };
 }
 
@@ -452,6 +460,77 @@ export function createMCPTools(ctx, z,
       needsShell: z.boolean(), whenRequired: z.string(),
     }).passthrough()),
   }).passthrough();
+  const GOAL_METRIC = z.object({
+    name: z.string().max(MAX_ARG_CHARS),
+    operator: z.enum(['lt', 'lte', 'eq', 'gte', 'gt']),
+    target: z.union([z.string().max(MAX_ARG_CHARS), z.number()]),
+    current: z.union([z.string().max(MAX_ARG_CHARS), z.number()]).nullable()
+      .optional(),
+    source: z.string().max(MAX_ARG_CHARS).optional(),
+  }).strict();
+  const GOAL_METRIC_OR_STRING = z.union([
+    z.string().max(MAX_ARG_CHARS), GOAL_METRIC,
+  ]);
+  const TASK_META_SET = z.object({
+    backlog: z.unknown().optional(),
+    priority: z.unknown().optional(),
+    severity: z.unknown().optional(),
+    type: z.unknown().optional(),
+    effort: z.unknown().optional(),
+    estimate: z.unknown().optional(),
+    source: z.unknown().optional(),
+    relations: z.unknown().optional(),
+    dependsOn: z.unknown().optional(),
+    goalIds: z.unknown().optional(),
+    analysis: z.unknown().optional(),
+    steps: z.unknown().optional(),
+    notes: z.unknown().optional(),
+    skills: z.unknown().optional(),
+    uncertainty: z.unknown().optional(),
+    allowedTools: z.unknown().optional(),
+    requiredCapabilities: z.unknown().optional(),
+    agentRole: z.unknown().optional(),
+    expectedOutputs: z.unknown().optional(),
+    sideEffects: z.unknown().optional(),
+    executionType: z.unknown().optional(),
+    outputContract: z.unknown().optional(),
+    reviewRubric: z.unknown().optional(),
+    fallback: z.unknown().optional(),
+    contextInheritance: z.unknown().optional(),
+    modelTier: z.unknown().optional(),
+    directives: z.unknown().optional(),
+    sharedContext: z.unknown().optional(),
+    dataClassification: z.unknown().optional(),
+    budget: z.unknown().optional(),
+    tags: z.unknown().optional(),
+    blastRadius: z.unknown().optional(),
+  }).strict();
+  const METHODOLOGY_DATA = z.object({
+    schemaVersion: z.literal(1),
+    request: z.string().max(MAX_ARG_CHARS),
+    intent: z.enum(['change', 'read-only']),
+    authorization: z.object({
+      status: z.enum(['authorized', 'missing', 'declined']),
+      actor: z.string().max(MAX_ARG_CHARS).nullable().optional(),
+      reference: z.string().max(MAX_ARG_CHARS).nullable().optional(),
+    }).strict(),
+    understanding: z.enum(['sufficient', 'insufficient']),
+    uncertainty: z.enum(['resolved', 'unresolved']),
+    risk: z.enum(['contained', 'named', 'unknown']),
+    riskCategories: z.array(z.enum([
+      'security', 'data-integrity', 'public-contract', 'concurrency',
+      'delivery', 'external-effects', 'verification-gap', 'other',
+    ])).max(16),
+    continuity: z.enum(['diff-sufficient', 'record-required']),
+    evidence: z.array(z.string().max(MAX_ARG_CHARS)).min(1).max(256),
+    preferredRoute: z.enum(['auto', 'sdd']).optional(),
+  }).strict();
+  const RELATION_SET = z.object({
+    see: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional(),
+    supersedes: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional(),
+    duplicateOf: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional(),
+    blocks: z.array(z.string().max(MAX_ARG_CHARS)).max(256).optional(),
+  }).strict();
   const OUTPUT = {
     scopegrain_context: z.object({
       schemaVersion: z.number().int(), generatedAt: z.string(),
@@ -467,8 +546,8 @@ export function createMCPTools(ctx, z,
       malformed: z.array(z.record(z.unknown())),
     }).passthrough(),
     scopegrain_get_task: TASK,
-    scopegrain_task_meta: TASK,
-    scopegrain_task_disposition: TASK,
+    scopegrain_task_meta: APPLIED_TASK,
+    scopegrain_task_disposition: APPLIED_TASK,
     scopegrain_task_transition: APPLIED_TASK,
     scopegrain_task_repair: APPLIED_TASK,
     scopegrain_task_create: APPLIED_TASK,
@@ -705,15 +784,34 @@ export function createMCPTools(ctx, z,
           noStructure: z.boolean().optional(),
           structureDebounceMs: z.number().int().min(1).max(3600000).optional()
             .describe('structure cache window ms; omit = read-only rescan'),
+          tokenBudget: z.number().int().min(1).max(1000000).optional()
+            .describe('adaptive trim budget in estimated tokens'),
+          fields: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('CSV of top-level packet keys to keep'),
+          compact: z.boolean().optional()
+            .describe('emit compact JSON without pretty-printing'),
           explain: z.boolean().optional(),
         },
         annotations: READ_BACKEND,
       },
       handler: wrapUntrusted('session-packet', async ({ tail, timeoutMs,
-        noVantadb, noStructure, structureDebounceMs, explain }) => {
+        noVantadb, noStructure, structureDebounceMs, tokenBudget, fields,
+        compact, explain }) => {
         const packet = await assembleContextPacket(ctx, { tail, timeoutMs,
-          noVantadb, noStructure, structureDebounceMs, explain });
-        return { ...packet, mcpParity: mcpParityForProfile(resolvedProfile) };
+          noVantadb, noStructure, structureDebounceMs, tokenBudget, fields,
+          compact, explain });
+        let result = { ...packet,
+          mcpParity: mcpParityForProfile(resolvedProfile) };
+        // Keep CLI --fields parity: project top-level keys of the returned
+        // packet after assembly (unknown names are dropped silently, same
+        // as the CLI dispatcher).
+        if (typeof fields === 'string') {
+          const keep = fields.split(',').map((s) => s.trim()).filter(Boolean);
+          result = Object.fromEntries(keep
+            .filter((k) => Object.hasOwn(result, k))
+            .map((k) => [k, result[k]]));
+        }
+        return result;
       }),
     },
     {
@@ -824,7 +922,11 @@ export function createMCPTools(ctx, z,
         inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
         annotations: READ_ONLY,
       },
-      handler: wrapUntrusted('task', async ({ id }) => getTask(ctx, id)),
+      handler: wrapUntrusted('task', async ({ id }) => {
+        const task = getTask(ctx, id);
+        const { taskNextSteps } = await import('../core/next-steps.mjs');
+        return { ...task, nextSteps: taskNextSteps(ctx, task) };
+      }),
     },
     {
       name: 'scopegrain_check_action',
@@ -1018,7 +1120,8 @@ export function createMCPTools(ctx, z,
         description: 'Workflow packet for a catalog command (lazy index by default; full:true inlines bodies)',
         inputSchema: {
           command: z.string().max(MAX_ARG_CHARS),
-          mode: z.string().max(MAX_ARG_CHARS).optional(),
+          mode: z.string().max(64).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)
+            .optional().describe('catalog mode/alias mode token'),
           taskId: z.string().max(MAX_ARG_CHARS).optional(),
           host: z.string().max(MAX_ARG_CHARS).optional(),
           profile: z.string().max(MAX_ARG_CHARS).optional(),
@@ -1452,13 +1555,14 @@ export function createMCPTools(ctx, z,
           id: z.string().max(MAX_ARG_CHARS),
           expectedRevision: z.number().int().min(0)
             .max(Number.MAX_SAFE_INTEGER),
-          set: z.record(z.unknown()).optional()
-            .describe('fields patch'),
+          set: TASK_META_SET.optional()
+            .describe('closed fields patch'),
           addNote: z.string().max(MAX_ARG_CHARS).optional(),
           stepIndex: z.number().int().min(0).max(1000000).optional(),
           stepStatus: z.enum(STEP_STATUSES).optional(),
           approvalRef: z.string().max(64).regex(/^[0-9a-f]{64}$/).optional()
             .describe('approval digest authorizing a dataClassification downgrade'),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
@@ -1476,7 +1580,9 @@ export function createMCPTools(ctx, z,
         if (a.stepIndex !== undefined || a.stepStatus !== undefined) {
           input.stepStatus = { index: a.stepIndex, status: a.stepStatus };
         }
-        return updateTaskMeta(ctx, input);
+        if (a.apply !== true) return previewMeta(input);
+        return { mode: 'applied', applied: true,
+          task: updateTaskMeta(ctx, input) };
       }),
     },
     {
@@ -1491,17 +1597,23 @@ export function createMCPTools(ctx, z,
           kind: z.enum(DISPOSITION_KINDS),
           reason: z.string().max(MAX_ARG_CHARS).optional(),
           by: z.string().max(MAX_ARG_CHARS).optional(),
+          apply: z.boolean().optional(),
         },
         annotations: WRITE_DISCARD,
       },
-      handler: wrap(async (a) => updateTaskMeta(ctx, {
-        id: a.id, expectedRevision: a.expectedRevision,
-        disposition: a.kind === 'active' ? null : {
-          kind: a.kind,
-          ...(a.reason !== undefined ? { reason: a.reason } : {}),
-          ...(a.by !== undefined ? { by: a.by } : {}),
-        },
-      })),
+      handler: wrap(async (a) => {
+        const input = {
+          id: a.id, expectedRevision: a.expectedRevision,
+          disposition: a.kind === 'active' ? null : {
+            kind: a.kind,
+            ...(a.reason !== undefined ? { reason: a.reason } : {}),
+            ...(a.by !== undefined ? { by: a.by } : {}),
+          },
+        };
+        if (a.apply !== true) return previewMeta(input);
+        return { mode: 'applied', applied: true,
+          task: updateTaskMeta(ctx, input) };
+      }),
     },
     {
       name: 'scopegrain_task_transition',
@@ -1623,12 +1735,10 @@ export function createMCPTools(ctx, z,
           planKey: z.string().max(MAX_ARG_CHARS).optional(),
           scenarioRefs: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional(),
-          methodology: z.record(z.unknown()).optional(),
+          methodology: METHODOLOGY_DATA.optional(),
           dependsOn: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional().describe('dependency task UUIDs'),
-          relations: z.record(
-            z.array(z.string().max(MAX_ARG_CHARS)).max(256))
-            .optional().describe('typed edges'),
+          relations: RELATION_SET.optional().describe('typed edges'),
           goalIds: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional(),
           apply: z.boolean().optional(),
@@ -1793,7 +1903,7 @@ export function createMCPTools(ctx, z,
           title: z.string().max(MAX_ARG_CHARS),
           description: z.string().max(MAX_ARG_CHARS).optional(),
           horizon: z.string().max(MAX_ARG_CHARS).optional(),
-          metrics: z.record(z.unknown()).optional(),
+          metrics: z.array(GOAL_METRIC_OR_STRING).max(64).optional(),
           status: z.enum(GOAL_STATUSES).optional()
             .describe('initial status (default open)'),
           successMetrics: z.array(z.record(z.unknown())).max(64).optional()
@@ -2447,8 +2557,15 @@ export function createMCPTools(ctx, z,
       handler: wrap(async () => buildMcpInventory(tools)),
     },
   ];
+  // Error results carry {error:{...}} in text and structuredContent. The
+  // advertised outputSchema stays a single object schema (typed clients
+  // expect type:'object'); success properties are validated when present
+  // and the passthrough accepts the error envelope without requiring the
+  // success fields on an isError result.
   for (const t of tools) {
-    t.config.outputSchema = OUTPUT[t.name] ?? OBJECT;
+    const base = OUTPUT[t.name] ?? OBJECT;
+    t.config.outputSchema = typeof base.partial === 'function'
+      ? base.partial() : base;
   }
   // Progressive disclosure (task 753): discovery meta-tool, advertised
   // only in the core profile. Its handler closes over the complete
@@ -2909,42 +3026,94 @@ export async function startMCPServer({
   return server;
 }
 
+// Strict parser for the direct entrypoint (`node src/mcp/server.mjs ...`).
+// Mirrors the CLI contract: GNU --flag=value, no unknown flags, no swallowed
+// values, INVALID_ARGS exit 2. Shared with tests.
+const MCP_DIRECT_VALUE_FLAGS = new Set(['--project', '--config', '--tools']);
+const MCP_DIRECT_BOOL_FLAGS = new Set(['--http', '--allow-write']);
+
+export function parseMcpArgv(argv) {
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (typeof arg !== 'string') {
+      throw err('INVALID_ARGS', 'argv elements must be strings');
+    }
+    if (arg === '--yes' || arg === '--force') {
+      throw err('INVALID_ARGS',
+        `${arg} is not supported; confirmation is always explicit`);
+    }
+    if (arg === '--help' || arg === '-h') {
+      throw err('INVALID_ARGS',
+        'mcp direct entrypoint accepts: --project PATH [--config REL] '
+        + '[--tools core|full] [--http] [--allow-write]');
+    }
+    let name = arg;
+    let inline;
+    if (arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      if (eq > 2) {
+        name = arg.slice(0, eq);
+        inline = arg.slice(eq + 1);
+      }
+      if (MCP_DIRECT_BOOL_FLAGS.has(name)) {
+        if (inline !== undefined) {
+          throw err('INVALID_ARGS', `${name} does not take a value`);
+        }
+        flags[name] = true;
+        continue;
+      }
+      if (MCP_DIRECT_VALUE_FLAGS.has(name)) {
+        let value = inline;
+        if (value === undefined) {
+          const next = argv[i + 1];
+          if (typeof next !== 'string' || next.startsWith('--')) {
+            throw err('INVALID_ARGS', `${name} requires a value`);
+          }
+          value = next;
+          i += 1;
+        }
+        if (value === '') {
+          throw err('INVALID_ARGS', `${name} requires a non-empty value`);
+        }
+        flags[name] = value;
+        continue;
+      }
+      throw err('INVALID_ARGS', `unknown flag ${arg}`);
+    }
+    throw err('INVALID_ARGS', `unexpected positional argument '${arg}'`);
+  }
+  if (flags['--project'] === undefined) {
+    throw err('INVALID_ARGS', 'mcp requires --project PATH');
+  }
+  return {
+    project: flags['--project'],
+    config: flags['--config'],
+    http: flags['--http'] === true,
+    allowWrite: flags['--allow-write'] === true,
+    profile: flags['--tools'],
+  };
+}
+
 // Main guard: running `node src/mcp/server.mjs --project P [--config C]
 // [--tools core|full]` starts the server; importing does not. --tools
 // defaults to SCOPEGRAIN_MCP_TOOLS, then 'full' (installed clients keep
 // advertising all 79 tools unless they opt in).
 const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedAs && invokedAs === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  // A flag without a value must not swallow the next flag: missing or
-  // '--'-prefixed values are absent, not arguments.
-  const flagValue = (flag) => {
-    const i = argv.indexOf(flag);
-    const v = i >= 0 ? argv[i + 1] : undefined;
-    return v !== undefined && !v.startsWith('--') ? v : undefined;
-  };
-  const project = flagValue('--project');
-  if (!project) {
-    const payload = toErrorPayload(
-      err('INVALID_ARGS', 'mcp requires --project PATH'));
+  let options;
+  try {
+    options = parseMcpArgv(process.argv.slice(2));
+    // Resolve the profile eagerly so an invalid --tools / env fails with
+    // INVALID_ARGS before the server binds a transport.
+    resolveMcpToolProfile({ profile: options.profile });
+  } catch (e) {
+    const payload = toErrorPayload(e);
     process.stderr.write(JSON.stringify({ error: payload }) + '\n');
-    process.exitCode = 1;
-  } else {
-    const config = flagValue('--config');
-    let toolsProfile;
-    try {
-      toolsProfile = resolveMcpToolProfile({ profile: flagValue('--tools') });
-    } catch (e) {
-      const payload = toErrorPayload(e);
-      process.stderr.write(JSON.stringify({ error: payload }) + '\n');
-      process.exitCode = 1;
-    }
-    if (toolsProfile !== undefined) startMCPServer({
-      project, config,
-      http: argv.includes('--http'),
-      allowWrite: argv.includes('--allow-write'),
-      profile: toolsProfile,
-    }).catch((e) => {
+    process.exitCode = e && e.code === 'INVALID_ARGS' ? 2 : 1;
+  }
+  if (options !== undefined) {
+    startMCPServer(options).catch((e) => {
       const payload = toErrorPayload(e);
       process.stderr.write(JSON.stringify({ error: payload }) + '\n');
       process.exitCode = 1;

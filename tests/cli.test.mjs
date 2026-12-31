@@ -537,8 +537,10 @@ test('task repair through the CLI: preview writes nothing, --apply persists', as
     const ioApply = fakeIO();
     assert.equal(await run(repairArgv(['--apply']), ioApply), 0);
     const repaired = lastJson(ioApply);
-    assert.equal(repaired.verification, null);
-    assert.equal(repaired.revision, 1);
+    assert.equal(repaired.mode, 'applied');
+    assert.equal(repaired.applied, true);
+    assert.equal(repaired.task.verification, null);
+    assert.equal(repaired.task.revision, 1);
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).verification, null);
     const ioShow = fakeIO();
     assert.equal(await run(['task', 'show', '--project', dir, task.id],
@@ -654,7 +656,8 @@ test('task create and CLOSE emit the readable task document', async () => {
     assert.equal(await run(['task', 'transition', '--project', dir,
       task.id, 'CLOSE', '--revision', '5', '--apply'], ioClose), 0);
     const closed = lastJson(ioClose);
-    assert.equal(closed.state, 'CLOSE');
+    assert.equal(closed.mode, 'applied');
+    assert.equal(closed.task.state, 'CLOSE');
     assert.equal(closed.document.changed, true);
     assert.match(fs.readFileSync(closed.document.path, 'utf8'), /state: CLOSE/);
     // The CLOSE archive carries the minimum measurement frame: one outcome

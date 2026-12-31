@@ -54,12 +54,13 @@ test('authorize previews then applies; CAS revision and history recorded', async
     ], io);
     assert.equal(applied, 0);
     const next = lastJson(io);
-    assert.equal(next.revision, 1);
-    const auth = next.methodology.authorization;
+    assert.equal(next.mode, 'applied');
+    assert.equal(next.task.revision, 1);
+    const auth = next.task.methodology.authorization;
     assert.deepEqual(auth, {
       status: 'authorized', actor: 'owner', reference: 'decision D-7',
     });
-    const last = next.history[next.history.length - 1];
+    const last = next.task.history[next.task.history.length - 1];
     assert.equal(last.event, 'authorized');
     assert.equal(last.actor, 'owner');
     assert.equal(last.reference, 'decision D-7');

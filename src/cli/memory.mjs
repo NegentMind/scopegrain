@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { err } from '../core/errors.mjs';
 import { resolveContext } from '../core/context.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag } from './args.mjs';
+import { decimalInt, projectFlag, readJsonInput, requireFlag } from './args.mjs';
 
 // Append-only operational memory: lessons, skill outcomes and the
 // progress archive live as bounded JSONL under paths.memory.
@@ -12,8 +12,7 @@ export async function cmdMemory(sub, flags) {
     config: flags['--config'],
   });
   if (sub === 'add') {
-    const input = readInputFile(
-      requireFlag(flags, '--input'), 'memory input');
+    const input = readJsonInput(flags, 'memory input');
     const log = requireFlag(flags, '--log');
     if (!flags['--apply']) {
       return {

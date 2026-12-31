@@ -352,7 +352,8 @@ export function classifyHookTool(toolName) {
   if (execTools.includes(tool)) return 'exec';
   if (readTools.includes(tool)) return 'read';
   if (hostTools.includes(tool)) return 'host';
-  if (hostToolPrefixes.some((prefix) => tool.startsWith(prefix))) {
+  if (hostToolPrefixes.some(
+    (prefix) => tool.startsWith(prefix) && tool.length > prefix.length)) {
     return 'host';
   }
   return 'other';

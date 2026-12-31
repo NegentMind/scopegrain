@@ -3,7 +3,7 @@
 [![Versión](https://img.shields.io/badge/versi%C3%B3n-0.2.1-1f6feb?style=flat-square)](CHANGELOG.md)
 [![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-2da44e?style=flat-square)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
-[![OpenCode](https://img.shields.io/badge/anfitri%C3%B3n-OpenCode%20V2-6e56cf?style=flat-square)](docs/native-hosts.md)
+[![OpenCode](https://img.shields.io/badge/host-OpenCode%20V2-6e56cf?style=flat-square)](docs/native-hosts.md)
 [![Docs](https://img.shields.io/badge/docs-ES%20%7C%20EN-8250df?style=flat-square)](docs/index.md)
 
 **Harness portable de ingeniería proporcional para agentes de IA.**
@@ -243,7 +243,7 @@ propuestos, no ejecutar comandos ni reemplazar contenido existente. Ver el
 | Revisión | `review` / `approval answer` | Revisión independiente, waiver y aprobaciones humanas |
 | Skills | `skills status` / `skills list` / `skills search` | Manifiesto multi-raíz de solo lectura; `skills index --apply` escribe la caché derivada |
 | Anfitriones | `host activate` / `host parity` | Proyecciones nativas por proyecto y verificación de paridad |
-| Visor | `view` | Dashboard local en inglés o español; lectura por defecto con escrituras opt-in gobernadas |
+| Visor | `view` | Panel local en inglés o español; lectura por defecto con escrituras opt-in gobernadas |
 | Estructura | `structure status` / `structure refresh` | Índice estructural stat-only o reconstrucción explícita |
 
 La superficie completa está en la [referencia CLI](docs/cli-reference.md) y en
@@ -304,7 +304,7 @@ del sistema en ES/EN. Ver [Visor y API](docs/viewer.md).
 > Pendiente de recaptura: las capturas y el video siguientes son anteriores al
 > rediseño del visor del 2026-12-16; se conservan como evidencia histórica.
 
-![Visor de Scopegrain - Espacio de trabajo](docs/assets/viewer-workspace-es.png)
+![Visor de Scopegrain - Resumen](docs/assets/viewer-workspace-es.png)
 
 ![Visor de Scopegrain - Tareas](docs/assets/viewer-tasks-es.png)
 

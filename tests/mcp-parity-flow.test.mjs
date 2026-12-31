@@ -41,7 +41,7 @@ function parsed(result) {
 
 function errorCode(result) {
   assert.equal(result.isError, true, JSON.stringify(result));
-  return JSON.parse(result.content[0].text).code;
+  return JSON.parse(result.content[0].text).error.code;
 }
 
 function toolMap(ctx, options) {
@@ -561,8 +561,36 @@ test('parity matrix: every required gate maps to an MCP tool or a documented CLI
       'session create for schema v2 review contexts',
       'artifact add for review/decision/research/report-v1/handoff/lesson',
       'design/outcome show',
-      'admin host activate/update/structure refresh/inspect --save',
+      'admin host activate/manifest/parity/gate/update/structure refresh/inspect --save',
       'journal recover',
+      'workspace init/show/register',
+      'capture create / capture review / capture show / capture proposals',
+      'rule list/show/propose/approve/archive/import',
+      'report save/list',
+      'savepoint save/show',
+      'verify discover/approve-discovered',
+      'hooks install/uninstall/halt/resume',
+      'config path/show/set',
+      'worktree create/list/remove/sync',
+      'dist run/stack/compose/validate/bundle-validate/extension-register/extension-list/extension-activate/extension-deactivate/extension-remove/bundle-install/bundle-mount/bundle-unmount/bundle-uninstall/mounted-list/selftest/journal/pack/preset-register/preset-list/preset-remove',
+      'view',
+      'eval replay',
+      'catalog check/select/legacy/legacy-show',
+      'resource restore-plan/restore/ecc-convert',
+      'skills index',
+      'lifecycle init/adopt/update/backup/restore/uninstall/helper install/helper list',
+      'plan create/list/show/status/validate/conclude/merge-step/run/stories/doc',
+      'specification clarify',
+      'constitution show/set',
+      'activity record',
+      'artifact add/list',
+      'session create/record',
+      'journal list/show/verify/checkpoint/export-anchor/verify-anchor/export-telemetry/verify-telemetry/export-siem/compact/legal-hold place/release/rotate-key',
+      'migration list',
+      'structure scan/status/show/refresh',
+      'vantadb setup/sync/list/reinforce/distill/sync-memory/sync-persona',
+      'task activate/active/deactivate/doc/gate/analyze/converge',
+      'investigate/assess',
     ];
     const contextTool = tools.get('scopegrain_context');
     const fullPacket = parsed(await contextTool.handler({

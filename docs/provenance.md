@@ -14,7 +14,7 @@ verificar se declara explicitamente como desconocido.
 
 | Fuente | Contenido |
 | --- | --- |
-| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.3`); catalogo canonico activo (incluye 339 recursos ECC importados y adaptados, ver secciones 9 y 10) |
+| `resources/manifest.json` | 507 entradas + 37 aliases (v`0.2.5`); catalogo canonico activo (incluye 339 recursos ECC importados y adaptados, ver secciones 9 y 10) |
 | `provenance/legacy-inventory.json` | 268 entradas heredadas con sha256, indicadores y bloqueos; cuerpos no incluidos |
 | `provenance/legacy-classification.json` | Triage por identificador de las 197 skills heredadas |
 | `provenance/legacy-source-manifest.json` | Catalogo de primera generacion (retirado en `5021a5c`) |

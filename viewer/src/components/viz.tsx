@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 export const PIPELINE_ORDER = [
   'PLAN', 'ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT', 'CLOSE',
 ];
-const SIDE_STATES = ['RESEARCH', 'STALL', 'ABANDON'];
+export const SIDE_STATES = ['RESEARCH', 'STALL', 'ABANDON'];
 
 // Poll a revalidate fn every `ms` while the tab is visible, plus an
 // immediate run on focus/visibility regain.

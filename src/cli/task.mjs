@@ -7,7 +7,7 @@ import { resolveContext } from '../core/context.mjs';
 import { isInside, isSameOrAncestor, resolveInside } from '../core/paths.mjs';
 import { lstatOrNull } from '../core/fsx.mjs';
 import { assertBacklogAssignmentAllowed } from '../core/backlog-freeze.mjs';
-import { decimalInt, projectFlag, readInputFile, requireFlag, validateEvidenceArg } from './args.mjs';
+import { decimalInt, projectFlag, readInputFile, readJsonInput, requireFlag, validateEvidenceArg } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
 // Contrast an edited path against the project root and the task's declared
@@ -75,7 +75,7 @@ const LEGACY_CREATE_FLAGS = ['--title', '--contract', '--author',
 
 function guardBacklogAssignment(ctx, sub, positional, flags, listTasks) {
   if (sub !== 'create' && sub !== 'meta') return;
-  if (!flags?.['--input']) return;
+  if (!flags?.['--input'] && !Object.hasOwn(flags ?? {}, '--data')) return;
   // Mirror the create branch's mutual-exclusion seam: `--input` plus
   // legacy create flags must be rejected there BEFORE the input file
   // is read, so the guard leaves that combination untouched.
@@ -83,7 +83,7 @@ function guardBacklogAssignment(ctx, sub, positional, flags, listTasks) {
       && LEGACY_CREATE_FLAGS.some((n) => Object.hasOwn(flags, n))) return;
   let input;
   try {
-    input = readInputFile(flags['--input'], 'task input');
+    input = readJsonInput(flags, 'task input');
   } catch { return; }
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return;
@@ -139,12 +139,12 @@ export async function cmdTask(sub, positional, flags, io) {
   if (sub === 'create') {
     const legacyFlags = ['--title', '--contract', '--author', '--scope',
       '--spec', '--design', '--plan'];
-    if (Object.hasOwn(flags, '--input')) {
+    if (Object.hasOwn(flags, '--input') || Object.hasOwn(flags, '--data')) {
       if (legacyFlags.some((name) => Object.hasOwn(flags, name))) {
         throw err('INVALID_ARGS',
           '--input is mutually exclusive with legacy task create flags');
       }
-      const input = readInputFile(requireFlag(flags, '--input'), 'task input');
+      const input = readJsonInput(flags, 'task input');
       const prepared = prepareTask(ctx, input);
       return await finishCreation(ctx, 'task', prepared.task, prepared.file, flags);
     }
@@ -159,10 +159,11 @@ export async function cmdTask(sub, positional, flags, io) {
     if (mode !== 'manual'
         && !Object.hasOwn(flags, '--spec') && !Object.hasOwn(flags, '--design')) {
       throw err('METHODOLOGY_REQUIRED',
-        `task create under methodology '${mode}' requires --input FILE ` +
-        'carrying a methodology assessment or the specId+designId pair; ' +
-        'the flag form cannot express an assessment — see ' +
-        'docs/methodology.md and schemas/organic-assessment.schema.json');
+        `task create under methodology '${mode}' requires --input FILE|- ` +
+        'or --data JSON carrying a methodology assessment or the specId+designId pair; ' +
+        'the flag form cannot express an assessment — run ' +
+        '`scopegrain task create --project . --print-template` for a ready ' +
+        'template, see docs/methodology.md and schemas/organic-assessment.schema.json');
     }
     const scope = flags['--scope']
       ? flags['--scope'].split(',').map((s) => s.trim()).filter(Boolean)
@@ -241,8 +242,11 @@ export async function cmdTask(sub, positional, flags, io) {
     const evaluated = evaluateTaskMeta(ctx, getTask(ctx, input.id), input);
     return { mode: 'dry-run', applied: false, task: evaluated.next };
   };
+  const appliedMeta = (input) => ({
+    mode: 'applied', applied: true, task: updateTaskMeta(ctx, input),
+  });
   if (sub === 'meta') {
-    const input = readInputFile(requireFlag(flags, '--input'), 'task meta input');
+    const input = readJsonInput(flags, 'task meta input');
     if (flags['--revision'] === undefined) {
       throw err('INVALID_ARGS', '--revision N is required');
     }
@@ -252,7 +256,7 @@ export async function cmdTask(sub, positional, flags, io) {
       ...input,
     };
     return flags['--apply']
-      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+      ? appliedMeta(metaInput) : previewMeta(metaInput);
   }
   // Evidence repair: the bounded recovery path for records wedged by
   // TASK_MALFORMED stored evidence. Same dry-run convention as meta.
@@ -274,7 +278,8 @@ export async function cmdTask(sub, positional, flags, io) {
         ctx, getTaskForRepair(ctx, repairInput.id), repairInput);
       return { mode: 'dry-run', applied: false, task: evaluated.next };
     }
-    return repairTaskEvidence(ctx, repairInput);
+    return { mode: 'applied', applied: true,
+      task: repairTaskEvidence(ctx, repairInput) };
   }
   if (sub === 'authorize') {
     if (flags['--revision'] === undefined) {
@@ -292,7 +297,8 @@ export async function cmdTask(sub, positional, flags, io) {
         ctx, getTask(ctx, authInput.id), authInput);
       return { mode: 'dry-run', applied: false, task: evaluated.next };
     }
-    return authorizeTask(ctx, authInput);
+    return { mode: 'applied', applied: true,
+      task: authorizeTask(ctx, authInput) };
   }
   if (sub === 'reassess') {
     if (flags['--revision'] === undefined) {
@@ -301,8 +307,7 @@ export async function cmdTask(sub, positional, flags, io) {
     const reassessInput = {
       id: positional[0],
       expectedRevision: decimalInt(flags['--revision'], '--revision'),
-      methodology: readInputFile(requireFlag(flags, '--input'),
-        'task reassessment'),
+      methodology: readJsonInput(flags, 'task reassessment'),
     };
     if (!flags['--apply']) {
       validateReassessInput(reassessInput);
@@ -310,7 +315,8 @@ export async function cmdTask(sub, positional, flags, io) {
         ctx, getTask(ctx, reassessInput.id), reassessInput);
       return { mode: 'dry-run', applied: false, task: evaluated.next };
     }
-    return reassessTask(ctx, reassessInput);
+    return { mode: 'applied', applied: true,
+      task: reassessTask(ctx, reassessInput) };
   }
   if (sub === 'link-suggest') {
     // Read-only: suggestions are hints for `task link --apply`, never
@@ -364,7 +370,7 @@ export async function cmdTask(sub, positional, flags, io) {
       set,
     };
     return flags['--apply']
-      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+      ? appliedMeta(metaInput) : previewMeta(metaInput);
   }
   if (sub === 'disposition') {
     if (flags['--revision'] === undefined) {
@@ -381,7 +387,7 @@ export async function cmdTask(sub, positional, flags, io) {
       },
     };
     return flags['--apply']
-      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+      ? appliedMeta(metaInput) : previewMeta(metaInput);
   }
   if (sub === 'note') {
     if (flags['--revision'] === undefined) {
@@ -393,7 +399,7 @@ export async function cmdTask(sub, positional, flags, io) {
       addNote: requireFlag(flags, '--text'),
     };
     return flags['--apply']
-      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+      ? appliedMeta(metaInput) : previewMeta(metaInput);
   }
   if (sub === 'step') {
     if (flags['--revision'] === undefined) {
@@ -411,14 +417,16 @@ export async function cmdTask(sub, positional, flags, io) {
       },
     };
     return flags['--apply']
-      ? updateTaskMeta(ctx, metaInput) : previewMeta(metaInput);
+      ? appliedMeta(metaInput) : previewMeta(metaInput);
   }
   if (sub === 'show') {
     if (positional.length !== 1) {
       throw err('INVALID_ARGS', 'task show requires exactly one ID');
     }
     const { resolveTaskRef } = await import('../core/active.mjs');
-    return resolveTaskRef(ctx, positional[0]);
+    const { taskNextSteps } = await import('../core/next-steps.mjs');
+    const task = resolveTaskRef(ctx, positional[0]);
+    return { ...task, nextSteps: taskNextSteps(ctx, task) };
   }
   if (sub === 'activate') {
     if (positional.length !== 1) {
@@ -487,11 +495,11 @@ export async function cmdTask(sub, positional, flags, io) {
   }
   if (sub === 'checklist') {
     const cl = await import('../core/checklists.mjs');
-    if (Object.hasOwn(flags, '--input')) {
+    if (Object.hasOwn(flags, '--input') || Object.hasOwn(flags, '--data')) {
       if (positional.length !== 0) {
         throw err('INVALID_ARGS', 'checklist create takes no positional ID');
       }
-      const input = readInputFile(flags['--input'], 'checklist input');
+      const input = readJsonInput(flags, 'checklist input');
       const prepared = cl.prepareChecklist(ctx, input);
       return await finishCreation(
         ctx, 'checklist', prepared.record, prepared.file, flags);
@@ -608,13 +616,18 @@ export async function cmdTask(sub, positional, flags, io) {
       // reported without undoing a committed CLOSE.
       try {
         const doc = writeTaskDoc(ctx, next.id);
-        return { ...next, document: { path: doc.path, changed: doc.changed } };
+        return { mode: 'applied', applied: true, task: next,
+          activeTask: null,
+          document: { path: doc.path, changed: doc.changed } };
       } catch (e) {
-        return { ...next, document: { error: { code: e.code ?? 'INTERNAL',
-          message: String(e.message ?? e) } } };
+        return { mode: 'applied', applied: true, task: next,
+          activeTask: null,
+          document: { error: { code: e.code ?? 'INTERNAL',
+            message: String(e.message ?? e) } } };
       }
     }
-    return next;
+    return { mode: 'applied', applied: true, task: next,
+      ...(next.state === 'ACT' ? { activeTask: next.id } : {}) };
   }
   if (sub === 'check-action') {
     if (positional.length !== 2) {
