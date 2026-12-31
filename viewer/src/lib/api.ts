@@ -1659,7 +1659,59 @@ export interface ApprovalRecord extends Omit<ApprovalSummary, 'answers'> {
   // shape as `history`, including `comment`).
   answers: ApprovalHistoryEntry[];
 }
-export interface ApprovalList { approvals: ApprovalSummary[]; malformed: MalformedEntry[]; truncated: boolean; scanTruncated?: boolean }
+export interface ApprovalTelemetry {
+  schemaVersion: number;
+  source?: string;
+  error?: { code: string; message: string };
+  privacy?: {
+    aggregateOnly: boolean;
+    identitiesIncluded: boolean;
+    commentsIncluded: boolean;
+    targetsIncluded: boolean;
+  };
+  coverage?: { total: number; malformed: number; truncated: boolean };
+  volume?: {
+    total: number;
+    byStatus: Record<string, number>;
+    byTarget: Record<string, number>;
+    answers: number;
+    reAnswers: number;
+  };
+  latencyMs?: {
+    firstResponseSample: number;
+    firstResponseP50: number | null;
+    firstResponseP95: number | null;
+    firstResponseMax: number | null;
+    pendingSample: number;
+    pendingP50: number | null;
+    pendingP95: number | null;
+    pendingMax: number | null;
+  };
+  fatigue?: {
+    scope: string;
+    pendingBacklog: number;
+    reAnswers: number;
+    reAnswerRatio: number | null;
+    observedWindow: {
+      from: string;
+      to: string;
+      spanMs: number | null;
+      spanDays: number | null;
+    } | null;
+    approvalsPerDay: number | null;
+    decisionsPerDay: number | null;
+    peakDayDecisions: { date: string; decisions: number } | null;
+    interpretation: string;
+  };
+  bounds?: { sourceScan: string; note: string };
+}
+export interface ApprovalList {
+  approvals: ApprovalSummary[];
+  malformed: MalformedEntry[];
+  truncated: boolean;
+  scanTruncated?: boolean;
+  telemetry?: ApprovalTelemetry;
+}
 
 export type CatalogDepKey =
   | 'agents' | 'skills' | 'rules' | 'references' | 'prompts' | 'mcps';

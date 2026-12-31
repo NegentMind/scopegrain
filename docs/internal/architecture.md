@@ -648,6 +648,33 @@ invalidacion por fingerprint; alternativa sin dependencias externas:
 `node:sqlite` (disponible en Node >=22) solo si la evidencia lo justifica.
 Los archivos siguen siendo la fuente de verdad; no se migra el almacen ahora.
 
+### Caches por proceso y firma (rendimiento)
+
+- **Contenido de catalogo:** `src/core/catalog.mjs` memoiza por proceso el
+  contenido de documentos de instalacion con clave `abs` y firma
+  `size:mtimeMs:ctimeMs:maxDocumentBytes` (LRU 1024). La entrega de
+  recursos de snapshot no reutiliza bytes: `getResource` re-lee y rehashea
+  cada vez y falla cerrada ante una edicion incompatible con el hash
+  pineado. Las operaciones que leen muchos recursos
+  (`loadCatalog`, `catalogFiles`, `resolveEccSelection`,
+  `renderNativeAdapters`, comparacion `generated` de `doctor`) comparten un
+  set `verifiedDirs` por operacion (P-02b): los prefijos de directorio se
+  validan una vez y la hoja se revalida siempre. La cache es de rendimiento,
+  no de autoridad: cualquier cambio de stat invalida la entrada y los
+  catalogos de snapshot siguen cubiertos por el fingerprint verificado.
+- **Skills:** `src/core/skills-manifest.mjs` deriva una firma de raices
+  (`rootSignature`) de los roots validados, descriptores, limites, estado de
+  cada raiz y stat (`size:mtimeMs:ctimeMs`) de cada `SKILL.md`. El indice
+  persistido guarda esa firma; las consultas de solo lectura reutilizan el
+  manifiesto solo si firma y fingerprint recomputado coinciden, con cache en
+  proceso acotada (8 manifiestos). Arboles con symlinks o entradas ilegibles
+  desactivan la firma y ejecutan el scan vivo; las consultas nunca escriben
+  el indice.
+- **Doctor:** reutiliza un unico catalogo de instalacion validado, usa el
+  indice de estructura persistido (`structureIndexFor`) para
+  `inspectProject` y comparte `verifiedDirs` en la comparacion de generados;
+  metricas reproducibles en [verification](verification.md).
+
 ### Trazabilidad de traducciones i18n (anclaje y stale)
 
 Cada traduccion bajo `resources/i18n/es` esta anclada en

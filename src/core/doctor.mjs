@@ -19,7 +19,7 @@ import { inspectProject } from '../discovery/inspect.mjs';
 import { diffInvestigation, investigateProject } from '../discovery/semantic.mjs';
 import { buildInitPlan, INSTALL_ROOT, resolveConfigSelection } from './bootstrap.mjs';
 import {
-  catalogFiles, checkCatalog, loadCatalog, loadWorkspaceCatalog,
+  catalogFiles, loadCatalog, loadWorkspaceCatalog,
   getResource, validateProfile, resolveCatalogEntry,
 } from './catalog.mjs';
 import { lintRules } from './rule-meta.mjs';
@@ -254,10 +254,13 @@ function bytesEqualOnDisk(abs, content, { allowCRLF = false } = {}) {
   const st = lstatOrNull(abs);
   if (!st || !st.isFile() || st.isSymbolicLink()) return false;
   const incoming = Buffer.isBuffer(content) ? content : Buffer.from(content);
-  const limited = readFileLimited(abs,
-    allowCRLF
-      ? Math.min(loadLimits().maxDocumentBytes, incoming.length * 2)
-      : incoming.length);
+  // Size precheck avoids reopening oversized files; the bounded read below
+  // still enforces the document budget for the actual read.
+  const limit = allowCRLF
+    ? Math.min(loadLimits().maxDocumentBytes, incoming.length * 2)
+    : incoming.length;
+  if (st.size > limit) return false;
+  const limited = readFileLimited(abs, limit);
   if (limited.exceeded) return false;
   if (limited.content.equals(incoming)) return true;
   if (!allowCRLF) return false;
@@ -985,6 +988,30 @@ function baselineMatchesCheck(check, entry) {
 
 // --- Operational-debt helpers (read-only, bounded) ---------------------
 
+const STRUCTURE_INDEX_MAX_BYTES = 4 * 1024 * 1024;
+
+// Read the persisted structure index for discovery reuse (same path/limit
+// as src/discovery/structure.mjs readStructureIndex, but without widening
+// doctor's core-surface import allowlist). Missing, malformed or oversized
+// caches degrade to null so inspectProject falls back to its bounded walk.
+function readStoredStructureIndex(stateRootAbs, stateRel) {
+  try {
+    const rel = `${stateRel}/cache/structure-index.json`;
+    const abs = resolveInside(stateRootAbs, rel, 'structure index');
+    const st = lstatOrNull(abs);
+    if (!st || st.isSymbolicLink() || !st.isFile()) return null;
+    const limited = readFileLimited(abs, STRUCTURE_INDEX_MAX_BYTES);
+    if (limited.exceeded) return null;
+    const doc = JSON.parse(decodeUtf8Strict(
+      limited.content, 'STRUCTURE_MALFORMED', rel));
+    if (doc === null || typeof doc !== 'object' || Array.isArray(doc)
+        || doc.schemaVersion !== 1) return null;
+    return doc;
+  } catch {
+    return null;
+  }
+}
+
 const TASK_DOC_SCAN_CAP = 500;
 
 // Derived task markdown docs are projections of the authoritative JSON. A
@@ -1448,12 +1475,18 @@ export function runDoctor(ctx, opts = {}) {
 
   // Catalog integrity surfaces explicitly (projection drift, corrupt
   // profiles, missing resources are needs-attention, never repaired).
-  const cat = checkCatalog({ installRoot });
-  if (cat.ok) {
-    push('catalog', true, `${cat.entries} catalog entries validated`);
-  } else {
-    push('catalog', false,
-      cat.issues.map((i) => i.message).join(' | '));
+  // One validated install catalog is retained and reused by the later
+  // upgrade comparison and docs drift checks instead of re-parsing and
+  // re-reading every resource three times (P-02 wave).
+  let installCatalog = null;
+  let catOk = true;
+  try {
+    installCatalog = loadCatalog({ installRoot });
+    push('catalog', true,
+      `${installCatalog.entries.length} catalog entries validated`);
+  } catch (e) {
+    catOk = false;
+    push('catalog', false, e?.message ?? String(e));
   }
 
   // Workspace snapshot is a SEPARATE check from the installation catalog:
@@ -1525,14 +1558,13 @@ export function runDoctor(ctx, opts = {}) {
   } catch (e) {
     push('workspace-catalog', false, `${e.code}: ${e.message}`);
   }
-  if (workspace && workspace.snapshotVersion === 2 && cat.ok) {
+  if (workspace && workspace.snapshotVersion === 2 && catOk) {
     try {
       // The expected manifest must be the one THIS project would mount: a
       // persisted preset (config.catalog.selection, task 750) bounds the
       // projection exactly like init/update, so a minimal snapshot is not
       // reported as a perpetual upgrade against the full catalog. `catalog
       // check` keeps validating the complete installation manifest above.
-      const installCatalog = loadCatalog({ installRoot });
       const expectedFiles = catalogFiles({
         catalog: installCatalog,
         selection: resolveConfigSelection(installCatalog, config),
@@ -1891,9 +1923,14 @@ export function runDoctor(ctx, opts = {}) {
   } catch (e) {
     push('generated', false, `cannot regenerate expected files: ${e.message}`);
   }
+  // One verifiedDirs set for the whole generated-files comparison (P-02b):
+  // shared directory prefixes are lstat'ed once per operation while every
+  // leaf is still re-checked by resolveInside and the byte compare.
+  const generatedVerifiedDirs = new Set();
   for (const f of expected) {
     if (f.rel === configPath || f.rel === discoveryRel) continue;
-    const abs = resolveInside(projectRoot, f.rel);
+    const abs = resolveInside(projectRoot, f.rel, 'path',
+      { verifiedDirs: generatedVerifiedDirs });
     const s = statusOf(abs);
     if (s !== 'file') {
       push('generated', false, `${f.rel} -> ${s}`);
@@ -3218,7 +3255,7 @@ export function runDoctor(ctx, opts = {}) {
     } else {
       let driftCatalog = null;
       try {
-        driftCatalog = loadCatalog({ installRoot });
+        driftCatalog = installCatalog ?? loadCatalog({ installRoot });
       } catch {
         driftCatalog = workspace;
       }
@@ -3675,7 +3712,14 @@ export function runDoctor(ctx, opts = {}) {
 
   let current = null;
   try {
-    current = inspectProject(projectRoot);
+    // Reuse the persisted structure index when present (same posture as
+    // semantic investigation/bootstrap) instead of re-running the full
+    // source walk during doctor; a missing/unreadable index falls back to
+    // the bounded walk inside inspectProject.
+    current = inspectProject(projectRoot, {
+      structureIndex: readStoredStructureIndex(
+        stateRootAbs, config.paths.state),
+    });
   } catch (e) {
     warnings.push(`discovery failed: ${e.message}`);
   }

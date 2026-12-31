@@ -1386,13 +1386,174 @@ function finalizeManifest(roots, entries, shadows, warnings) {
   return { ...base, fingerprint };
 }
 
-// Builds the deterministic live manifest. Never writes and never executes.
-export function buildSkillsManifest(ctx, { env = process.env, hosts } = {}) {
+// P-05 performance contract: the live manifest is a pure function of the
+// root configuration, the tree layout and each SKILL.md's stat tuple. The
+// root signature captures exactly those inputs (listing names/types + file
+// size/mtime/ctime, never file bodies), so list/search/show/build can reuse a
+// persisted or in-process manifest when nothing moved, and fall back to the
+// full scan whenever any input changed. Exotic trees (symlinks inside a root,
+// unreadable entries) return null so the cache is never consulted and the
+// original fail-closed scan decides.
+const MANIFEST_CACHE_MAX = 8;
+const manifestCache = new Map();
+
+function skillFileProbe(fileAbs) {
+  let st;
+  try { st = lstatOrNull(fileAbs); } catch { return null; }
+  if (!st) return 'absent';
+  if (st.isSymbolicLink()) return null;
+  if (!st.isFile()) return st.isDirectory() ? 'dir' : 'other';
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+}
+
+function computeSkillsRootSignature({
+  ctx, loaded, descriptors, limits, homeDir,
+}) {
+  try {
+    const resolvedHome = realOrNull(homeDir);
+    const parts = [
+      'v1',
+      `project:${loaded.projectExists ? '1' : '0'}:${JSON.stringify(loaded.projectDoc)}`,
+      `user:${loaded.userExists ? '1' : '0'}:${JSON.stringify(loaded.userDoc)}`,
+      `limits:${limits.maxDocumentBytes}:${limits.discoveryScan.maxEntries}`,
+    ];
+    for (const descriptor of sortDescriptors(descriptors)) {
+      const head = [
+        descriptor.id, descriptor.path, descriptor.scope, descriptor.origin,
+        descriptor.source, descriptor.enabled ? '1' : '0',
+        String(descriptor.priority), String(descriptor.rank),
+        String(descriptor.seq),
+      ].join('|');
+      if (!descriptor.enabled) {
+        parts.push(`root:${head}|disabled`);
+        continue;
+      }
+      const resolved = resolveRootPaths(descriptor);
+      if (resolved.error !== null) {
+        parts.push(`root:${head}|rejected:`
+          + `${String(resolved.error.code ?? 'ROOT_REJECTED').toLowerCase()}`);
+        continue;
+      }
+      const abs = resolved.abs;
+      let rootStat;
+      try { rootStat = lstatOrNull(abs); } catch { return null; }
+      if (!rootStat) {
+        parts.push(`root:${head}|missing`);
+        continue;
+      }
+      let rootReal;
+      try { rootReal = fs.realpathSync(abs); } catch {
+        parts.push(`root:${head}|rejected:realpath-failed`);
+        continue;
+      }
+      let stat;
+      try { stat = fs.statSync(rootReal); } catch { return null; }
+      if (!stat.isDirectory()) {
+        parts.push(`root:${head}|not-directory`);
+        continue;
+      }
+      if (path.parse(rootReal).root === rootReal
+          || (resolvedHome !== null
+            && portableKey(rootReal) === portableKey(resolvedHome))) {
+        parts.push(`root:${head}|rejected:root-too-broad`);
+        continue;
+      }
+      if (descriptor.scope === 'project') {
+        const projectReal = realOrNull(ctx.projectRoot);
+        if (projectReal === null || !isInside(projectReal, rootReal)) {
+          parts.push(`root:${head}|rejected:root-escapes-project`);
+          continue;
+        }
+        if (portableKey(projectReal) === portableKey(rootReal)) {
+          parts.push(`root:${head}|rejected:root-too-broad`);
+          continue;
+        }
+      }
+      let listing;
+      try {
+        listing = readDirBounded(rootReal, limits.discoveryScan.maxEntries);
+      } catch {
+        parts.push(`root:${head}|rejected:unreadable`);
+        continue;
+      }
+      const tokens = [];
+      const sorted = listing.entries.slice().sort(
+        (a, b) => byCodePoint(a.name, b.name));
+      for (const dirent of sorted) {
+        if (dirent.isSymbolicLink()) return null;
+        const name = dirent.name;
+        const kind = dirent.isDirectory() ? 'd'
+          : dirent.isFile() ? 'f' : 'o';
+        if (!SKILL_ID_RE.test(name) || !dirent.isDirectory()) {
+          tokens.push(`${kind}:${name}`);
+          continue;
+        }
+        const probe = skillFileProbe(path.join(rootReal, name, 'SKILL.md'));
+        if (probe === null) return null;
+        tokens.push(`d:${name}:${probe}`);
+      }
+      parts.push(`root:${head}|ok:${rootReal}:`
+        + `${listing.truncated ? 't' : 'n'}:${tokens.join(',')}`);
+    }
+    return sha256Hex(Buffer.from(parts.join('\n'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function manifestFromStoredIndex(doc) {
+  if (doc === null || typeof doc.generator !== 'string'
+      || !Array.isArray(doc.shadows) || !Array.isArray(doc.warnings)) {
+    return null;
+  }
+  const base = {
+    schemaVersion: doc.schemaVersion,
+    generator: doc.generator,
+    roots: doc.roots,
+    categories: doc.categories,
+    counts: doc.counts,
+    shadows: doc.shadows,
+    entries: doc.entries,
+    warnings: doc.warnings,
+  };
+  const computed = sha256Hex(Buffer.from(JSON.stringify(base), 'utf8'));
+  if (computed !== doc.fingerprint) return null;
+  return { ...base, fingerprint: doc.fingerprint };
+}
+
+function cacheManifest(signature, manifest) {
+  manifestCache.set(signature, structuredClone(manifest));
+  if (manifestCache.size > MANIFEST_CACHE_MAX) {
+    manifestCache.delete(manifestCache.keys().next().value);
+  }
+}
+
+function buildSkillsManifestDetailed(ctx, { env = process.env, hosts } = {}) {
   const limits = loadLimits();
   const loaded = loadRootsFiles(ctx, env);
   const homeDir = resolveHostHome(env);
   const effectiveHosts = hosts ?? ctx?.config?.hosts;
   const descriptors = buildDescriptors(ctx, loaded, env, effectiveHosts);
+  const signature = computeSkillsRootSignature({
+    ctx, loaded, descriptors, limits, homeDir,
+  });
+  if (signature !== null) {
+    const cached = manifestCache.get(signature);
+    if (cached !== undefined) {
+      manifestCache.delete(signature);
+      manifestCache.set(signature, cached);
+      return { manifest: structuredClone(cached), signature };
+    }
+    let persisted = null;
+    try { persisted = readSkillsIndex(ctx); } catch { persisted = null; }
+    if (persisted !== null && persisted.rootSignature === signature) {
+      const restored = manifestFromStoredIndex(persisted);
+      if (restored !== null) {
+        cacheManifest(signature, restored);
+        return { manifest: restored, signature };
+      }
+    }
+  }
   const overrides = mergeOverrides(
     loaded.userDoc.overrides, loaded.projectDoc.overrides);
   const roots = [];
@@ -1437,7 +1598,14 @@ export function buildSkillsManifest(ctx, { env = process.env, hosts } = {}) {
   }
   // root statuses that survived scanning stay 'ok'; entries of disabled or
   // missing roots are naturally empty.
-  return finalizeManifest(roots, entries, shadows, warnings);
+  const manifest = finalizeManifest(roots, entries, shadows, warnings);
+  if (signature !== null) cacheManifest(signature, manifest);
+  return { manifest, signature };
+}
+
+// Builds the deterministic live manifest. Never writes and never executes.
+export function buildSkillsManifest(ctx, options = {}) {
+  return buildSkillsManifestDetailed(ctx, options).manifest;
 }
 
 // ---------------------------------------------------------------------------
@@ -1485,13 +1653,16 @@ export function readSkillsIndex(ctx) {
       || !/^[0-9a-f]{64}$/u.test(doc.fingerprint)
       || !Array.isArray(doc.entries) || !Array.isArray(doc.roots)
       || doc.counts === null || typeof doc.counts !== 'object'
-      || Array.isArray(doc.counts)) {
+      || Array.isArray(doc.counts)
+      || (doc.rootSignature !== undefined
+        && (typeof doc.rootSignature !== 'string'
+          || !/^[0-9a-f]{64}$/u.test(doc.rootSignature)))) {
     throw indexError(`${rel} has invalid fields`);
   }
   return doc;
 }
 
-export function writeSkillsIndex(ctx, manifest) {
+export function writeSkillsIndex(ctx, manifest, { signature } = {}) {
   const { op, rel, abs } = indexAbs(ctx);
   assertOperationalWritable(op, 'skills index');
   const existing = lstatOrNull(abs);
@@ -1499,7 +1670,12 @@ export function writeSkillsIndex(ctx, manifest) {
     throw indexError(`${rel} exists and is not a regular file`);
   }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  const bytes = `${JSON.stringify(manifest, null, 2)}\n`;
+  // rootSignature is derived-cache metadata: the manifest fingerprint still
+  // covers only the manifest body, and reuse requires both the exact
+  // signature and a matching recomputed fingerprint.
+  const stored = typeof signature === 'string'
+    ? { ...manifest, rootSignature: signature } : manifest;
+  const bytes = `${JSON.stringify(stored, null, 2)}\n`;
   const tmp = `${abs}.tmp-${crypto.randomBytes(8).toString('hex')}`;
   try {
     fs.writeFileSync(tmp, bytes, { flag: 'wx', encoding: 'utf8' });
@@ -1585,7 +1761,8 @@ function driftBetween(stored, live) {
 
 export function refreshSkillsIndex(ctx,
   { apply = false, env = process.env, hosts } = {}) {
-  const live = buildSkillsManifest(ctx, { env, hosts });
+  const { manifest: live, signature } = buildSkillsManifestDetailed(
+    ctx, { env, hosts });
   const stored = readSkillsIndex(ctx);
   const changed = stored === null || stored.fingerprint !== live.fingerprint;
   const pathRel = skillsIndexRel(ctx);
@@ -1595,7 +1772,8 @@ export function refreshSkillsIndex(ctx,
       written: null, index: manifestSummary(live),
     };
   }
-  const written = changed ? writeSkillsIndex(ctx, live) : null;
+  const written = changed
+    ? writeSkillsIndex(ctx, live, { signature }) : null;
   return {
     mode: 'applied', applied: true, changed, path: pathRel,
     written, index: manifestSummary(live),

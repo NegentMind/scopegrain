@@ -96,6 +96,51 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   386 shadowed, 0 invalid). Evidencia en el proyecto VantaDB
   `.scopegrain/evidence/opencode-validation-2026-12-29.md`.
 
+### Presupuesto de contexto, compresion y aislamiento de memoria (2026-12-31)
+
+- **Porciones offline de `3fde81a8` y `9e465b01` (VantaDB fuera de alcance):**
+  se exportaron los defaults del presupuesto usable (`reserve=2048`,
+  `ratio=0.6`) y de compresion (`maxEntries=6`), el techo por defecto del
+  indice lee `packetBudgetTokens` de la politica (`16000`) y se corrigio la
+  alerta de `packetBudgetTokens` para que otro warning no la suprima; un
+  presupuesto explicito o derivado que sigue excedido tras la poda emite
+  warning visible. `scripts/context-cost.mjs` registra los defaults y acepta
+  `--reserve-tokens`, `--budget-ratio` e `--index-budget`.
+- **Tests deterministas nuevos:** `tests/context-wave-budget.test.mjs`,
+  `tests/context-wave-compression-tiering.test.mjs` y
+  `tests/context-wave-memory-isolation.test.mjs` -> **14 pass, 0 fail**
+  (`node --test` sobre los tres archivos; Windows, Node v26.8.1). Fixture
+  reproducible de paquete (12 entradas de 3000 B): **10423 estTok antes,
+  5637 despues con `compress: true` (delta -4786, -45.92%)**; fixture de
+  indice (40 skills advanced, techo 400): **3599 estTok sin recortar,
+  400 acotado con 5/42 entradas y warning de techo (-88.89%)**; ambos
+  cubren antes/despues con `compareContextCost`. Tambien cubren el orden de
+  tiers de la poda, el orden de warnings con otro aviso presente, los tiers
+  activo/archivo del worklog, el aislamiento de logs locales por proyecto y
+  los namespaces derivados puros de identidad de proyecto sin enrolamiento,
+  sin binario y sin spawn de VantaDB.
+- **Suites focalizadas (15 archivos: 3 nuevos + 12 existentes):** contexto,
+  `packet-budget`, `context-explain`, `context-measure`,
+  `context-workspace-degradation`, `cli-context-parity`,
+  `worklog-rotation`, `memory-rules` y drift de docs -> **135 pass, 0 fail**
+  (`duration_ms 110763.88`). Tanda adicional
+  `core-perf-context-structure` + `taskdoc-planrun-context` + `cli-audit` ->
+  **27 pass, 0 fail**; `feynman-wave-scorecard` -> **3 pass, 0 fail**.
+- **Chequeos:** `eslint` focalizado sobre los archivos tocados -> exit 0;
+  `npm run typecheck:core` -> exit 0; `node scripts/generate-docs.mjs --check`
+  -> documentacion al dia; `node scripts/check-doc-claims.mjs` -> ok.
+  `npm run lint:suite` -> 0 errores (2 warnings preexistentes ajenos);
+  `npm run lint:core` -> 1 error ajeno en `src/core/doctor.mjs:20` (import
+  restringido de otro carril, no tocado en esta ola).
+- **Limites honestos:** no se ejecuto A/B con modelo o tokenizer real (sin
+  red/credenciales y el harness no observa el tokenizer del anfitrion); el
+  A/B con modelo de la compresion queda pendiente y la evidencia es el
+  fixture determinista. VantaDB permanece congelado y opcional: no se probo
+  `memory_recall` ni pools globales contra un backend real; los tests de
+  namespace son funciones puras y la documentacion mantiene que el namespace
+  no es ACL. `src/mcp/server.mjs` no se toco (sin cambios de schema MCP en
+  esta ola).
+
 ### Estabilizacion tecnica final (tarea 799, 2026-12-21)
 
 - **Suite completa:** `npm test` -> exit 0; salida literal del reporter:
@@ -1564,6 +1609,82 @@ pasos del run. Los `timeout-minutes` declarados (`test` 180, `audit`
 rojo historico `owned-specifications:716` aparece en las dos corridas
 de suite de esta tabla y se declara como unico fail de ambas; no lo
 maquilla esta medicion ni lo introduce.
+
+### Rendimiento P-02/P-05: memoizacion por proceso, firma y cache de skills (tareas c358c131/d9456274, 2026-12-31)
+
+- **Catalogo (`src/core/catalog.mjs`)**: el contenido de documentos de
+  instalacion se memoiza por proceso con clave `abs` y firma
+  `size:mtimeMs:ctimeMs:maxDocumentBytes` (LRU acotada a 1024 entradas).
+  `getResource` sobre snapshots sigue releyendo y rehasheando cada entrega
+  (la edicion que preserva mtime pero cambia `ctime` invalida la firma y
+  falla cerrada como antes); solo se comparte un set `verifiedDirs` por
+  operacion logica (P-02b) para validar una vez los prefijos de directorio
+  y seguir revalidando la hoja. `loadCatalog`, `catalogFiles` y
+  `resolveEccSelection` comparten ese set; `renderNativeAdapters` comparte
+  el suyo y reutiliza la descripcion canonica ya leida por entrada (antes
+  leia dos veces skill/command). `doctor` conserva el catalogo de
+  instalacion validado y lo reutiliza en `upgrade` y `docs-cli-drift`, y
+  en `generated` comparte `verifiedDirs`; ademas pasa el indice de
+  estructura persistido (`structureIndexFor`) a `inspectProject` en vez de
+  repetir el walk completo de cuerpos, y `bytesEqualOnDisk` usa precheck
+  de tamano + una lectura acotada.
+- **Skills (`src/core/skills-manifest.mjs`)**: nueva firma de raices
+  (`rootSignature`, sha256 de docs de roots validados, descriptores,
+  limites, estado/realpath de raiz y por skill nombre/tipo y stat
+  `size:mtimeMs:ctimeMs` de `SKILL.md`; arboles exoticos con symlinks o
+  entradas ilegibles devuelven `null` y fuerza scan vivo). El indice
+  persistido guarda esa firma; `buildSkillsManifest`, `listSkills`,
+  `searchSkills`, `showSkill` y `skillsStatus` reutilizan el indice solo
+  si la firma coincide y el fingerprint del manifiesto recomputado es
+  valido, con cache en proceso acotada a 8 manifiestos. Las consultas
+  siguen sin escribir el indice; un indice corrupto o firma cambiada cae
+  al scan vivo.
+- **Tests nuevos:** `tests/perf-wave-doctor-catalog.test.mjs` (memo e
+  invalidacion por stat, entrega fresca de snapshot, lectura unica de
+  recursos en `renderNativeAdapters`, doctor con indice de estructura
+  persistido) y `tests/perf-wave-skills-manifest.test.mjs` (reuso
+  persistido sin abrir `SKILL.md` en proceso hijo, invalidacion por
+  contenido/tamano/ctime, alta/baja y rama symlink sin cache).
+
+Medicion reproducible (Windows 11, 12 vCPU, Node v26.8.1, 2026-12-31,
+misma maquina; `doctor`/`context` desde el arbol actual y baseline extraido
+con `git archive HEAD | tar -x -C <tmp>/sg-baseline-head`, ambos contra
+`.scopegrain` de este repo, corridas intercaladas):
+
+```powershell
+$base = Join-Path $env:TEMP 'sg-baseline-head'  # git archive HEAD | tar -x -C $base
+node "$base/bin/scopegrain.mjs" doctor --project .
+node bin/scopegrain.mjs doctor --project .
+node "$base/bin/scopegrain.mjs" context --project .
+node bin/scopegrain.mjs context --project .
+```
+
+| Medicion | Antes | Despues | Limite honesto |
+| --- | --- | --- | --- |
+| `doctor` CLI (repo completo, 2 corridas intercaladas) | **6169 / 5324 ms** | **2520 / 2525 ms** | Objetivo `<5000 ms` cumplido en esta maquina; la carga concurrente del host vario entre sesiones (en otro par intercalado mas cargado: baseline 8191/8322 ms, actual 3598/3749 ms). No es certificacion portable |
+| `context` CLI (2 corridas intercaladas) | 5493 / 5144 ms | 5037 / 4989 ms | Sin cambio atribuible a esta ola: el coste residual esta en `context-packet`/readiness/archivo (fuera de los archivos modificados); el objetivo `<1000 ms` sigue pendiente |
+| `listSkills` con 1000 skills sinteticas (mismo proceso, tras la primera llamada) | 568-571 ms (tipico; 906.9 ms una corrida) | **18.5-21.3 ms** | Mide llamadas calientes con cache en proceso; la primera llamada con firma + scan completo tarda ~575 ms (el trabajo de scan original) |
+| `listSkills` en proceso fresco con indice persistido aplicado | 542.9 ms (baseline, ignora indice) | **17.6-31.7 ms** | El indice se publica con `refreshSkillsIndex(...{apply:true})` (~559 ms una vez); la consulta solo hace stat de raices y valida fingerprint |
+
+Fixture de skills reproducible: directorio temporal con `config.json`
+generado por `createConfig` (`hosts:['opencode']`), `HOME`/`SCOPEGRAIN_USER_CONFIG`
+aislados y 1000 archivos `.opencode/skills/skill-<i>/SKILL.md` con
+frontmatter (`description: Synthetic skill <i> ...`, categorias/tags) y
+~1.1 KB de cuerpo; se invoca `listSkills(ctx,{ env })` tres veces con el
+modulo actual y con `src/core/skills-manifest.mjs` extraido de `HEAD`, y
+tras `refreshSkillsIndex(ctx,{ env, apply: true })` en un proceso hijo
+nuevo. Test de regresion permanente: `tests/perf-wave-skills-manifest.test.mjs`.
+
+Suites focalizadas ejecutadas el 2026-12-31 (Windows, Node v26.8.1):
+`node --test tests/perf-wave-doctor-catalog.test.mjs
+tests/perf-wave-skills-manifest.test.mjs` -> 7 pass, 0 fail;
+`tests/doctor.test.mjs tests/native-adapters.test.mjs
+tests/core-perf-context-structure.test.mjs tests/wave-doctor-debt.test.mjs
+tests/agent-routing-model-presets.test.mjs` -> 75 pass, 0 fail;
+`tests/skills-manifest.test.mjs tests/skills-manifest-hosts.test.mjs` ->
+11 pass, 0 fail; `tests/catalog.test.mjs
+tests/catalog-structure-perf.test.mjs tests/resource-snapshots.test.mjs
+tests/catalog-overlay.test.mjs` -> 39 pass, 0 fail.
 
 ## Ancla externa del journal
 

@@ -26,6 +26,21 @@ function targetClass(approval) {
   return typeof target.kind === 'string' ? target.kind : 'unknown';
 }
 
+const DAY_MS = 86400000;
+
+function round6(value) {
+  return Number(value.toFixed(6));
+}
+
+function utcDay(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function parseTime(value) {
+  const ms = Date.parse(typeof value === 'string' ? value : '');
+  return Number.isFinite(ms) ? ms : null;
+}
+
 // Pure aggregation over already-validated approval records. `nowMs` is
 // optional and only used for pending-age percentiles; without it those
 // percentiles stay null instead of reading the wall clock.
@@ -40,14 +55,25 @@ export function summarizeApprovalTelemetry(approvals, {
   const byAnswer = {};
   const firstResponseLatencies = [];
   const pendingAges = [];
+  const decisionsByDay = {};
   let answers = 0;
   let reAnswers = 0;
+  let minCreatedMs = null;
+  let maxEventMs = null;
+  const observe = (ms) => {
+    if (ms === null) return;
+    if (minCreatedMs === null || ms < minCreatedMs) minCreatedMs = ms;
+    if (maxEventMs === null || ms > maxEventMs) maxEventMs = ms;
+  };
   const now = Number.isFinite(nowMs) ? nowMs : null;
   for (const approval of approvals) {
     increment(byStatus, typeof approval?.status === 'string'
       ? approval.status : 'unknown');
     increment(byTarget, targetClass(approval));
-    const createdMs = Date.parse(approval?.createdAt ?? '');
+    const createdMs = parseTime(approval?.createdAt);
+    if (createdMs !== null) observe(createdMs);
+    const updatedMs = parseTime(approval?.updatedAt);
+    if (updatedMs !== null) observe(updatedMs);
     const history = Array.isArray(approval?.history) ? approval.history : [];
     let firstAnswered = false;
     for (const entry of history) {
@@ -55,24 +81,39 @@ export function summarizeApprovalTelemetry(approvals, {
       answers += 1;
       increment(byAnswer, typeof entry.answer === 'string'
         ? entry.answer : 'unknown');
+      const answeredMs = parseTime(entry.at);
+      if (answeredMs !== null) {
+        observe(answeredMs);
+        increment(decisionsByDay, utcDay(answeredMs));
+      }
       if (firstAnswered) {
         reAnswers += 1;
         continue;
       }
       firstAnswered = true;
-      const answeredMs = Date.parse(entry.at ?? '');
-      if (Number.isFinite(createdMs) && Number.isFinite(answeredMs)
+      if (createdMs !== null && answeredMs !== null
           && answeredMs >= createdMs) {
         firstResponseLatencies.push(answeredMs - createdMs);
       }
     }
     if (approval?.status === 'pending' && now !== null
-        && Number.isFinite(createdMs)) {
+        && createdMs !== null) {
       pendingAges.push(Math.max(0, now - createdMs));
     }
   }
   firstResponseLatencies.sort((a, b) => a - b);
   pendingAges.sort((a, b) => a - b);
+  const spanMs = minCreatedMs !== null && maxEventMs !== null
+    ? Math.max(0, maxEventMs - minCreatedMs) : null;
+  const spanDays = spanMs !== null && spanMs > 0
+    ? round6(spanMs / DAY_MS) : null;
+  let peakDayDecisions = null;
+  for (const [date, count] of Object.entries(decisionsByDay)) {
+    if (peakDayDecisions === null || count > peakDayDecisions.decisions) {
+      peakDayDecisions = { date, decisions: count };
+    }
+  }
+  const pendingBacklog = byStatus.pending ?? 0;
   return {
     schemaVersion: 1,
     source: 'decisions/approvals',
@@ -103,6 +144,28 @@ export function summarizeApprovalTelemetry(approvals, {
       pendingP50: percentile(pendingAges, 50),
       pendingP95: percentile(pendingAges, 95),
       pendingMax: percentile(pendingAges, 100),
+    },
+    fatigue: {
+      scope: 'aggregate-workload-only',
+      pendingBacklog,
+      reAnswers,
+      reAnswerRatio: answers === 0 ? null : round6(reAnswers / answers),
+      observedWindow: minCreatedMs === null || maxEventMs === null
+        ? null
+        : {
+          from: new Date(minCreatedMs).toISOString(),
+          to: new Date(maxEventMs).toISOString(),
+          spanMs,
+          spanDays,
+        },
+      approvalsPerDay: spanDays === null
+        ? null : round6(approvals.length / spanDays),
+      decisionsPerDay: spanDays === null
+        ? null : round6(answers / spanDays),
+      peakDayDecisions,
+      interpretation: 'Aggregate workload and churn indicator over the '
+        + 'recorded ledger; no per-person timelines, no individual fatigue '
+        + 'score and no surveillance.',
     },
     bounds: {
       sourceScan: 'bounded-store-listing',

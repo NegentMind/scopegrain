@@ -168,15 +168,49 @@ function validateSelection(id, selection) {
   return selection;
 }
 
-function limitedDoc(abs, label) {
+// Per-process content memo for installation catalog documents (P-02/P-05
+// wave): repeated checks in one process (doctor runs checkCatalog,
+// loadCatalog, catalogFiles and renderNativeAdapters over the same ~300
+// resource files) share one read per file instead of reopening and
+// re-reading it each time. The cache key is the absolute path and the value
+// is bound to the file's stat signature (size + mtime + ctime + document
+// limit), so any content change that moves the stat tuple re-reads. It is
+// intentionally bypassed for snapshot deliveries/verifications
+// (`memo: false`): getResource still re-reads and re-hashes every snapshot
+// byte so a stat-preserving tamper fails closed, exactly as before.
+const DOC_CONTENT_CACHE_MAX = 1024;
+const docContentCache = new Map();
+
+function docSignature(st, maxBytes) {
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${maxBytes}`;
+}
+
+function limitedDoc(abs, label, { memo = true } = {}) {
   const st = lstatOrNull(abs);
   if (!st) throw err('CATALOG_MISSING_FILE', `${label} missing: ${abs}`);
   if (st.isSymbolicLink() || !st.isFile()) {
     throw err('CATALOG_INVALID_FILE', `${label} is a link or non-file`);
   }
-  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  const maxBytes = loadLimits().maxDocumentBytes;
+  const signature = docSignature(st, maxBytes);
+  if (memo) {
+    const hit = docContentCache.get(abs);
+    if (hit !== undefined && hit.signature === signature) {
+      // LRU touch keeps the hot installation resources resident.
+      docContentCache.delete(abs);
+      docContentCache.set(abs, hit);
+      return hit.content;
+    }
+  }
+  const limited = readFileLimited(abs, maxBytes);
   if (limited.exceeded) {
     throw err('CATALOG_INVALID_FILE', `${label} exceeds document limit`);
+  }
+  if (memo) {
+    docContentCache.set(abs, { signature, content: limited.content });
+    if (docContentCache.size > DOC_CONTENT_CACHE_MAX) {
+      docContentCache.delete(docContentCache.keys().next().value);
+    }
   }
   return limited.content;
 }
@@ -185,7 +219,7 @@ function limitedDoc(abs, label) {
 // is built under containmentRoot and resolveInside walks every ancestor
 // against the real filesystem. A lexical isInside(root) alone cannot see a
 // junction swapped in after the catalog was loaded.
-function safeResourceAbs(root, rel, containmentRoot) {
+function safeResourceAbs(root, rel, containmentRoot, verifiedDirs = null) {
   const canonical = toCanonicalRelative(rel, `catalog resource ${rel}`);
   const base = path.resolve(root);
   const limit = path.resolve(containmentRoot ?? root);
@@ -196,12 +230,20 @@ function safeResourceAbs(root, rel, containmentRoot) {
   const candidate = path.resolve(base, ...canonical.split('/'));
   const relative = path.relative(limit, candidate)
     .split(path.sep).join('/');
-  return resolveInside(limit, relative, `catalog resource ${rel}`);
+  return resolveInside(limit, relative, `catalog resource ${rel}`,
+    verifiedDirs === null ? null : { verifiedDirs });
 }
 
-function readEntryContent(root, rel, containmentRoot = root) {
+// verifiedDirs is an optional per-operation directory cache (P-02b, see
+// paths.mjs): callers that read many entries in one logical operation
+// (loadCatalog, catalogFiles, resolveEccSelection) pass one Set so shared
+// directory prefixes are lstat'ed once while the leaf and root are still
+// re-checked on every read. The set is discarded when the operation ends.
+function readEntryContent(root, rel, containmentRoot = root,
+  { memo = true, verifiedDirs = null } = {}) {
   return limitedDoc(
-    safeResourceAbs(root, rel, containmentRoot), 'catalog resource');
+    safeResourceAbs(root, rel, containmentRoot, verifiedDirs),
+    'catalog resource', { memo });
 }
 
 // Shared authored profile shape validation (exact keys, string lists,
@@ -292,10 +334,13 @@ export function loadCatalog({
   // projectRoot and is re-validated against it).
   const root = containmentRoot ?? installRoot;
   const manifestAbs = safeResourceAbs(installRoot, rel, root);
+  const memoContent = !isSnapshot;
+  const verifiedDirs = new Set();
   let manifest;
   try {
     manifest = JSON.parse(decodeUtf8Strict(
-      limitedDoc(manifestAbs, 'catalog manifest'), 'CATALOG_MALFORMED', rel));
+      limitedDoc(manifestAbs, 'catalog manifest',
+        { memo: memoContent }), 'CATALOG_MALFORMED', rel));
   } catch (e) {
     if (e && e.code === 'CATALOG_MISSING_FILE') {
       throw err(isSnapshot ? 'WORKSPACE_CATALOG_MISSING' : 'CATALOG_NOT_FOUND',
@@ -465,7 +510,8 @@ export function loadCatalog({
       }
     }
     if (verify) {
-      const bytes = readEntryContent(contentRoot, entryRel, root);
+      const bytes = readEntryContent(contentRoot, entryRel, root,
+        { memo: memoContent, verifiedDirs });
       if (isSnapshot && manifest.schemaVersion === 2) {
         const digest = crypto.createHash('sha256').update(bytes).digest('hex');
         if (digest !== e.sha256.toLowerCase()) {
@@ -597,7 +643,8 @@ export function loadCatalog({
   if (verify) for (const e of entries) {
     if (e.kind !== 'profile') continue;
     const profile = validateProfile(
-      e.id, readEntryContent(contentRoot, e.path, root));
+      e.id, readEntryContent(contentRoot, e.path, root,
+        { memo: memoContent, verifiedDirs }));
     for (const lk of Object.keys(PROFILE_DEP_KIND)) {
       if (!Array.isArray(profile[lk])) continue;
       for (const dep of profile[lk]) {
@@ -738,8 +785,13 @@ export function getResource(kind, id, opts = {}) {
   }
   const ov = catalog.overridesByKey?.get(`${e.kind}/${e.id}`.toLowerCase())
     ?? null;
+  // Snapshot delivery stays a fresh read + re-hash every call (stat-preserving
+  // tamper fails closed); installation content is memoized per process.
   const content = readEntryContent(catalog.contentRoot ?? catalog.installRoot,
-    ov?.overridePath ?? e.path, catalog.containmentRoot);
+    ov?.overridePath ?? e.path, catalog.containmentRoot, {
+      memo: catalog.snapshot !== true,
+      verifiedDirs: opts.verifiedDirs instanceof Set ? opts.verifiedDirs : null,
+    });
   // Snapshot bytes are always re-verified before being handed out.
   const expectedSha = ov ? ov.sha256 : e.sha256;
   if (catalog.snapshot && expectedSha) {
@@ -828,6 +880,7 @@ export function catalogFiles(
   const files = [];
   const seenDest = new Map();
   const projectedEntries = [];
+  const verifiedDirs = new Set();
   for (const e of catalog.entries) {
     if (chosen !== null && !chosen.has(`${e.kind}/${e.id}`.toLowerCase())) {
       continue;
@@ -840,7 +893,8 @@ export function catalogFiles(
     }
     seenDest.set(key, e.id);
     // The same buffer is used for projection and its SHA256 binding.
-    const content = readEntryContent(catalog.installRoot, e.path);
+    const content = readEntryContent(catalog.installRoot, e.path, catalog.installRoot,
+      { memo: catalog.snapshot !== true, verifiedDirs });
     files.push({ rel, content });
     projectedEntries.push({
       ...e, path: rel,
@@ -965,7 +1019,8 @@ function mergeMounted(cat, configDir, containmentRoot, verify) {
     }
     mountedPaths.add(destKey);
     if (verify) {
-      const bytes = readEntryContent(configDir, rel, containmentRoot);
+      const bytes = readEntryContent(configDir, rel, containmentRoot,
+        { memo: false });
       const digest = crypto.createHash('sha256').update(bytes).digest('hex');
       if (digest !== e.sha256.toLowerCase()) {
         throw err('RESOURCE_INTEGRITY_MISMATCH',
@@ -1045,7 +1100,8 @@ function mergeLocalOverlay(cat, configDir, containmentRoot) {
       throw err('CATALOG_DUPLICATE',
         `local rule ${key} shadows a catalog alias`);
     }
-    const bytes = readEntryContent(configDir, rel, containmentRoot);
+    const bytes = readEntryContent(configDir, rel, containmentRoot,
+      { memo: false });
     const canon = { kind: 'rule', id, path: rel,
       description: localRuleDescription(bytes, id),
       sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
@@ -1119,7 +1175,8 @@ function mergeOverridesOverlay(cat, configDir, containmentRoot) {
       continue;
     }
     const overrideRel = `${OVERRIDES_REL}/${f.rel}`;
-    const bytes = readEntryContent(configDir, overrideRel, containmentRoot);
+    const bytes = readEntryContent(configDir, overrideRel, containmentRoot,
+      { memo: false });
     const sha = crypto.createHash('sha256').update(bytes).digest('hex');
     const key = `${target.kind}/${target.id}`.toLowerCase();
     cat.overridesByKey.set(key, {
@@ -1488,6 +1545,7 @@ export function resolveEccSelection(catalog,
   const tiers = CATALOG_TIERS.filter((t) => tierSet.has(t));
 
   const chosen = new Set();
+  const verifiedDirs = new Set();
   // Entries reached from an explicitly requested target (or from its
   // dependency closure) outrank tier-only entries when a budget trims.
   const direct = new Set();
@@ -1534,7 +1592,10 @@ export function resolveEccSelection(catalog,
     if (entry.kind === 'profile') {
       const body = validateProfile(entry.id, readEntryContent(
         catalog.contentRoot ?? catalog.installRoot, entry.path,
-        catalog.containmentRoot));
+        catalog.containmentRoot, {
+          memo: catalog.snapshot !== true,
+          verifiedDirs,
+        }));
       for (const lk of Object.keys(PROFILE_DEP_KIND)) {
         for (const dep of body[lk] ?? []) deps.push([PROFILE_DEP_KIND[lk], dep]);
       }
@@ -1563,7 +1624,10 @@ export function resolveEccSelection(catalog,
   for (const e of selected) {
     const content = readEntryContent(
       catalog.contentRoot ?? catalog.installRoot, e.path,
-      catalog.containmentRoot);
+      catalog.containmentRoot, {
+        memo: catalog.snapshot !== true,
+        verifiedDirs,
+      });
     bodyBytesTotal += content.length;
     records.push({
       entry: e, bodyBytes: content.length,

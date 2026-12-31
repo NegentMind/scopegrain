@@ -11,7 +11,8 @@ import { resolveContext } from '../src/core/context.mjs';
 import { getTask } from '../src/core/tasks.mjs';
 import { getArtifact } from '../src/core/artifacts.mjs';
 import {
-  getApproval, describeApprovalTarget, prepareApprovalAnswer,
+  approvalCheckpointSummary, getApproval, describeApprovalTarget,
+  prepareApprovalAnswer,
 } from '../src/core/approvals.mjs';
 import { checkMethodology } from '../src/core/methodology.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
@@ -345,7 +346,8 @@ test('custom --config controls typed records, tasks, approval and methodology bi
       specId: spec.id, designId: design.id })).task;
     assert.deepEqual(await readonly(f, ['specification', 'show', spec.id]), spec);
     const a = await approve(f, 'spec', spec.id);
-    assert.deepEqual(await readonly(f, ['approval', 'show', a.id]), a);
+    assert.deepEqual(await readonly(f, ['approval', 'show', a.id]),
+      { ...a, checkpoint: approvalCheckpointSummary(a) });
     assert.deepEqual(await readonly(f, ['methodology', 'check', t.id]),
       checkMethodology(f.ctx, { taskId: t.id }));
     assert.ok(fs.existsSync(path.join(f.dir, 'custom/tasks', `${t.id}.json`)));
@@ -438,7 +440,8 @@ for (const [locale, prefix, labels] of [
       assert.deepEqual(preview.approval.scope, desc.scope);
       assert.ok(preview.approval.notice.length > 0);
       const a = (await create(f, 'approval', { target: desc.target })).approval;
-      assert.deepEqual(await readonly(f, ['approval', 'show', a.id]), a);
+      assert.deepEqual(await readonly(f, ['approval', 'show', a.id]),
+        { ...a, checkpoint: approvalCheckpointSummary(a) });
       // An existing answered record is never overwritten/reused by create.
       const approved = (await answer(f, answerDTO(a))).approval;
       const e = await readonly(f, ['approval', 'create',
@@ -492,7 +495,8 @@ test('answer preview grants no gate; apply uses mutable CAS, stale revision/dige
     assert.equal(revoked.status, 'revoked');
     assert.equal(revoked.revision, 2);
     assert.equal((await readonly(f, ['methodology', 'check', task.id])).allowed, false);
-    assert.deepEqual(await readonly(f, ['approval', 'show', a.id]), revoked);
+    assert.deepEqual(await readonly(f, ['approval', 'show', a.id]),
+      { ...revoked, checkpoint: approvalCheckpointSummary(revoked) });
   } finally { cleanup(f.dir); }
 });
 

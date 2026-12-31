@@ -165,12 +165,21 @@ const DEFAULT_STRUCTURE_DEBOUNCE_MS = 30_000;
 const TASKS_READY_CAP = 25;
 const TASKS_BLOCKED_CAP = 20;
 
+// Documented defaults for the usable-context budget and opt-in worklog
+// compression. Kept beside their pure helpers so callers, scripts and docs
+// cite one source instead of repeating magic numbers.
+export const USABLE_BUDGET_DEFAULT_RESERVE_TOKENS = 2048;
+export const USABLE_BUDGET_DEFAULT_RATIO = 0.6;
+export const COMPRESS_LOG_DEFAULT_MAX_ENTRIES = 6;
+
 // Usable-context budget: a host's usable working budget is not the raw
 // context window. Reserve output/host overhead first, then take a declared
 // fraction of what remains. Pure and fail-closed (INVALID_ARGS); only
 // invoked when a caller explicitly declares `contextWindowTokens`.
 export function usableTokenBudget({
-  contextWindowTokens, reserveTokens = 2048, ratio = 0.6,
+  contextWindowTokens,
+  reserveTokens = USABLE_BUDGET_DEFAULT_RESERVE_TOKENS,
+  ratio = USABLE_BUDGET_DEFAULT_RATIO,
 } = {}) {
   if (!Number.isSafeInteger(contextWindowTokens) || contextWindowTokens <= 0) {
     throw err('INVALID_ARGS',
@@ -196,7 +205,8 @@ export function usableTokenBudget({
 // last entries plus evenly spaced interior samples. Lossy by design and
 // always declared in the returned `compressed` block; never applied unless
 // the caller passes `compress: true`.
-export function compressLogEntries(entries, maxEntries = 6) {
+export function compressLogEntries(entries,
+  maxEntries = COMPRESS_LOG_DEFAULT_MAX_ENTRIES) {
   if (!Array.isArray(entries)) return { entries, compressed: null };
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 2) {
     throw err('INVALID_ARGS', 'maxEntries must be an integer >= 2');
@@ -232,8 +242,9 @@ export async function assembleContextPacket(ctx, opts = {}) {
   let effectiveTokenBudget = opts.tokenBudget;
   let usableContext = null;
   if (opts.contextWindowTokens !== undefined) {
-    const reserveTokens = opts.reserveTokens ?? 2048;
-    const budgetRatio = opts.budgetRatio ?? 0.6;
+    const reserveTokens = opts.reserveTokens
+      ?? USABLE_BUDGET_DEFAULT_RESERVE_TOKENS;
+    const budgetRatio = opts.budgetRatio ?? USABLE_BUDGET_DEFAULT_RATIO;
     const fitted = usableTokenBudget({
       contextWindowTokens: opts.contextWindowTokens,
       reserveTokens, ratio: budgetRatio,
@@ -873,6 +884,17 @@ export async function assembleContextPacket(ctx, opts = {}) {
       resync();
     }
     packet.budget.withinBudget = !over();
+    if (packet.budget.withinBudget === false) {
+      // Visible alert: the budget block alone is not a warning surface. This
+      // runs before tokenEstimate so the warning's own bytes are part of the
+      // declared figures, and it fires for both explicit --token-budget and
+      // window-derived budgets even when other warnings already exist.
+      packet.warnings.push(
+        `context packet exceeds ${opts.tokenBudget === undefined
+          ? 'usable-window' : 'requested'} budget=${effectiveTokenBudget} `
+        + `estTok (estimator ${TOKEN_ESTIMATOR}) after trim; irreducible `
+        + 'sections remain');
+    }
   }
   // Local token estimate (heuristic, never the host's real tokenizer):
   // per-section costs over the assembled packet plus two packet figures.
@@ -891,7 +913,10 @@ export async function assembleContextPacket(ctx, opts = {}) {
     const budget = loadLimits().packetBudgetTokens;
     // Two passes: when the wire figure exceeds the advisory budget a
     // warning is pushed and the block is recomputed once so the declared
-    // figures already include the warning's own bytes.
+    // figures already include the warning's own bytes. The pushed flag is
+    // specific to this warning: another unrelated warning must never
+    // suppress the budget alert (regression covered by the context wave).
+    let budgetWarningPushed = false;
     for (let pass = 0; pass < 2; pass++) {
       delete packet.tokenEstimate;
       const sections = {};
@@ -941,11 +966,12 @@ export async function assembleContextPacket(ctx, opts = {}) {
       }
       const exceeded = Number.isInteger(budget) && budget > 0
         && packet.tokenEstimate.wire.estimatedTokens > budget;
-      if (!exceeded || pass === 1 || packet.warnings.length > 0) break;
+      if (!exceeded || budgetWarningPushed) break;
       packet.warnings.push(
         `context packet is ~${packet.tokenEstimate.wire.estimatedTokens} `
           + `estTok (estimator ${TOKEN_ESTIMATOR}), over advisory `
           + `packetBudgetTokens=${budget}`);
+      budgetWarningPushed = true;
     }
   } catch {
     packet.tokenEstimate = null;
@@ -1191,11 +1217,22 @@ function explainPacket(ctx, packet, opts) {
         const notes = [packet.budget.withinBudget
           ? 'fits after trim'
           : 'still over budget: irreducible sections remain'];
+        if (packet.budget.derivedFromUsableContext === true) {
+          notes.push('budget derived from usable context window '
+            + `(${packet.budget.usableContext.contextWindowTokens} - `
+            + `${packet.budget.usableContext.reserveTokens} = usable `
+            + `${packet.budget.usableContext.usableTokens} estTok)`);
+        }
         if (packet.vantadb?.droppedForBudget) notes.push('vantadb rehydration dropped');
         if (packet.sessionsDroppedForBudget) notes.push('sessions dropped');
         if (packet.progress?.droppedForBudget
             || packet.activity?.droppedForBudget) notes.push('worklog tail trimmed');
-        push(k, '--token-budget', 'opt-in adaptive trim, declared drops', notes);
+        if (packet.catalogBudget?.droppedForBudget) {
+          notes.push('catalog summary trimmed');
+        }
+        push(k, opts.tokenBudget !== undefined
+          ? '--token-budget' : 'contextWindowTokens',
+        'opt-in adaptive trim, declared drops', notes);
         break;
       }
       case 'tokenEstimate':
@@ -1222,6 +1259,9 @@ function explainPacket(ctx, packet, opts) {
       structureDebounceMs: opts.structureDebounceMs ?? null,
       fields: opts.fields ?? null,
       compact: opts.compact === true,
+      compress: opts.compress === true,
+      tokenBudget: opts.tokenBudget ?? null,
+      contextWindowTokens: opts.contextWindowTokens ?? null,
     },
     sections,
   };

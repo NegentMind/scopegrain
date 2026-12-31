@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getSpecification } from '../src/core/specifications.mjs';
-import { getApproval } from '../src/core/approvals.mjs';
+import {
+  approvalCheckpointSummary, getApproval,
+} from '../src/core/approvals.mjs';
 import { getArtifact, prepareArtifact } from '../src/core/artifacts.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { checkMethodology } from '../src/core/methodology.mjs';
@@ -219,9 +221,10 @@ test('descriptors are exactly 79, additions carry lead-authored literal metadata
         'Read a structured specification by UUID for the bound project.',
         { id: 'structured specification UUID' }],
       ['scopegrain_approval_get',
-        'Read a stored content-bound approval by SHA-256 ID, or with owned:true the proven owned approval record',
-        { id: 'approval SHA-256 ID',
-          owned: 'read the journal-backed owned approval proof (default false)' }],
+        'Read a stored content-bound approval by SHA-256 ID (with its read-only decision-checkpoint summary), with owned:true the proven owned approval record, or with telemetry:true the aggregate approval telemetry',
+        { id: 'approval SHA-256 ID (required unless telemetry:true)',
+          owned: 'read the journal-backed owned approval proof (default false)',
+          telemetry: 'read aggregate approval telemetry instead of one record (default false)' }],
       ['scopegrain_methodology_check',
         'Check declared methodology gates for ACT or ACCEPT without writing.',
         { taskId: 'task UUID', to: 'methodology gate to inspect; defaults to ACT',
@@ -245,7 +248,9 @@ test('direct new handlers return core values and generic artifact_get reads actu
       ['scopegrain_specification_get', { id: f.spec.artifact.id },
         getSpecification(f.ctx, f.spec.artifact.id)],
       ['scopegrain_approval_get', { id: f.approvals.spec.approval.id },
-        getApproval(f.ctx, f.approvals.spec.approval.id)],
+        { ...getApproval(f.ctx, f.approvals.spec.approval.id),
+          checkpoint: approvalCheckpointSummary(
+            getApproval(f.ctx, f.approvals.spec.approval.id)) }],
       ['scopegrain_methodology_check', { taskId: f.task.id },
         checkMethodology(f.ctx, { taskId: f.task.id })],
       ['scopegrain_artifact_get', { kind: 'design', id: f.design.artifact.id },
@@ -355,7 +360,9 @@ test('wire registers exact51 strict tools, reads bound records and ACCEPT locato
         ['scopegrain_specification_get', { id: f.spec.artifact.id },
           getSpecification(f.ctx, f.spec.artifact.id)],
         ['scopegrain_approval_get', { id: f.approvals.spec.approval.id },
-          getApproval(f.ctx, f.approvals.spec.approval.id)],
+          { ...getApproval(f.ctx, f.approvals.spec.approval.id),
+            checkpoint: approvalCheckpointSummary(
+              getApproval(f.ctx, f.approvals.spec.approval.id)) }],
         ['scopegrain_methodology_check', { taskId: f.task.id },
           checkMethodology(f.ctx, { taskId: f.task.id })],
         ['scopegrain_methodology_check', { taskId: f.task.id, to: 'ACCEPT',
@@ -381,15 +388,25 @@ test('wire rejects unknown path/config/project, invalid enums/missing keys and r
         ['scopegrain_approval_get', { id: f.approvals.spec.approval.id }],
         ['scopegrain_methodology_check', { taskId: f.task.id }],
       ]) {
-        const cases = [{}, ...['project', 'config', 'path', 'extra'].map((k) => ({
-          ...valid, [k]: 'untrusted-redirection',
-        }))];
+        // approval_get accepts {} at the schema level (telemetry mode): the
+        // missing id is rejected by the core handler, not zod.
+        const cases = [
+          ...(name === 'scopegrain_approval_get' ? [] : [{}]),
+          ...['project', 'config', 'path', 'extra'].map((k) => ({
+            ...valid, [k]: 'untrusted-redirection',
+          })),
+        ];
         if (name === 'scopegrain_methodology_check') cases.push({ ...valid, to: 'VERIFY' });
         for (const args of cases) {
           const result = await readonly(f, () => client.callTool({ name, arguments: args }));
           assert.equal(result.isError, true);
           // SDK validation text is NOT our JSON errorResult payload.
           assert.match(result.content[0].text, /Input validation error/);
+        }
+        if (name === 'scopegrain_approval_get') {
+          ownError(await readonly(f, () => client.callTool({
+            name, arguments: {},
+          })), 'APPROVAL_INVALID');
         }
       }
       for (const [name, args, code] of [

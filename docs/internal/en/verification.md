@@ -99,6 +99,50 @@ independent validation or an endorsement by the host vendor.
   386 shadowed, 0 invalid). Evidence in the VantaDB project
   `.scopegrain/evidence/opencode-validation-2026-12-29.md`.
 
+### Context budget, compression and memory isolation (2026-12-31)
+
+- **Offline portions of `3fde81a8` and `9e465b01` (VantaDB out of scope):**
+  the usable-budget defaults (`reserve=2048`, `ratio=0.6`) and compression
+  default (`maxEntries=6`) were exported; the default index ceiling reads
+  `packetBudgetTokens` from policy (`16000`); the `packetBudgetTokens`
+  warning is no longer suppressed by another warning, and an explicit or
+  window-derived budget still exceeded after trim emits a visible warning.
+  `scripts/context-cost.mjs` records the defaults and accepts
+  `--reserve-tokens`, `--budget-ratio` and `--index-budget`.
+- **New deterministic tests:** `tests/context-wave-budget.test.mjs`,
+  `tests/context-wave-compression-tiering.test.mjs` and
+  `tests/context-wave-memory-isolation.test.mjs` -> **14 pass, 0 fail**
+  (`node --test` on the three files; Windows, Node v26.8.1). Reproducible
+  packet fixture (12 entries x 3000 B): **10423 estTok before, 5637 after
+  with `compress: true` (delta -4786, -45.92%)**; index fixture (40 advanced
+  skills, ceiling 400): **3599 estTok unbounded, 400 bounded with 5/42
+  entries and a ceiling warning (-88.89%)**; both assert before/after through
+  `compareContextCost`. They also cover adaptive-trim tier order, the
+  warning-coexistence regression, active/archive worklog tiers, local
+  per-project log isolation and pure project-identity namespace derivation
+  with no enrollment, binary or VantaDB spawn.
+- **Focused suites (15 files: 3 new + 12 existing):** context,
+  `packet-budget`, `context-explain`, `context-measure`,
+  `context-workspace-degradation`, `cli-context-parity`, `worklog-rotation`,
+  `memory-rules` and docs drift -> **135 pass, 0 fail**
+  (`duration_ms 110763.88`). Additional run
+  `core-perf-context-structure` + `taskdoc-planrun-context` + `cli-audit` ->
+  **27 pass, 0 fail**; `feynman-wave-scorecard` -> **3 pass, 0 fail**.
+- **Checks:** focused `eslint` on touched files -> exit 0;
+  `npm run typecheck:core` -> exit 0; `node scripts/generate-docs.mjs --check`
+  -> generated docs up to date; `node scripts/check-doc-claims.mjs` -> ok.
+  `npm run lint:suite` -> 0 errors (2 pre-existing unrelated warnings);
+  `npm run lint:core` -> 1 unrelated error in `src/core/doctor.mjs:20`
+  (restricted import from another lane, untouched in this wave).
+- **Honest limits:** no real-model or tokenizer A/B was run (no network or
+  credentials, and the harness does not observe the host tokenizer); the
+  real-model compression A/B remains pending and the evidence is the
+  deterministic fixture. VantaDB stays frozen and optional: `memory_recall`
+  and global pools were not tested against a real backend; namespace tests
+  are pure functions and the docs keep stating that a namespace is not an
+  ACL. `src/mcp/server.mjs` was untouched (no MCP schema change in this
+  wave).
+
 ### Final technical stabilization (task 799, 2026-12-21)
 
 - **Full suite:** `npm test` -> exit 0; literal reporter output:
@@ -1545,6 +1589,82 @@ elapsed and the run's step list. The declared `timeout-minutes`
 not measurements. The historic `owned-specifications:716` red
 appears in both suite runs of this table and is declared as their
 sole failure; this measurement neither hides it nor introduces it.
+
+### Performance P-02/P-05: per-process memoization, signatures and skills cache (tasks c358c131/d9456274, 2026-12-31)
+
+- **Catalog (`src/core/catalog.mjs`)**: installation document content is
+  memoized per process keyed by `abs` plus the
+  `size:mtimeMs:ctimeMs:maxDocumentBytes` signature (bounded LRU of 1024
+  entries). Snapshot `getResource` still re-reads and re-hashes every
+  delivery (an edit preserving mtime still moves `ctime`, invalidates the
+  signature and fails closed as before); only one `verifiedDirs` set is
+  shared per logical operation (P-02b) so directory prefixes are checked
+  once while the leaf is still re-checked. `loadCatalog`, `catalogFiles`
+  and `resolveEccSelection` share that set; `renderNativeAdapters` shares
+  its own and reuses the canonical description already read per entry
+  (previously skill/command files were read twice). `doctor` keeps the
+  validated installation catalog and reuses it in `upgrade` and
+  `docs-cli-drift`, shares `verifiedDirs` in its `generated` comparison,
+  passes the persisted structure index (`structureIndexFor`) to
+  `inspectProject` instead of re-walking source bodies, and
+  `bytesEqualOnDisk` uses a size precheck + one bounded read.
+- **Skills (`src/core/skills-manifest.mjs`)**: new root signature
+  (`rootSignature`: sha256 over validated roots docs, descriptors, limits,
+  root status/realpath and per-skill name/type plus `SKILL.md`
+  `size:mtimeMs:ctimeMs`; exotic trees with symlinks or unreadable entries
+  return `null` and force a live scan). The persisted index stores that
+  signature; `buildSkillsManifest`, `listSkills`, `searchSkills`,
+  `showSkill` and `skillsStatus` reuse the index only when the signature
+  matches and the recomputed manifest fingerprint is valid, backed by an
+  in-process cache bounded to 8 manifests. Queries still never write the
+  index; a corrupt index or changed signature falls back to the live scan.
+- **New tests:** `tests/perf-wave-doctor-catalog.test.mjs` (memo and stat
+  invalidation, fresh snapshot delivery, single resource read in
+  `renderNativeAdapters`, doctor with persisted structure index) and
+  `tests/perf-wave-skills-manifest.test.mjs` (persisted reuse without
+  opening `SKILL.md` in a child process, invalidation on content/size/ctime,
+  add/remove and symlink branch without cache).
+
+Reproducible measurement (Windows 11, 12 vCPU, Node v26.8.1, 2026-12-31,
+same machine; `doctor`/`context` from the current tree and baseline
+extracted with `git archive HEAD | tar -x -C <tmp>/sg-baseline-head`, both
+against this repo's `.scopegrain`, interleaved runs):
+
+```powershell
+$base = Join-Path $env:TEMP 'sg-baseline-head'  # git archive HEAD | tar -x -C $base
+node "$base/bin/scopegrain.mjs" doctor --project .
+node bin/scopegrain.mjs doctor --project .
+node "$base/bin/scopegrain.mjs" context --project .
+node bin/scopegrain.mjs context --project .
+```
+
+| Measurement | Before | After | Honest limit |
+| --- | --- | --- | --- |
+| `doctor` CLI (full repo, 2 interleaved runs) | **6169 / 5324 ms** | **2520 / 2525 ms** | `<5000 ms` target met on this machine; concurrent host load varied across sessions (in another, heavier interleaved pair: baseline 8191/8322 ms, current 3598/3749 ms). Not portable certification |
+| `context` CLI (2 interleaved runs) | 5493 / 5144 ms | 5037 / 4989 ms | No change attributable to this wave: residual cost sits in `context-packet`/readiness/archive (outside the modified files); the `<1000 ms` target remains pending |
+| `listSkills` with 1000 synthetic skills (same process, after the first call) | 568-571 ms (typical; one 906.9 ms run) | **18.5-21.3 ms** | Measures warm calls with the in-process cache; first call with signature + full scan takes ~575 ms (the original scan work) |
+| `listSkills` in a fresh process with the persisted index applied | 542.9 ms (baseline, ignores the index) | **17.6-31.7 ms** | The index is published once with `refreshSkillsIndex(...{apply:true})` (~559 ms); queries only stat roots and validate the fingerprint |
+
+Reproducible skills fixture: temp directory with `config.json` generated by
+`createConfig` (`hosts:['opencode']`), isolated
+`HOME`/`SCOPEGRAIN_USER_CONFIG`, and 1000
+`.opencode/skills/skill-<i>/SKILL.md` files with frontmatter
+(`description: Synthetic skill <i> ...`, categories/tags) and ~1.1 KB of
+body; `listSkills(ctx,{ env })` is called three times with the current
+module and with `src/core/skills-manifest.mjs` extracted from `HEAD`, and
+after `refreshSkillsIndex(ctx,{ env, apply: true })` in a fresh child
+process. Permanent regression test: `tests/perf-wave-skills-manifest.test.mjs`.
+
+Focused suites run on 2026-12-31 (Windows, Node v26.8.1):
+`node --test tests/perf-wave-doctor-catalog.test.mjs
+tests/perf-wave-skills-manifest.test.mjs` -> 7 pass, 0 fail;
+`tests/doctor.test.mjs tests/native-adapters.test.mjs
+tests/core-perf-context-structure.test.mjs tests/wave-doctor-debt.test.mjs
+tests/agent-routing-model-presets.test.mjs` -> 75 pass, 0 fail;
+`tests/skills-manifest.test.mjs tests/skills-manifest-hosts.test.mjs` ->
+11 pass, 0 fail; `tests/catalog.test.mjs
+tests/catalog-structure-perf.test.mjs tests/resource-snapshots.test.mjs
+tests/catalog-overlay.test.mjs` -> 39 pass, 0 fail.
 
 ## External journal anchor
 

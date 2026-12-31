@@ -141,18 +141,36 @@ export async function cmdConstitution(sub, flags) {
 }
 
 export async function cmdApproval(sub, positional, flags) {
-  const { answerApproval, answerApprovalBatch, describeApprovalTarget, getApproval, prepareApproval, prepareApprovalAnswer, prepareApprovalBatch } = await import('../core/approvals.mjs');
+  const { answerApproval, answerApprovalBatch, approvalCheckpointSummary, describeApprovalTarget, getApproval, prepareApproval, prepareApprovalAnswer, prepareApprovalBatch } = await import('../core/approvals.mjs');
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
   const owned = flags['--owned'] === true;
   if (sub === 'show') {
+    // Read-only aggregate decision telemetry. The positional slot normally
+    // holds a sha256 digest; 'summary' cannot collide with one and exposes
+    // the local, aggregate-only report without adding a CLI verb.
+    if (positional[0] === 'summary') {
+      if (owned) {
+        throw err('INVALID_ARGS',
+          'approval show summary reads the legacy approval ledger and does '
+          + 'not support --owned');
+      }
+      const { approvalTelemetry } =
+        await import('../core/approval-telemetry.mjs');
+      return approvalTelemetry(ctx);
+    }
     if (owned) {
       const { createOwnedFlowForWorkspace } =
         await import('../core/owned-flow.mjs');
-      return createOwnedFlowForWorkspace(ctx).approval.get(positional[0]);
+      const result = createOwnedFlowForWorkspace(ctx).approval.get(positional[0]);
+      return result && typeof result === 'object'
+        && result.record && typeof result.record === 'object'
+        ? { ...result, checkpoint: approvalCheckpointSummary(result.record) }
+        : result;
     }
-    return getApproval(ctx, positional[0]);
+    const record = getApproval(ctx, positional[0]);
+    return { ...record, checkpoint: approvalCheckpointSummary(record) };
   }
   const input = readJsonInput(flags, 'approval input');
   if (sub === 'target') return describeApprovalTarget(ctx, input);

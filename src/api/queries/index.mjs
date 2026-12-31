@@ -47,6 +47,7 @@ import { createNoteStore } from '../../core/notes.mjs';
 import { classifyWork } from '../../core/methodology-data.mjs';
 import { getSession, sessionsDirAbs } from '../../core/sessions.mjs';
 import { getApproval } from '../../core/approvals.mjs';
+import { summarizeApprovalTelemetry } from '../../core/approval-telemetry.mjs';
 import {
   getResource, INSTALL_ROOT, loadWorkspaceCatalog,
 } from '../../core/catalog.mjs';
@@ -1950,6 +1951,7 @@ export function createApiQueries(ctx, options = {}) {
               answers: answered.length,
               answersCount: answered.length,
             },
+            record: a,
           };
         }, undefined, undefined, SHA_RE,
         { sortKey: (x) => x.summary.updatedAt ?? x.summary.createdAt, order }));
@@ -1960,11 +1962,22 @@ export function createApiQueries(ctx, options = {}) {
     const off = offset ?? 0;
     const lim = limit ?? scan.items.length;
     const page = scan.items.slice(off, off + lim);
+    // Aggregate decision-checkpoint telemetry rides along additively with
+    // the list (same records, already parsed by the scan cache): local,
+    // aggregate-only, no actors/comments/target content copied out.
+    const telemetry = summarizeApprovalTelemetry(
+      scan.items.map((item) => item.record),
+      {
+        malformed: scan.malformed.length,
+        truncated: scan.scanTruncated === true,
+        nowMs: Date.now(),
+      });
     return {
       approvals: page.map((item) => ({ ...item.summary })),
       malformed: scan.malformed,
       truncated: off + page.length < scan.items.length,
       scanTruncated: scan.scanTruncated === true,
+      telemetry,
     };
   }
 

@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "fixture": "approvals-review-wave-review-escape-v1",
+  "synthetic": true,
+  "provenance": "Deterministic labelled fixture for offline reproduction. It is NOT evidence from real model runs: independent-review runs with distinct models require network/model spend and explicit authorization, so no such runs were executed.",
+  "comparisonSamples": [
+    {
+      "arm": "independent",
+      "accepted": 12,
+      "escaped": 3,
+      "label": "synthetic labelled arm: independent review"
+    },
+    {
+      "arm": "self-review",
+      "accepted": 12,
+      "escaped": 6,
+      "label": "synthetic labelled arm: self-review"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "synthetic-independent-1",
+      "review": { "mode": "fresh", "schemaVersion": 2 },
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "CLOSE" }
+      ]
+    },
+    {
+      "id": "synthetic-independent-2",
+      "review": { "mode": "fresh", "schemaVersion": 2 },
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "ACT" }
+      ]
+    },
+    {
+      "id": "synthetic-declared-1",
+      "review": {
+        "mode": "fresh",
+        "schemaVersion": 1,
+        "authorContext": "synthetic-author",
+        "reviewerContext": "synthetic-reviewer"
+      },
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "CLOSE" }
+      ]
+    },
+    {
+      "id": "synthetic-waived-1",
+      "review": { "mode": "waived" },
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "ACT" }
+      ]
+    },
+    {
+      "id": "synthetic-same-context-1",
+      "review": {
+        "mode": "fresh",
+        "schemaVersion": 1,
+        "authorContext": "synthetic-author",
+        "reviewerContext": "synthetic-author"
+      },
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "CLOSE" }
+      ]
+    },
+    {
+      "id": "synthetic-absent-1",
+      "review": null,
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "REVIEW", "to": "ACCEPT" },
+        { "at": "2026-01-01T01:00:00.000Z", "event": "transition", "from": "ACCEPT", "to": "CLOSE" }
+      ]
+    },
+    {
+      "id": "synthetic-not-accepted",
+      "review": null,
+      "history": [
+        { "at": "2026-01-01T00:00:00.000Z", "event": "transition", "from": "PLAN", "to": "ACT" }
+      ]
+    }
+  ]
+}

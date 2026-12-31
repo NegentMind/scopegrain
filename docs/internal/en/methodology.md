@@ -159,16 +159,23 @@ effects. A V2 task with empty scope may enter ACT, but does not receive
 Approvals are treated as decision checkpoints, not as a per-action form: each
 checkpoint declares owner (the answering actor or the delegating owner),
 evidence (digest-bound target: task, plan or artifact, with its scope) and
-declared confidence in the question. The current record adds no schema field;
-the UX/CLI/viewer proposal shows summary, evidence and confidence before
-answering (in the CLI, a read-only summary over `approvalTelemetry`; in the
-viewer, the Approvals view shows the checkpoint with target/digest and
-aggregate latency, without per-person history). `approvalTelemetry`
-(`src/core/approval-telemetry.mjs`) is local,
-read-only and aggregate: it counts volume by status and target kind, and
-first-response and pending latency; it copies no actors or comments and is not
-surveillance. Its limits: no authenticated human signatures and no per-person
-fatigue metric.
+declared confidence in the question. The current record adds no schema field
+and invents no confidence: `approvalCheckpointSummary`
+(`src/core/approvals.mjs`) derives the declared owner (the last answering
+actor or `unassigned`), the evidence (target/digest/scope) and returns
+`confidence: { recorded: false, level: null }` because the record has no
+confidence field. `approval show DIGEST` includes that `checkpoint`;
+`approval show summary` returns the read-only aggregate summary;
+`scopegrain_approval_get` exposes the same checkpoint and accepts
+`telemetry: true`; the Approvals view and `/api/approvals` show the checkpoint
+with target/digest and aggregate telemetry, without per-person history.
+`approvalTelemetry` (`src/core/approval-telemetry.mjs`) is local,
+read-only and aggregate: it counts volume by status and target kind,
+first-response and pending latency, and aggregate fatigue indicators (pending
+backlog, re-answer ratio, observed window, decisions per day and peak day). It
+copies no actors, comments or target content, writes no new telemetry and is
+not surveillance or an individual fatigue score. Its limits: no authenticated
+human signatures and no individual fatigue metric.
 
 ## Evidence and report
 
@@ -204,13 +211,22 @@ as a declared attestation, not authenticated identity. Defect escape is
 measured with the recorded `ACCEPT -> ACT` proxy (post-accept rework):
 `defectEscapeReport` (`src/core/review-escape.mjs`) publishes accepted
 population, escapes and rate per arm (`fresh-registered`, `fresh-declared`,
-`waived`, `same-context`, `absent`, `invalid`). There are no semantic defect
-labels in the record: the proxy is not a defect count, and evidence
+`waived`, `same-context`, `absent`, `invalid`), and `reviewEscapeReport(ctx)`
+wraps the store read with an explicit error marker. There are no semantic
+defect labels in the record: the proxy is not a defect count, and evidence
 identifiers remain declarations. High-risk work additionally requires an
 explicit human signature in the review (not just a second agent or label) and
-self-review is never the only gate; an owner waiver is a declared state, not
-an approved review. Fixtures comparing with and without independent review
-use `compareReviewArms` over labelled observations, never invented figures.
+self-review is never the only gate; the record has no separate enforced
+human-signature field, so this stays a declared protocol obligation. An owner
+waiver is a declared state, not an approved review. Fixtures comparing with
+and without independent review use `compareReviewArms` over labelled
+observations, never invented figures. The offline fixture
+`tests/fixtures/approvals-review-wave-review-escape.json` is synthetic and
+the comparison reproduces with
+`node --test tests/approvals-review-wave-review-escape.test.mjs`; no real
+runs with distinct models were executed because they require network and
+model spend with explicit authorization, so this offline evidence claims no
+measured efficacy. `REVIEW_ESCAPE_PROTOCOL` publishes the protocol and limits.
 
 ### Operational order for a formal ACCEPT
 
@@ -257,13 +273,46 @@ an explicit new record and keep the previous one as history.
 
 The session packet supports a budget derived from the usable window
 (`usableTokenBudget`: declared window minus reserve, multiplied by a
-fraction) and a default advisory ceiling (`packetBudgetTokens=16000`);
-worklog-tail compression is opt-in (`compress: true`), deterministic and
-declares entries read and kept. The catalog index uses the same default
-ceiling and declares truncation or a warning when exceeded. VantaDB
-rehydration and projections use namespaces derived from project identity;
-namespace isolation is not an authenticated ACL, and VantaDB remains
-optional and frozen outside the stable surface. Full limits in
+fraction). Documented defaults exported beside the helpers are
+`USABLE_BUDGET_DEFAULT_RESERVE_TOKENS=2048`,
+`USABLE_BUDGET_DEFAULT_RATIO=0.6` and
+`COMPRESS_LOG_DEFAULT_MAX_ENTRIES=6`; an explicit `tokenBudget` always wins
+over the derived figure. Adaptive trim remains opt-in (without `tokenBudget`
+there is no `budget` block and no trimming), and the default advisory ceiling
+is `packetBudgetTokens=16000` (`policy/operation-limits.json`). The catalog
+index uses the same policy value as its default ceiling
+(`scripts/context-cost.mjs` reads it from operation limits instead of
+duplicating a number) and declares truncation or a warning when exceeded.
+
+Warnings are visible in `warnings[]`: the packet warns when the `wire`
+figure exceeds `packetBudgetTokens` even when other warnings already exist
+(outbox debt, stale index, stale derived docs), warns when an explicit or
+window-derived budget remains exceeded after trimming (irreducible sections),
+and the catalog summary declares truncation or overage in
+`catalogBudget.warnings`. `tokenEstimate.wire` is the honest self-inclusive
+figure and includes the warnings' own bytes.
+
+Worklog-tail compression is opt-in (`compress: true`), deterministic
+(evenly spaced head/tail sampling, 6 entries by default), does not mutate
+the input and declares `compressed` with entries read and kept. Adaptive trim
+follows a declared tier order: VantaDB rehydration, catalog summary (`byKind`
+then the section), `activity`/`progress` tails (keeping at least one entry)
+and sessions; `tasks` and workspace identity are never dropped and every
+trim is declared (`droppedForBudget`, `summary`, `byKindDroppedForBudget`,
+`sessionsDroppedForBudget`).
+
+Local operational memory lives under `paths.memory` resolved inside each
+project root (records isolated per project; closed log-name namespace with no
+path escape) and separates the active JSONL segment from immutable archive
+segments (`archives: true` reads across them). VantaDB rehydration and
+projections derive pure namespaces from project identity
+(`l1/sg-<projectHash>` per project, without area fragmentation;
+`sg-formal-v1-<scopeHash>` area-sensitive; derived `l1`/`l3`); namespace
+isolation is not an authenticated ACL, the global `memory_recall` pool
+remains a documented hazard and VantaDB stays optional and frozen outside the
+stable surface. Offline validation is deterministic (packet/index fixture
+and pure namespace functions); there is no real-model or tokenizer A/B and no
+backend spawn in these tests. Full limits in
 [VantaDB as the memory backend](../../en/vantadb.md).
 
 ## Single planner, verification and subagents

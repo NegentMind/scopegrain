@@ -7,7 +7,12 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { api, type ApprovalSummary, type MalformedEntry } from '@/lib/api';
+import {
+  api,
+  type ApprovalSummary,
+  type ApprovalTelemetry,
+  type MalformedEntry,
+} from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { usePagedList } from '@/lib/usePagedList';
 import { fmtDateTime, fmtRel, shortHash } from '@/lib/format';
@@ -36,6 +41,20 @@ const TONE: Record<string, Tone> = {
   'needs-clarification': 'warn',
   revoked: 'neutral',
 };
+
+function fmtMs(value: number | null | undefined, none: string): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return none;
+  }
+  return `${Math.round(value)} ms`;
+}
+
+function fmtRatio(value: number | null | undefined, none: string): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return none;
+  }
+  return `${Math.round(value * 1000) / 10}%`;
+}
 
 function ApprovalDetail({
   id,
@@ -98,6 +117,17 @@ function ApprovalDetail({
   const answers = answered.length > 0
     ? answered
     : (Array.isArray(a.answers) ? a.answers : answered);
+  // Read-only decision checkpoint projection: the owner is the last declared
+  // answering actor (or unassigned); confidence is not present in the stored
+  // record schema, so the UI states that explicitly instead of inventing one.
+  const ownerActor = answers.length > 0
+    ? answers[answers.length - 1].actor : null;
+  const firstAnswer = answers.length > 0 ? answers[0] : null;
+  const createdMs = Date.parse(a.createdAt ?? '');
+  const firstMs = firstAnswer ? Date.parse(firstAnswer.at ?? '') : NaN;
+  const firstResponseMs = Number.isFinite(createdMs)
+    && Number.isFinite(firstMs) && firstMs >= createdMs
+    ? firstMs - createdMs : null;
   return (
     <Card
       id={regionId}
@@ -194,6 +224,34 @@ function ApprovalDetail({
             {t('approvals.notice')}: {a.notice}
           </p>
         ) : null}
+        <section
+          aria-label={t('approvals.checkpoint')}
+          className="mb-3 rounded-md border border-border/60 p-3 text-xs"
+        >
+          <p className="mb-1 font-medium text-muted-foreground">
+            {t('approvals.checkpoint')}
+          </p>
+          <p>
+            <span className="font-medium">{t('approvals.owner')}:</span>{' '}
+            {ownerActor
+              ? `${ownerActor} (${t('approvals.ownerDeclaredNote')})`
+              : t('approvals.ownerUnassigned')}
+          </p>
+          <p>
+            <span className="font-medium">{t('approvals.evidence')}:</span>{' '}
+            {t('approvals.evidenceDigestBound')}
+          </p>
+          <p>
+            <span className="font-medium">{t('approvals.confidence')}:</span>{' '}
+            {t('approvals.confidenceNotRecorded')}
+          </p>
+          {firstResponseMs !== null ? (
+            <p>
+              <span className="font-medium">{t('approvals.firstResponse')}:</span>{' '}
+              {fmtMs(firstResponseMs, t('common.none'))}
+            </p>
+          ) : null}
+        </section>
         {a.options && a.options.length > 0 ? (
           <div className="mb-3 space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
@@ -272,7 +330,7 @@ export function ApprovalsView() {
   const t = useT();
   const te = useTEnum();
   const locale = useLocale();
-  const list = usePagedList<ApprovalSummary, MalformedEntry>({
+  const list = usePagedList<ApprovalSummary, MalformedEntry, ApprovalTelemetry>({
     pageSize: 200,
     getKey: (a) => a.id,
     cacheKey: 'paged:approvals',
@@ -281,6 +339,7 @@ export function ApprovalsView() {
       return {
         items: r.approvals, malformed: r.malformed, truncated: r.truncated,
         scanTruncated: r.scanTruncated === true,
+        meta: r.telemetry,
       };
     },
   });
@@ -298,6 +357,10 @@ export function ApprovalsView() {
   }
   const approvals = list.items;
   const malformed = list.malformed;
+  const telemetry = list.meta;
+  const volume = telemetry?.volume;
+  const latency = telemetry?.latencyMs;
+  const fatigue = telemetry?.fatigue;
   const stopIdx = Math.max(0, approvals.findIndex((a) => a.id === openId));
   const toggleApproval = (id: string) => {
     if (openId === id) {
@@ -318,6 +381,72 @@ export function ApprovalsView() {
             <RefreshDot active={list.refreshing} />
             {(list.truncated || list.scanTruncated) ? t('common.truncatedByApi').trim() : null}
           </div>
+          {volume && latency && fatigue ? (
+            <section
+              aria-label={t('approvals.telemetry')}
+              className="mb-4 rounded-md border border-border/60 p-3"
+            >
+              <p className="text-xs font-medium text-muted-foreground">
+                {t('approvals.telemetry')}
+              </p>
+              <p className="mt-0.5 text-2xs text-muted-foreground">
+                {t('approvals.telemetryNote')}
+              </p>
+              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryTotal')}</dt>
+                  <dd className="tabular-nums">{volume.total}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryPending')}</dt>
+                  <dd className="tabular-nums">{volume.byStatus.pending ?? 0}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryAnswers')}</dt>
+                  <dd className="tabular-nums">{volume.answers}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryReAnswers')}</dt>
+                  <dd className="tabular-nums">{volume.reAnswers}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryBacklog')}</dt>
+                  <dd className="tabular-nums">{fatigue.pendingBacklog}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryReAnswerRatio')}</dt>
+                  <dd className="tabular-nums">{fmtRatio(fatigue.reAnswerRatio, t('common.none'))}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryFirstResponseP50')}</dt>
+                  <dd className="tabular-nums">{fmtMs(latency.firstResponseP50, t('common.none'))}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryFirstResponseP95')}</dt>
+                  <dd className="tabular-nums">{fmtMs(latency.firstResponseP95, t('common.none'))}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryPendingP50')}</dt>
+                  <dd className="tabular-nums">{fmtMs(latency.pendingP50, t('common.none'))}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryDecisionsPerDay')}</dt>
+                  <dd className="tabular-nums">
+                    {fatigue.decisionsPerDay === null
+                      ? t('common.none') : fatigue.decisionsPerDay}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('approvals.telemetryPeakDay')}</dt>
+                  <dd className="tabular-nums">
+                    {fatigue.peakDayDecisions
+                      ? `${fatigue.peakDayDecisions.date} (${fatigue.peakDayDecisions.decisions})`
+                      : t('common.none')}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          ) : null}
           {approvals.length === 0 ? (
             <EmptyBox hint={t('approvals.emptyHint')}>{t('approvals.empty')}</EmptyBox>
           ) : (

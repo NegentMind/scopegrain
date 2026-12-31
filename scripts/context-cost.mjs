@@ -8,15 +8,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveContext } from '../src/core/context.mjs';
-import { assembleContextPacket } from '../src/core/context-packet.mjs';
+import {
+  assembleContextPacket, COMPRESS_LOG_DEFAULT_MAX_ENTRIES,
+  USABLE_BUDGET_DEFAULT_RATIO, USABLE_BUDGET_DEFAULT_RESERVE_TOKENS,
+} from '../src/core/context-packet.mjs';
 import {
   catalogFiles, loadCatalog, resolveEccSelection,
 } from '../src/core/catalog.mjs';
+import { loadLimits } from '../src/core/policy.mjs';
 import { estimateJson, TOKEN_ESTIMATOR } from '../src/core/tokens.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..');
-export const INDEX_CEILING_TOKENS = 16000;
+// The eager catalog index and the session packet share the same default
+// advisory ceiling. It is read from operation limits (policy) so the script
+// never shadows a policy change with a second hard-coded number; the fixed
+// fallback only applies if the policy cannot be read by this measurement tool.
+export const DEFAULT_INDEX_CEILING_TOKENS = 16000;
+export function defaultIndexCeilingTokens() {
+  try {
+    const tokens = loadLimits().packetBudgetTokens;
+    return Number.isSafeInteger(tokens) && tokens > 0
+      ? tokens : DEFAULT_INDEX_CEILING_TOKENS;
+  } catch {
+    return DEFAULT_INDEX_CEILING_TOKENS;
+  }
+}
+export const INDEX_CEILING_TOKENS = defaultIndexCeilingTokens();
 
 function sortedSections(tokenEstimate) {
   const sections = tokenEstimate?.sections ?? {};
@@ -53,6 +71,8 @@ export async function measurePacket({
       compress,
       tokenBudget: Number.isInteger(tokenBudget) ? tokenBudget : null,
       contextWindowTokens: contextWindowTokens ?? null,
+      reserveTokens: reserveTokens ?? null,
+      budgetRatio: budgetRatio ?? null,
     },
     bytes,
     estimatedTokens: estimateJson(packet).estimatedTokens,
@@ -149,7 +169,8 @@ function parseArgs(argv) {
   const opts = {
     project: REPO, tail: 5, compress: false, includeIndex: true,
     out: null, baseline: null, tokenBudget: undefined,
-    contextWindowTokens: undefined,
+    contextWindowTokens: undefined, reserveTokens: undefined,
+    budgetRatio: undefined, indexBudget: undefined,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -165,6 +186,12 @@ function parseArgs(argv) {
       opts.tokenBudget = Number(next); i += 1;
     } else if (arg === '--context-window' && next) {
       opts.contextWindowTokens = Number(next); i += 1;
+    } else if (arg === '--reserve-tokens' && next) {
+      opts.reserveTokens = Number(next); i += 1;
+    } else if (arg === '--budget-ratio' && next) {
+      opts.budgetRatio = Number(next); i += 1;
+    } else if (arg === '--index-budget' && next) {
+      opts.indexBudget = Number(next); i += 1;
     } else {
       throw new Error(`unknown argument: ${arg}`);
     }
@@ -179,14 +206,27 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       project: opts.project, tail: opts.tail, compress: opts.compress,
       tokenBudget: opts.tokenBudget,
       contextWindowTokens: opts.contextWindowTokens,
+      reserveTokens: opts.reserveTokens,
+      budgetRatio: opts.budgetRatio,
     });
     const report = {
       schemaVersion: 1,
       benchmark: 'context-cost',
       estimator: TOKEN_ESTIMATOR,
+      defaults: {
+        usableBudget: {
+          reserveTokens: USABLE_BUDGET_DEFAULT_RESERVE_TOKENS,
+          ratio: USABLE_BUDGET_DEFAULT_RATIO,
+        },
+        compressMaxEntries: COMPRESS_LOG_DEFAULT_MAX_ENTRIES,
+        indexCeilingTokens: INDEX_CEILING_TOKENS,
+      },
       packet,
       ...(opts.includeIndex ? {
-        index: measureCatalogIndex({ installRoot: REPO }),
+        index: measureCatalogIndex({
+          installRoot: REPO,
+          budgetTokens: opts.indexBudget ?? INDEX_CEILING_TOKENS,
+        }),
       } : {}),
     };
     if (opts.baseline) {

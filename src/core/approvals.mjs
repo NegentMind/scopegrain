@@ -615,6 +615,76 @@ export function getApproval(ctx, id) {
   return a;
 }
 
+// Read-only decision-checkpoint projection of one stored approval. It adds
+// no schema field and never infers a confidence value: the record schema has
+// none, so `confidence.recorded` is false and `level` stays null. The owner
+// is the last declared answering actor (or unassigned); identifiers remain
+// declared attestations, not authenticated identity.
+export function approvalCheckpointSummary(approval, { nowMs = null } = {}) {
+  const record = approval !== null && typeof approval === 'object'
+    ? approval : {};
+  const target = record.target !== null && typeof record.target === 'object'
+    ? record.target : null;
+  const scope = record.scope !== null && typeof record.scope === 'object'
+    ? record.scope : {};
+  const history = Array.isArray(record.history) ? record.history : [];
+  const answered = history.filter((entry) =>
+    entry && typeof entry === 'object' && entry.event === 'answered');
+  const first = answered.length > 0 ? answered[0] : null;
+  const last = answered.length > 0 ? answered[answered.length - 1] : null;
+  const createdMs = Date.parse(typeof record.createdAt === 'string'
+    ? record.createdAt : '');
+  const firstMs = first ? Date.parse(typeof first.at === 'string'
+    ? first.at : '') : NaN;
+  const firstResponseMs = Number.isFinite(createdMs)
+    && Number.isFinite(firstMs) && firstMs >= createdMs
+    ? firstMs - createdMs : null;
+  const pendingAgeMs = record.status === 'pending'
+    && Number.isFinite(nowMs) && Number.isFinite(createdMs)
+    ? Math.max(0, nowMs - createdMs) : null;
+  const ownerActor = last && typeof last.actor === 'string'
+    && last.actor.trim() !== '' ? last.actor : null;
+  return {
+    schemaVersion: 1,
+    id: typeof record.id === 'string' ? record.id : null,
+    status: typeof record.status === 'string' ? record.status : 'unknown',
+    revision: Number.isSafeInteger(record.revision) ? record.revision : null,
+    owner: {
+      actor: ownerActor,
+      declared: ownerActor !== null,
+      authenticated: false,
+      basis: ownerActor !== null ? 'last-answered-actor' : 'unassigned',
+      note: 'Actor labels are declared attestations, not authenticated identity.',
+    },
+    evidence: {
+      target: target === null ? null : {
+        kind: typeof target.kind === 'string' ? target.kind : 'unknown',
+        ...(typeof target.artifactKind === 'string'
+          ? { artifactKind: target.artifactKind } : {}),
+        id: typeof target.id === 'string' ? target.id : null,
+        digest: typeof target.digest === 'string' ? target.digest : null,
+      },
+      digestBound: target !== null && typeof target.digest === 'string',
+      scope: {
+        paths: Array.isArray(scope.paths) ? [...scope.paths] : [],
+        effects: Array.isArray(scope.effects) ? [...scope.effects] : [],
+      },
+      revisionBound: Number.isSafeInteger(record.revision),
+    },
+    confidence: {
+      recorded: false,
+      level: null,
+      note: 'The approval record declares no confidence field; decision '
+        + 'confidence is not inferred or fabricated.',
+    },
+    decision: {
+      answers: answered.length,
+      firstResponseMs,
+      pendingAgeMs,
+    },
+  };
+}
+
 // Specs with open questions block APPROVE only — other answers stay legal.
 function assertSpecApproveable(ctx, a, answer) {
   if (answer !== 'approve' || a.target.kind !== 'artifact'

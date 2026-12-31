@@ -505,6 +505,78 @@ describe('ApprovalsView history rendering', () => {
       .not.toBeInTheDocument();
   });
 
+  it('shows aggregate decision telemetry and checkpoint confidence honestly', async () => {
+    const telemetry = {
+      schemaVersion: 1,
+      source: 'decisions/approvals',
+      privacy: {
+        aggregateOnly: true, identitiesIncluded: false,
+        commentsIncluded: false, targetsIncluded: false,
+      },
+      coverage: { total: 2, malformed: 0, truncated: false },
+      volume: {
+        total: 2,
+        byStatus: { approved: 1, pending: 1 },
+        byTarget: { 'artifact:spec': 1, task: 1 },
+        answers: 2,
+        reAnswers: 1,
+      },
+      latencyMs: {
+        firstResponseSample: 2,
+        firstResponseP50: 1500,
+        firstResponseP95: 5000,
+        firstResponseMax: 5000,
+        pendingSample: 1,
+        pendingP50: 2500,
+        pendingP95: 2500,
+        pendingMax: 2500,
+      },
+      fatigue: {
+        scope: 'aggregate-workload-only',
+        pendingBacklog: 1,
+        reAnswers: 1,
+        reAnswerRatio: 0.5,
+        observedWindow: {
+          from: '2026-01-01T00:00:00.000Z',
+          to: '2026-01-02T00:00:00.000Z',
+          spanMs: 86400000,
+          spanDays: 1,
+        },
+        approvalsPerDay: 2,
+        decisionsPerDay: 2,
+        peakDayDecisions: { date: '2026-01-02', decisions: 2 },
+        interpretation: 'Aggregate workload only.',
+      },
+      bounds: { sourceScan: 'bounded-store-listing', note: 'No surveillance.' },
+    };
+    vi.spyOn(api, 'approvals').mockResolvedValue({
+      approvals: [SUMMARY], malformed: [], truncated: false,
+      telemetry,
+    });
+    vi.spyOn(api, 'approval').mockResolvedValue({ approval: DETAIL });
+    const user = userEvent.setup();
+    renderApprovals();
+
+    expect(await screen.findByText('Decision telemetry')).toBeInTheDocument();
+    expect(screen.getByText(
+      'Local, aggregate only: no actors, comments or per-person history.',
+    )).toBeInTheDocument();
+    expect(screen.getByText('1500 ms')).toBeInTheDocument();
+    expect(screen.getByText('5000 ms')).toBeInTheDocument();
+    expect(screen.getByText('2500 ms')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('2026-01-02 (2)')).toBeInTheDocument();
+
+    await user.click(screen.getByText(APPROVAL_ID.slice(0, 8)));
+    expect(await screen.findByText('Decision checkpoint'))
+      .toBeInTheDocument();
+    expect(screen.getByText(/Not declared in the approval record/))
+      .toBeInTheDocument();
+    expect(screen.getByText(
+      /owner-ana \(declared actor, not authenticated\)/,
+    )).toBeInTheDocument();
+  });
+
   it('accumulates the next page on Load more without duplicates', async () => {
     const second: ApprovalSummary = { ...SUMMARY, id: 'b'.repeat(64) };
     const third: ApprovalSummary = { ...SUMMARY, id: 'c'.repeat(64) };

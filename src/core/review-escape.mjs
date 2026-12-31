@@ -9,6 +9,34 @@
 // (post-accept rework). That proxy is named in the output, never presented
 // as a defect count. Identifiers in review evidence remain declarations, not
 // authenticated identity.
+import { listTasks } from './tasks.mjs';
+
+export const REVIEW_ESCAPE_PROTOCOL = Object.freeze({
+  schemaVersion: 1,
+  metric: 'post-accept-rework-proxy',
+  arms: Object.freeze([
+    'fresh-registered', 'fresh-declared', 'waived', 'same-context', 'absent',
+    'invalid',
+  ]),
+  independence: 'Reviewer context, session or model must differ from the '
+    + 'author; schemaVersion 2 resolves distinct registered sessions, while '
+    + 'declared labels and waivers remain declared attestations.',
+  highRisk: 'High-risk work additionally requires an explicit human signature '
+    + 'in the review (not only a second agent or label) and self-review is '
+    + 'never the only gate; the record has no separate enforced human-signature '
+    + 'field, so this stays a declared protocol obligation.',
+  comparison: 'compareReviewArms aggregates explicitly labelled observations '
+    + 'for arms such as independent and self-review; it never fills missing '
+    + 'counts or invents runs.',
+  offlineFixture: 'tests/fixtures/approvals-review-wave-review-escape.json '
+    + 'reproduced by node --test '
+    + 'tests/approvals-review-wave-review-escape.test.mjs',
+  spendNetworkLimit: 'Real independent-review runs with distinct models require '
+    + 'network/model spend and explicit authorization; no real model runs were '
+    + 'executed for this offline evidence, so the fixture is synthetic and not '
+    + 'a claim of measured efficacy.',
+});
+
 export const REVIEW_ARMS = Object.freeze([
   'fresh-registered', 'fresh-declared', 'waived', 'same-context', 'absent',
   'invalid',
@@ -151,4 +179,22 @@ export function compareReviewArms(samples) {
       selfMinusIndependent: delta,
     },
   };
+}
+
+// Read-only store wrapper for reports/tools: one listTasks scan over the
+// recorded task store. An unreadable store degrades to an explicit error
+// marker instead of aborting a metrics surface.
+export function reviewEscapeReport(ctx) {
+  try {
+    return defectEscapeReport(listTasks(ctx).tasks);
+  } catch (e) {
+    return {
+      schemaVersion: 1,
+      basis: 'post-accept-rework-proxy',
+      error: {
+        code: e?.code ?? 'INTERNAL',
+        message: String(e?.message ?? e),
+      },
+    };
+  }
 }

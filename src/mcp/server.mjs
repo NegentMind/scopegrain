@@ -71,8 +71,9 @@ import { createOwnedFlowForWorkspace } from '../core/owned-flow.mjs';
 import {
   getApproval, describeApprovalTarget, prepareApproval,
   prepareApprovalAnswer, answerApproval, prepareApprovalBatch,
-  answerApprovalBatch,
+  answerApprovalBatch, approvalCheckpointSummary,
 } from '../core/approvals.mjs';
+import { approvalTelemetry } from '../core/approval-telemetry.mjs';
 import {
   listVerifyCommands, prepareAddCommand, applyAddCommand,
   prepareApproveCommand, applyApproveCommand, runVerifyCommand,
@@ -1307,19 +1308,39 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_approval_get',
       config: {
         title: 'Get Approval',
-        description: 'Read a stored content-bound approval by SHA-256 ID, or with owned:true the proven owned approval record',
+        description: 'Read a stored content-bound approval by SHA-256 ID (with its read-only decision-checkpoint summary), with owned:true the proven owned approval record, or with telemetry:true the aggregate approval telemetry',
         inputSchema: {
-          id: z.string().max(MAX_ARG_CHARS).describe('approval SHA-256 ID'),
+          id: z.string().max(MAX_ARG_CHARS).optional()
+            .describe('approval SHA-256 ID (required unless telemetry:true)'),
           owned: z.boolean().optional()
             .describe('read the journal-backed owned approval proof (default false)'),
+          telemetry: z.boolean().optional()
+            .describe('read aggregate approval telemetry instead of one record (default false)'),
         },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ id, owned }) => {
-        if (owned === true) {
-          return createOwnedFlowForWorkspace(ctx).approval.get(id);
+      handler: wrap(async ({ id, owned, telemetry }) => {
+        if (telemetry === true) {
+          if (owned === true) {
+            throw err('INVALID_ARGS',
+              'telemetry:true reads the legacy approval ledger and does not '
+              + 'support owned:true');
+          }
+          return approvalTelemetry(ctx);
         }
-        return getApproval(ctx, id);
+        if (typeof id !== 'string' || id === '') {
+          throw err('APPROVAL_INVALID',
+            'id is required unless telemetry:true');
+        }
+        if (owned === true) {
+          const result = createOwnedFlowForWorkspace(ctx).approval.get(id);
+          return result && typeof result === 'object'
+            && result.record && typeof result.record === 'object'
+            ? { ...result, checkpoint: approvalCheckpointSummary(result.record) }
+            : result;
+        }
+        const record = getApproval(ctx, id);
+        return { ...record, checkpoint: approvalCheckpointSummary(record) };
       }),
     },
     {

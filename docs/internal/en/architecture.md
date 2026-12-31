@@ -658,6 +658,32 @@ invalidated by fingerprint; zero-dependency alternative: `node:sqlite`
 (available in Node >=22) only if evidence justifies it. Files remain the
 source of truth; the store is not migrated now.
 
+### Per-process signature caches (performance)
+
+- **Catalog content:** `src/core/catalog.mjs` memoizes installation
+  document content per process keyed by `abs` and the
+  `size:mtimeMs:ctimeMs:maxDocumentBytes` signature (LRU 1024). Snapshot
+  resource delivery never reuses bytes: `getResource` re-reads and
+  re-hashes on every call and fails closed on an edit incompatible with the
+  pinned hash. Multi-resource operations (`loadCatalog`, `catalogFiles`,
+  `resolveEccSelection`, `renderNativeAdapters`, doctor's `generated`
+  comparison) share one `verifiedDirs` set per operation (P-02b): directory
+  prefixes are validated once while the leaf is always re-checked. The
+  cache is a performance layer, not authority: any stat change invalidates
+  the entry and snapshot catalogs stay covered by the verified fingerprint.
+- **Skills:** `src/core/skills-manifest.mjs` derives a root signature
+  (`rootSignature`) from validated roots, descriptors, limits, each root's
+  state and every `SKILL.md` `size:mtimeMs:ctimeMs`. The persisted index
+  stores that signature; read-only queries reuse the manifest only when the
+  signature and the recomputed fingerprint match, backed by a bounded
+  in-process cache (8 manifests). Trees with symlinks or unreadable entries
+  disable the signature and run the live scan; queries never write the
+  index.
+- **Doctor:** reuses one validated installation catalog, uses the persisted
+  structure index (`structureIndexFor`) for `inspectProject` and shares
+  `verifiedDirs` across the generated-files comparison; reproducible
+  measurements live in [verification](verification.md).
+
 ### i18n translation provenance (anchors and stale detection)
 
 Every translation under `resources/i18n/es` is anchored in

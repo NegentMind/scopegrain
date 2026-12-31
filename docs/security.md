@@ -432,10 +432,19 @@ son decisiones del owner.
   pendiente de auditoria antes de cualquier distribucion.
 - **Telemetria de aprobaciones agregada, no vigilancia.**
   `approvalTelemetry` (`src/core/approval-telemetry.mjs`) solo lee el libro
-  de aprobaciones y devuelve volumen y latencia agregados; excluye actores,
+  de aprobaciones y devuelve volumen, latencia e indicadores agregados de
+  fatiga (cola pendiente, re-respuestas, ventana y dia pico); excluye actores,
   comentarios y contenido de objetivos, no escribe telemetria nueva y no
-  construye lineas temporales por persona. Los limites del libro (actores
-  declarados, sin firmas humanas) siguen aplicando.
+  construye lineas temporales por persona ni una puntuacion de fatiga
+  individual. La misma agregacion se expone de forma aditiva en
+  `approval show summary`, `scopegrain_approval_get` con `telemetry: true` y
+  `/api/approvals`; `approvalCheckpointSummary` solo deriva owner declarado,
+  evidencia y `confidence.recorded: false` sin inventar confianza. Los
+  limites del libro (actores declarados, sin firmas humanas autenticadas)
+  siguen aplicando. `reviewEscapeReport` y `defectEscapeReport` son lecturas
+  agregadas sobre tareas (sin texto ni actores); su fixture offline es
+  sintetico, no corridas reales con modelos, y los identificadores de review
+  siguen siendo declaraciones.
 
 ## Recomendaciones de despliegue
 

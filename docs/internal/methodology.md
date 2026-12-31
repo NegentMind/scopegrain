@@ -152,16 +152,23 @@ Las aprobaciones se tratan como checkpoints de decision, no como un
 formulario por accion: cada checkpoint declara owner (el actor que responde o
 el dueno que delega), evidencia (objetivo ligado por digest: tarea, plan o
 artefacto, con su alcance) y confianza declarada en la pregunta. El registro
-actual no anade campos al esquema; la propuesta de UX/CLI/viewer muestra
-resumen, evidencia y confianza antes de responder (en CLI, un resumen de solo
-lectura sobre `approvalTelemetry`; en viewer, la vista de Aprobaciones muestra
-el checkpoint con objetivo/digest y latencia agregada, sin historial por
-persona). La telemetria
+actual no anade campos al esquema ni inventa confianza:
+`approvalCheckpointSummary` (`src/core/approvals.mjs`) deriva el owner
+declarado (el ultimo actor que respondio o `unassigned`), la evidencia
+(target/digest/scope) y devuelve `confidence: { recorded: false, level: null }`
+porque el registro no tiene campo de confianza. `approval show DIGEST` incluye
+ese `checkpoint`; `approval show summary` devuelve el resumen agregado de solo
+lectura; `scopegrain_approval_get` expone el mismo checkpoint y acepta
+`telemetry: true`; la vista de Aprobaciones y `/api/approvals` muestran el
+checkpoint con objetivo/digest y la telemetria agregada, sin historial por
+persona. La telemetria
 `approvalTelemetry` (`src/core/approval-telemetry.mjs`) es local, de solo
-lectura y agregada: cuenta volumen por estado y tipo de objetivo, y latencia
-de primera respuesta y de pendientes; no copia actores ni comentarios y no es
-vigilancia. Sus limites: no hay firmas humanas autenticadas ni medicion de
-fatiga individual.
+lectura y agregada: cuenta volumen por estado y tipo de objetivo, latencia
+de primera respuesta y de pendientes, e indicadores agregados de fatiga (cola
+pendiente, ratio de re-respuesta, ventana observada, decisiones por dia y dia
+pico). No copia actores, comentarios ni contenido de objetivos, no escribe
+telemetria nueva y no es vigilancia ni puntua fatiga individual. Sus limites:
+no hay firmas humanas autenticadas ni medicion de fatiga individual.
 
 ## Evidencia e informe
 
@@ -197,14 +204,23 @@ como atestacion declarada, no como identidad autenticada. Para medir defect
 escape se usa el proxy registrado `ACCEPT -> ACT` (retrabajo tras aceptar):
 `defectEscapeReport` (`src/core/review-escape.mjs`) publica poblacion aceptada,
 escapes y tasa por brazo (`fresh-registered`, `fresh-declared`, `waived`,
-`same-context`, `absent`, `invalid`). No hay etiquetas semanticas de defecto
-en el registro: el proxy no es un conteo de defectos y los identificadores de
-evidencia siguen siendo declaraciones. En alto riesgo el protocolo exige
-ademas firma humana explicita en la revision (no solo un segundo agente o
-etiqueta) y la autorrevision nunca es el unico gate; el waiver del owner es un
-estado declarado, no una revision aprobada. Los fixtures de comparacion con y
-sin revision independiente usan `compareReviewArms` con datos etiquetados,
-nunca cifras inventadas.
+`same-context`, `absent`, `invalid`), y `reviewEscapeReport(ctx)` envuelve la
+lectura del store con un marcador de error explicito. No hay etiquetas
+semanticas de defecto en el registro: el proxy no es un conteo de defectos y
+los identificadores de evidencia siguen siendo declaraciones. En alto riesgo
+el protocolo exige ademas firma humana explicita en la revision (no solo un
+segundo agente o etiqueta) y la autorrevision nunca es el unico gate; el
+registro no impone un campo separado de firma humana, asi que queda como
+obligacion declarada del protocolo. El waiver del owner es un estado
+declarado, no una revision aprobada. Los fixtures de comparacion con y sin
+revision independiente usan `compareReviewArms` con datos etiquetados, nunca
+cifras inventadas. El fixture offline
+`tests/fixtures/approvals-review-wave-review-escape.json` es sintetico y la
+comparacion se reproduce con
+`node --test tests/approvals-review-wave-review-escape.test.mjs`; no se
+ejecutaron corridas reales con modelos distintos porque requieren red y gasto
+de modelos con autorizacion explicita, de modo que esta evidencia offline no
+afirma eficacia medida. `REVIEW_ESCAPE_PROTOCOL` publica protocolo y limites.
 
 ### Orden operativo para un ACCEPT formal
 
@@ -251,14 +267,48 @@ un registro explicito nuevo y conservar el anterior como historial.
 
 El paquete de sesion admite un presupuesto derivado de la ventana usable
 (`usableTokenBudget`: ventana declarada menos reserva, multiplicada por una
-fraccion) y un techo advisory por defecto (`packetBudgetTokens=16000`); la
-compresion de colas de worklog es opt-in (`compress: true`), determinista y
-declara entradas leidas y guardadas. El indice de catalogo usa el mismo techo
-por defecto y declara truncado o warning cuando se excede. La rehidratacion y
-las proyecciones VantaDB usan namespaces derivados de la identidad del
-proyecto; el aislamiento por namespace no es un ACL autenticado y VantaDB
-permanece opcional y congelado fuera de la superficie estable. Limites
-completos en [VantaDB como backend de memoria](../vantadb.md).
+fraccion). Defaults documentados y exportados junto a los helpers:
+`USABLE_BUDGET_DEFAULT_RESERVE_TOKENS=2048`,
+`USABLE_BUDGET_DEFAULT_RATIO=0.6` y
+`COMPRESS_LOG_DEFAULT_MAX_ENTRIES=6`; un `tokenBudget` explicito siempre gana
+a la derivacion. La poda adaptativa sigue siendo opt-in (sin `tokenBudget` no
+hay bloque `budget` ni recortes) y el techo advisory por defecto es
+`packetBudgetTokens=16000` (`policy/operation-limits.json`). El indice de
+catalogo usa ese mismo valor de politica como techo por defecto
+(`scripts/context-cost.mjs` lo lee de operation limits en vez de duplicar un
+numero) y declara truncado o warning cuando se excede.
+
+Las alertas son visibles en `warnings[]`: el paquete avisa cuando la cifra
+`wire` supera `packetBudgetTokens` aunque ya existan otros avisos (deuda de
+outbox, indice obsoleto, docs derivados), avisa cuando un presupuesto
+explicito o derivado de la ventana sigue excedido tras la poda (secciones
+irreducibles) y el resumen de catalogo declara truncado o exceso en
+`catalogBudget.warnings`. `tokenEstimate.wire` es la cifra honesta
+auto-inclusiva y cubre tambien los bytes de los avisos.
+
+La compresion de colas de worklog es opt-in (`compress: true`), determinista
+(muestreo uniforme cabeza-cola de 6 entradas por defecto), no muta la
+entrada y declara `compressed` con entradas leidas y guardadas. La poda
+adaptativa respeta un orden de tiers declarado: rehidratacion VantaDB, resumen
+de catalogo (`byKind` y luego la seccion), colas de `activity`/`progress`
+(dejando al menos una entrada) y sesiones; `tasks` y la identidad del
+workspace nunca se descartan y cada recorte queda marcado
+(`droppedForBudget`, `summary`, `byKindDroppedForBudget`,
+`sessionsDroppedForBudget`).
+
+La memoria operativa local vive bajo `paths.memory` resuelto dentro de la
+raiz de cada proyecto (registros aislados por proyecto; nombres de log
+cerrados sin escape de ruta) y separa el segmento activo JSONL de los
+segmentos archivados inmutables (`archives: true` lee encadenado). La
+rehidratacion y las proyecciones VantaDB derivan namespaces puros de la
+identidad del proyecto (`l1/sg-<projectHash>` por proyecto y sin fragmentar
+por areas, `sg-formal-v1-<scopeHash>` sensible a areas, `l1`/`l3` derivadas);
+el aislamiento por namespace no es un ACL autenticado, el pool global de
+`memory_recall` sigue siendo un riesgo documentado y VantaDB permanece
+opcional y congelado fuera de la superficie estable. La validacion offline
+es determinista (fixture de paquete/indice y funciones puras de namespace);
+no hay A/B con modelo o tokenizer real ni spawn de backend en estos tests.
+Limites completos en [VantaDB como backend de memoria](../vantadb.md).
 
 ## Planificador unico, verificacion y subagentes
 

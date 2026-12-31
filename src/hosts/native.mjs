@@ -546,10 +546,13 @@ function frontmatterDescription(text) {
 // catalog's own containment/integrity checks). Both texts present but
 // different is CATALOG_DESCRIPTION_MISMATCH, never a silent fallback
 // to either side (task 258).
-function canonicalDescription(catalog, e) {
+function canonicalDescription(catalog, e, verifiedDirs = null) {
   let fm;
   try {
-    const { content } = getResource(e.kind, e.id, { catalog });
+    const { content } = getResource(e.kind, e.id, {
+      catalog,
+      ...(verifiedDirs === null ? {} : { verifiedDirs }),
+    });
     const text = decodeUtf8Strict(content, 'CATALOG_MALFORMED',
       `catalog resource ${e.kind}/${e.id}`);
     fm = frontmatterDescription(text);
@@ -1074,13 +1077,16 @@ export function renderNativeAdapters(config, {
   // Canonical file descriptions are resolved once per entry and reused
   // across hosts and variants; only kinds that carry frontmatter
   // (skills, commands) read the resource file â€” everything else keeps
-  // the manifest text.
+  // the manifest text. One verifiedDirs set covers this render operation
+  // (P-02b): shared directory prefixes are lstat'ed once per render while
+  // each resource leaf is still re-checked on every read.
+  const verifiedDirs = new Set();
   const descCache = new Map();
   const descFor = (e) => {
     if (e.kind !== 'skill' && e.kind !== 'command') return e.description;
     const key = `${e.kind}/${e.id}`.toLowerCase();
     if (!descCache.has(key)) {
-      descCache.set(key, canonicalDescription(catalog, e));
+      descCache.set(key, canonicalDescription(catalog, e, verifiedDirs));
     }
     return descCache.get(key);
   };
@@ -1092,9 +1098,15 @@ export function renderNativeAdapters(config, {
   // mcp, profile) carry no frontmatter description â€” the manifest is
   // their only text and there is nothing to differ from.
   for (const e of catalog.entries) {
-    if (e.kind === 'skill' || e.kind === 'command'
-        || e.kind === 'agent' || e.kind === 'prompt') {
-      canonicalDescription(catalog, e);
+    if (e.kind === 'skill' || e.kind === 'command') {
+      // Reuse descFor so the gate read populates descCache and later host
+      // emission for the same entry reuses the description instead of
+      // reading the resource file a second time.
+      descFor(e);
+      continue;
+    }
+    if (e.kind === 'agent' || e.kind === 'prompt') {
+      canonicalDescription(catalog, e, verifiedDirs);
     }
   }
 

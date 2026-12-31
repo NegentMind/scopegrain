@@ -429,10 +429,18 @@ host wiring into approvals; those are owner decisions.
   Git, pending audit before any distribution.
 - **Aggregate approval telemetry, not surveillance.**
   `approvalTelemetry` (`src/core/approval-telemetry.mjs`) only reads the
-  approval ledger and returns aggregate volume and latency; it excludes
-  actors, comments and target content, writes no new telemetry and builds no
-  per-person timelines. The ledger's limits (declared actors, no human
-  signatures) still apply.
+  approval ledger and returns aggregate volume, latency and fatigue indicators
+  (pending backlog, re-answers, window and peak day); it excludes actors,
+  comments and target content, writes no new telemetry, and builds no
+  per-person timelines or individual fatigue score. The same aggregate is
+  exposed additively by `approval show summary`,
+  `scopegrain_approval_get` with `telemetry: true` and `/api/approvals`;
+  `approvalCheckpointSummary` only derives declared owner, evidence and
+  `confidence.recorded: false` without inventing confidence. The ledger's
+  limits (declared actors, no authenticated human signatures) still apply.
+  `reviewEscapeReport` and `defectEscapeReport` are aggregate task reads (no
+  text or actors); their offline fixture is synthetic, not real model runs,
+  and review identifiers remain declarations.
 
 ## Deployment recommendations
 
