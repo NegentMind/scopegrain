@@ -131,12 +131,17 @@ the client sees the `scopegrain` namespace through `execute`/`search` instead of
 tools native and increase context; it is not the recommended value.
 
 Profiles measured on the live server: `full` (default) advertises 79 tools
-(~51.8 KB; ~12.9k tokens estimated at `bytes/4`); `core` advertises 25 tools plus
-`scopegrain_find_tool` = 26 (~17.8 KB; ~4.4k tokens, ~−66%). `--tools core` is
-manual opt-in (the generated fragment does not emit it); `scopegrain_find_tool`
-reports `total/returned/truncated` on queries and can activate a tool in session
-(`activate:true`). `mcpParity.discovery` declares `progressive` for `core` and
-`direct` for `full`.
+(~95.5 KB; ~23.9k tokens estimated at `bytes/4` over the `tools/list` JSON,
+including `outputSchema`, annotations and `execution`); `core` advertises 25
+tools plus `scopegrain_find_tool` = 26 (~34.6 KB; ~8.7k tokens, ~−64%).
+`--tools core` is manual opt-in (the generated fragment does not emit it);
+`scopegrain_find_tool` reports `total/returned/truncated` on queries and can
+activate a tool in session (`activate:true`). `mcpParity.discovery` declares
+`progressive` for `core` and `direct` for `full`. In OpenCode Code Mode (the
+default) that `tools/list` payload is protocol cost, not prompt cost: both
+profiles expose the same system prompt. Session tokens, calls and friction are
+measured in the
+[MCP profile evaluation in Code Mode](../internal/en/opencode-profile-evaluation.md).
 
 ## Limits
 
