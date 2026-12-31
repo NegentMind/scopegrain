@@ -244,6 +244,91 @@ json` y coste 0 en las tres sesiones (sin 402):
   `execute` clasificado + tool MCP interno con nombre de servidor) es una
   semantica observada del host y un limite declarado de conteo.
 
+## Indice compacto de descubrimiento de skills/prompts (`SCOPEGRAIN_SKILLS_INDEX`)
+
+Rama/worktree `spike/skills-discovery` (plan `opencode-native-experiments`,
+miembro `skills-discovery`; contrato `c6f2110b` no encontrado en
+`.scopegrain/tasks/`). Objetivo: que el agente descubra skills y prompts del
+catalogo sin depender de explorar `.opencode/skills` ni de volcar cientos de
+descripciones al contexto. OpenCode indexa `.opencode/skills` en su propio
+system prompt, pero esa raiz puede ser un subconjunto curado (en este
+worktree 44 skills proyectadas frente a 316 del catalogo `resources/` mas 14
+prompts) y los prompts no tienen superficie nativa en OpenCode.
+
+### Implementacion
+
+- `src/hosts/opencode-skills-index.mjs` genera un indice de **solo
+  metadatos (ids, nunca descripciones ni rutas de cuerpo)** en el momento de
+  renderizar el plugin project-local (`.opencode/plugins/scopegrain-gate.js`):
+  fuente primaria el catalogo del workspace
+  (`<configDir>/catalog.json`, sin hashear recursos), fallback al catalogo de
+  instalacion (`resources/manifest.json`) y, si ninguno se puede leer,
+  fallback de solo busqueda; nunca lanza ni bloquea la generacion del gate.
+- Contenido: marcador `[SCOPEGRAIN_SKILLS_INDEX_V1]`, las superficies reales
+  de busqueda y carga (`scopegrain_resource_search`,
+  `scopegrain_catalog_get`, `scopegrain_skills_search`; fallback CLI
+  `scopegrain resource search skill --project . --query <topic>`), la lista de
+  categorias de la taxonomia y la lista corta de skills core (29) y prompts
+  (14); las skills advanced del catalogo (287) no se listan y se declaran como
+  `(+287 more)`. No inventa tools: los nombres se contrastan con
+  `src/mcp/server.mjs` en tests.
+- Carga sugerida: `scopegrain_catalog_get({kind:"skill",id})` o leer
+  `.scopegrain/skills/<id>/SKILL.md` (el puente proyectado es
+  `.opencode/skills/scopegrain-<id>/SKILL.md`).
+- Presupuesto estricto: `OPENCODE_SKILLS_INDEX_MAX_BYTES = 1600` bytes UTF-8
+  y `OPENCODE_SKILLS_INDEX_MAX_TOKENS = 400` (estimador `bytes/4`); el render
+  real con el catalogo completo mide 1587 bytes / 397 tokens estimados. Si un
+  catalogo excede el presupuesto se recortan ids desde el final de forma
+  determinista y se informa `omitted`/`truncated`; `maxBytes` fuera de rango
+  falla con `INVALID_ARGS`.
+- opt-in: `SCOPEGRAIN_SKILLS_INDEX=1` (`true`/`on`/`yes`); por defecto esta
+  apagado y `off`/`0`/`false`/`disabled`/vacio lo mantienen apagado (el
+  bootstrap queda identico byte a byte). `SCOPEGRAIN_BOOTSTRAP=off` lo
+  desactiva tambien. Con opt-in el plugin empuja un segundo `text` al mismo
+  `session.hook("context")` despues del bootstrap, idempotente por marcador;
+  el fallback en memoria `agent.transform` anade bootstrap e indice una sola
+  vez. Cualquier fallo al inyectarlo es best-effort y no afecta bootstrap,
+  telemetria ni `permission.evaluate`; no se anade plugin, tool, hook ni toca
+  configuracion del propietario.
+
+### Medicion real (fixture desechable, coste 0)
+
+Fixture `sg-oc-skills-fixture` (fuera del repo; `scopegrain init --defaults
+--install-hooks --apply` + `host activate --host opencode --apply`), host
+`opencode v2.7.0`, modelo gratuito `opencode/deepseek-v4.1-flash-free`,
+`opencode run --standalone --format json` con config/db aisladas, coste 0 en
+las tres sesiones (sin 402). Prompt en espanol que no menciona Scopegrain:
+"Necesito cambiar la API de math.mjs para aceptar decimales, pero no se si es
+un cambio pequeno o requiere especificacion formal. No modifiques archivos:
+dime como abordarlo segun la guia del proyecto que corresponda y cita la skill
+que seguiste."
+
+- Proyeccion completa (316 skills en `.opencode/skills`), indice apagado,
+  sesion `ses_d31d29000ffebhsIu7q5HSsTjG`: primer request 75.363 tokens de
+  prompt (`step_finish`: input+cache.read+cache.write), 7 pasos, 18 tools;
+  cargo la skill correcta `organic-driven-development` desde
+  `.scopegrain/skills/organic-driven-development/SKILL.md`.
+- Proyeccion curada (1 skill proyectada; catalogo de 316 en `.scopegrain`),
+  indice apagado, sesion `ses_d31d36a58ffeboEchW1LujEni5`: primer request
+  45.314 tokens (-30.049, -39,9% frente a la proyeccion completa), 8 pasos,
+  20 tools; cargo la misma skill correcta desde el catalogo.
+- Proyeccion curada, `SCOPEGRAIN_SKILLS_INDEX=1`, sesion
+  `ses_d31d44262ffeKobvMuhg0cfOqp`: primer request 45.704 tokens (+390
+  frente a indice apagado; coherente con los 397 tokens estimados del indice
+  de 1587 bytes), 9 pasos, 28 tools; cargo la misma skill correcta y ademas
+  llamo `scopegrain_skills_list` y `scopegrain_resource_search` sobre el
+  catalogo.
+
+Hallazgo honesto: la proyeccion curada ahorra ~30k tokens en el primer
+request frente a proyectar las 316 skills, pero en este fixture y modelo el
+indice no cambio la correccion de carga (2/2 sin indice y 1/1 con indice
+cargaron la skill correcta; el modelo ya exploro `.scopegrain/catalog.json`).
+El indice anade ~390 tokens por request y hace explicito el catalogo y sus
+superficies reales de busqueda; con n=1 por condicion y alta variabilidad del
+modelo no se afirma mejora de tasa ni de pasos (con indice hizo 9 pasos/28
+tools frente a 8/20, dentro de la variabilidad observada). Sigue siendo guia,
+no es un sandbox, y no impone carga de skills.
+
 ## Limites
 
 - Es una mejora de instruccion, no de enforcement: un modelo puede seguir
