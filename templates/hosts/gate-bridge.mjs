@@ -1242,7 +1242,12 @@ if (isMainEntry) {
             reason: `shell write target could not be resolved statically (${clip(scan.unresolved.slice(0, 3).join('; '), 260)}); failing closed — the heuristic shell scope check cannot prove the write stays within the declared scope`,
           };
         } else {
-          const execPaths = [...new Set([...pathsList, ...scan.paths])];
+          // Permission events for exec may put command text in resources; only
+          // parsed write targets are paths (avoid false denies on node --test,
+          // node --version, Get-Content, etc.).
+          const execPaths = [...new Set(scan.paths)];
+          pathsList.length = 0;
+          pathsList.push(...execPaths);
           result = evaluateExec(host, TIMEOUT_MS, Date.now, execPaths);
         }
       } else if (toolClass === 'edit') {

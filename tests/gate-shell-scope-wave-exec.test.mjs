@@ -145,6 +145,23 @@ test('opencode plugin: shell write inside allowed, outside denied, ACT logs no v
     assert.deepEqual(lines[0].paths, []);
     assert.ok(lines.every((line) => line.action !== 'verify'));
 
+    // OpenCode permission events for shell may carry command text in
+    // resources; resource text must not be treated as an edit path for exec.
+    for (const command of [
+      'node --version', 'node --test', 'Get-Content src/plugin-ok.txt',
+    ]) {
+      before = decisionLines(dir).length;
+      const readable = {
+        action: 'bash', tool: 'bash', effect: 'allow',
+        resources: [command], command, sessionID: 'ses-shell-wave',
+      };
+      await evaluate(readable);
+      assert.equal(readable.effect, 'allow', command);
+      lines = decisionLines(dir).slice(before);
+      assert.equal(lines.length, 1, command);
+      assert.deepEqual(lines[0].paths, [], command);
+    }
+
     // Recognized write without a resolvable static target fails closed
     // before any gate evaluation/decision line.
     before = decisionLines(dir).length;
