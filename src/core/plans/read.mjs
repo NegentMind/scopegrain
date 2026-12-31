@@ -7,6 +7,7 @@ import { err } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../fsx.mjs';
 import { loadLimits } from '../policy.mjs';
 import { getTask } from '../tasks.mjs';
+import { getArchivedTask } from '../archive.mjs';
 import { readiness } from '../readiness.mjs';
 import { planFileAbs, plansDirAbs } from './paths.mjs';
 import {
@@ -269,11 +270,18 @@ export function isDroppedPlanMember(member) {
 // re-opening each dependency per candidate. Absent ids still read as missing.
 export function planMemberBlockers(ctx, plan, member, options = {}) {
   const out = [];
-  const lookup = options.tasksById === undefined
+  const liveLookup = options.tasksById === undefined
     ? (id) => {
       try { return getTask(ctx, id); } catch { return null; }
     }
     : (id) => options.tasksById.get(String(id).toLowerCase()) ?? null;
+  // Archived terminal dependencies were closed earlier and moved to the
+  // archive store; they still satisfy the dependency gate.
+  const lookup = (id) => {
+    const live = liveLookup(id);
+    if (live !== null) return live;
+    try { return getArchivedTask(ctx, id); } catch { return null; }
+  };
   if (member.blocking?.class === OWNER_DECISION_BLOCKING_CLASS
       && member.blocking.status === 'pending') {
     out.push({
