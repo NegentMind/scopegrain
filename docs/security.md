@@ -99,7 +99,7 @@ límites, no una prueba de que cualquier spec arbitraria esté completa.
 
 Los siguientes controles estan implementados en el codigo; su
 alcance probado y las limitaciones se registran en
-[verificacion](verification.md). No equivalen a certificacion de seguridad.
+[verificacion](internal/verification.md). No equivalen a certificacion de seguridad.
 
 - **Ejecucion acotada:** el nucleo no ejecuta ni expande comandos
   descubiertos en manifests; las propuestas llegan con `approved:false`.
@@ -426,7 +426,7 @@ son decisiones del owner.
   detectan deriva de registros/payloads validados, no cambios de todos los
   archivos citados o del worktree. No autentican actor/revisor, no bloquean
   los editores ni forman una transaccion serializable entre archivos.
-  Los gates y sus limites se describen en [Organic y SDD](methodology.md).
+  Los gates y sus limites se describen en [Organic y SDD](internal/methodology.md).
 - **El archivo legacy no es seguro por omission.** `legacy/opencode/` puede
   contener secretos historicos; esta fuera del circuito activo y de Git,
   pendiente de auditoria antes de cualquier distribucion.

@@ -50,7 +50,7 @@ implemented with the Node built-ins already used by the core.
   no child_process/http/net/cluster/worker_threads, no imports of
   host/adapter/MCP/API/CLI/discovery/telemetry surfaces) with explicit
   per-module allowlists for the few justified exceptions.
-- `docs/architecture.md` — the architecture states that the storage/control
+- `docs/internal/architecture.md` — the architecture states that the storage/control
   core is synchronous, without external dependencies and without sockets;
   it also states that the optional MCP server loads
   `@modelcontextprotocol/sdk` and `zod` lazily.

@@ -47,7 +47,7 @@ autorizacion para operar herramientas.
 La configuracion alternativa se selecciona mediante `--config`. Los cambios
 de configuracion o rutas requieren resolver de nuevo el contexto; no hay
 un observador que actualice silenciosamente procesos ya vinculados.
-Ver [incorporacion](onboarding.md) y [workflows](workflows.md).
+Ver [incorporacion](onboarding.md) y [workflows](internal/workflows.md).
 
 ## 4. Arquitectura
 
@@ -67,7 +67,7 @@ Ver [incorporacion](onboarding.md) y [workflows](workflows.md).
 - `mcp`: servidor opcional de consultas, vinculado a un proyecto.
 
 El mapa completo de modulos y responsabilidades esta en
-[arquitectura](architecture.md). `policy/workflow.json` conserva el
+[arquitectura](internal/architecture.md). `policy/workflow.json` conserva el
 contrato canonico de estados y acciones; la metodologia agrega gates, no
 otra maquina de estados.
 
@@ -162,7 +162,7 @@ Por defecto, el proyecto coloca bajo `.scopegrain/`:
 Las ubicaciones dependen de las rutas configuradas, no son destinos
 universales fijos. Los documentos operativos no sustituyen ni se mezclan
 por defecto con la documentacion del producto gestionado. Ver
-[workflows](workflows.md) y [versionado en onboarding](onboarding.md).
+[workflows](internal/workflows.md) y [versionado en onboarding](onboarding.md).
 
 ## 7. Metodologia proporcional
 
@@ -182,7 +182,7 @@ artefactos formales; sigue requiriendo autorizacion declarada.
 La ruta formal exige especificacion estructurada y design vinculados,
 aprobaciones, alcance contenido y escenarios asignados. Cada tarea SDD,
 incluso preparatoria, tiene al menos un escenario; el plan debe cubrir la
-union completa de la especificacion. Ver [metodologia](methodology.md).
+union completa de la especificacion. Ver [metodologia](internal/methodology.md).
 
 ## 8. Ciclo de vida y consistencia
 
@@ -244,7 +244,7 @@ no quedan reservados. Los verbos mutantes previsualizan en seco salvo
 step/transition, goal create/transition/update, memory add, journal compact,
 constitution set y los verbos VantaDB. El descubrimiento nunca ejecuta
 los comandos encontrados.
-Ver [onboarding](onboarding.md) y [workflows](workflows.md).
+Ver [onboarding](onboarding.md) y [workflows](internal/workflows.md).
 
 ## 11. MCP opcional
 
@@ -355,14 +355,14 @@ Ver [seguridad](security.md) y [compatibilidad](compatibility.md).
 ## 16. Estado de verificacion
 
 La cifra vigente de la suite no se fija aqui: la fuente es
-[verificacion](verification.md), que la declara junto a su fecha de
+[verificacion](internal/verification.md), que la declara junto a su fecha de
 ejecucion y su limite honesto. A la fecha de este informe esa pagina
 registra la ultima corrida local completa post 0.2.1 (2026-12-29): **3603
 tests reportados** (3600 pass, 1 fallo en un fixture corregido despues y 2
 skips de plataforma); la cifra historica de 1995 (`npm run test:fast`,
 2026-11-30) y la integral serial de 1440 (2026-11-23) son registros
 anteriores, no el estado actual. Cualquier conteo posterior debe leerse en
-[verificacion](verification.md), no copiarse de este resumen; las
+[verificacion](internal/verification.md), no copiarse de este resumen; las
 integrales intermedias (673, 699, 770, 813, 1152 y 1411) y las tandas
 anteriores de cada bloque son ejecuciones separadas, no cifras sumables.
 

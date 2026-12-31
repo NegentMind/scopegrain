@@ -186,7 +186,7 @@ la vista Sistema y cada escritura pasa por preview y CAS.
   formato de evidencia y disposiciones.
 - [Onboarding y personalizacion](onboarding.md) — respuestas,
   metodologias, rutas y versionado.
-- [Distribucion declarativa](distribution.md) — bundles, extensiones y
+- [Distribucion declarativa](internal/distribution.md) — bundles, extensiones y
   presets (`dist`).
 - [Informe del sistema](system-report.md) — limites, seguridad y
   estado de verificacion.

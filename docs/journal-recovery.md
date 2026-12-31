@@ -309,7 +309,7 @@ checkpoints, las firmas, la secuencia del head y — salvo
 digest concreto del ultimo checkpoint (anclaje externo) y
 `--fail-on-error` propaga exit 1 cuando la verificacion no es `ok`.
 La verificacion es recomputable por terceros: el diseno completo esta en
-[records-integrity-design](records-integrity-design.md).
+[records-integrity-design](internal/records-integrity-design.md).
 
 ### Exportacion de auditoria SIEM (`journal export-siem`)
 
@@ -588,7 +588,7 @@ El fallo es del host (disco lleno), no del journal: el cursor de
 verdad es que causa raiz del ENOSPC real del host sigue sin
 establecerse y la cobertura automatica es inyeccion del codigo de
 error en `fs.writeSync`, no un disco real agotado (seccion ENOSPC de
-[verification](verification.md) y limitacion declarada en
+[verification](internal/verification.md) y limitacion declarada en
 [known-limitations](known-limitations.md)). Lo que si esta fijado
 por tests (`tests/enospc.test.mjs`) es el comportamiento fail-closed
 en las cuatro ventanas, que es lo que el operador observa:
@@ -605,7 +605,7 @@ Procedimiento:
 1. **Libere espacio en el host** (accion del sistema operativo,
    fuera del producto; en este repo la acumulacion historica de
    `tests/.tmp` esta acotada por el barrido documentado en
-   [verification](verification.md)). No reintente la escritura a
+   [verification](internal/verification.md)). No reintente la escritura a
    ciegas: si la ventana 2, 3 o 4 dejo una operacion activa, el
    reintento sera rechazado y el estado no avanza solo.
 2. **Identifique la operacion** bloqueada y su digest:

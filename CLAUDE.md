@@ -58,5 +58,5 @@ When the harness itself misbehaves, work this list before guessing:
 <!-- SCOPEGRAIN:END -->
 
 Read AGENTS.md and follow the repository instructions before making changes.
-Read docs/architecture.md for module boundaries.
+Read docs/internal/architecture.md for module boundaries.
 Do not execute tests, services or installations without owner authorization.

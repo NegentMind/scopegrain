@@ -53,7 +53,7 @@ methodology does not by itself grant authorization to operate tools.
 The alternative configuration is selected via `--config`. Configuration
 or path changes require resolving the context again; there is no watcher
 that silently updates already-bound processes.
-See [onboarding](onboarding.md) and [workflows](workflows.md).
+See [onboarding](onboarding.md) and [workflows](../internal/en/workflows.md).
 
 ## 4. Architecture
 
@@ -74,7 +74,7 @@ See [onboarding](onboarding.md) and [workflows](workflows.md).
 - `mcp`: optional query server, bound to a project.
 
 The complete map of modules and responsibilities is in
-[architecture](architecture.md). `policy/workflow.json` holds the
+[architecture](../internal/en/architecture.md). `policy/workflow.json` holds the
 canonical contract of states and actions; methodology adds gates, not
 another state machine.
 
@@ -169,7 +169,7 @@ By default, the project places under `.scopegrain/`:
 Locations depend on the configured paths; they are not fixed universal
 destinations. Operational documents do not replace or merge by default
 with the managed product's documentation. See
-[workflows](workflows.md) and [versioning in onboarding](onboarding.md).
+[workflows](../internal/en/workflows.md) and [versioning in onboarding](onboarding.md).
 
 ## 7. Proportional methodology
 
@@ -190,7 +190,7 @@ The formal route requires a bound structured specification and design,
 approvals, contained scope and assigned scenarios. Every SDD task,
 including preparatory ones, has at least one scenario; the plan must
 cover the complete union of the specification. See
-[methodology](methodology.md).
+[methodology](../internal/en/methodology.md).
 
 ## 8. Lifecycle and consistency
 
@@ -252,7 +252,7 @@ reserved. Mutating verbs preview as dry-run unless `--apply` — including
 step/transition, goal create/transition/update, memory add, journal compact,
 constitution set and the VantaDB verbs.
 Discovery never executes the commands it finds.
-See [onboarding](onboarding.md) and [workflows](workflows.md).
+See [onboarding](onboarding.md) and [workflows](../internal/en/workflows.md).
 
 ## 11. Optional MCP
 
@@ -364,13 +364,13 @@ See [security](security.md) and [compatibility](compatibility.md).
 ## 16. Verification status
 
 The current suite figure is not fixed here: the source is
-[verification](verification.md), which declares it alongside its run date
+[verification](../internal/en/verification.md), which declares it alongside its run date
 and honest limit. As of this report that page records the last local full
 run post 0.2.1 (2026-12-29): **3603 tests reported** (3600 pass, 1 failure
 in a fixture fixed afterwards and 2 platform skips); the historical 1995
 figure (`npm run test:fast`, 2026-11-30) and the 1440 serial full run
 (2026-11-23) are earlier records, not the current state. Any later count
-must be read in [verification](verification.md), not copied from this
+must be read in [verification](../internal/en/verification.md), not copied from this
 summary; intermediate full runs (673, 699, 770, 813, 1152 and 1411) and
 earlier batches are separate runs, not summable figures.
 

@@ -12,9 +12,11 @@ The canonical documentation is Spanish under `docs/` and `README.md`;
 version, and Spanish prevails if they diverge. The bilingual parity gate
 still requires matching heading structure for every paired document. The
 Architecture Decision Records live under `docs/adr/` and have no English
-mirror. Documents with generated blocks (capability map,
-system report) are regenerated with `scripts/generate-docs.mjs`; do not
-hand-edit those blocks.
+mirror. Internal maintenance, history and evaluation documents live under
+`docs/internal/` (Spanish) and `docs/internal/en/` (English), separate from
+the end-user documentation at the root of `docs/` and `docs/en/`. Documents
+with generated blocks (capability map, system report) are regenerated with
+`scripts/generate-docs.mjs`; do not hand-edit those blocks.
 
 ## Documentation indexes
 
@@ -22,6 +24,10 @@ hand-edit those blocks.
 - [README (English)](README.en.md): English translation of the README (secondary).
 - [Índice documental (ES)](docs/index.md): full documentation index in Spanish, organized by audience (operator, contributor, evaluator).
 - [Documentation index (EN)](docs/en/index.md): full documentation index in English, organized by audience (operator, contributor, evaluator).
+- [Taxonomía documental (ES)](docs/README.md): end-user vs internal vs generated documentation in Spanish.
+- [Documentation taxonomy (EN)](docs/en/README.md): end-user vs internal vs generated documentation in English.
+- [Índice interno (ES)](docs/internal/README.md): internal maintenance, history and evaluation index.
+- [Internal index (EN)](docs/internal/en/README.md): internal maintenance, history and evaluation index in English.
 
 ## Concepts
 
@@ -29,12 +35,12 @@ hand-edit those blocks.
 - [Design (DESIGN.md)](DESIGN.md): visual language and design rules (Spanish).
 - [Glossary (EN)](docs/en/glossary.md): canonical glossary; one canonical term per concept for the documented naming collisions.
 - [Glossary (ES)](docs/glossary.md): Spanish translation of the glossary (user core).
-- [Free core and Pro (EN)](docs/en/core-vs-pro.md): canonical boundary document.
-- [Free core and Pro (ES)](docs/core-vs-pro.md): Spanish translation of the boundary document (user core).
+- [Free core and Pro (EN)](docs/internal/en/core-vs-pro.md): internal boundary document.
+- [Free core and Pro (ES)](docs/internal/core-vs-pro.md): Spanish source of the internal boundary document.
 - [MVP (EN)](docs/en/mvp.md): canonical MVP definition.
 - [MVP (ES)](docs/mvp.md): Spanish translation of the MVP definition (user core).
-- [Positioning (EN)](docs/en/product-positioning.md): host-neutral contract, evidence and continuity layer; local-first single-operator with opt-in export, honest limits and dated document-only landscape review.
-- [Positioning (ES)](docs/product-positioning.md): Spanish source of the positioning note.
+- [Positioning (EN)](docs/internal/en/product-positioning.md): internal note on the host-neutral contract, evidence and continuity layer; local-first single-operator with opt-in export, honest limits and dated document-only landscape review.
+- [Positioning (ES)](docs/internal/product-positioning.md): Spanish source of the internal positioning note.
 - [Opt-in evidence export (EN)](docs/en/evidence-export.md): read-only portable evidence bundle format without multi-user sync (ADR 0011).
 - [Opt-in evidence export (ES)](docs/evidence-export.md): Spanish source of the evidence export format.
 
@@ -47,8 +53,8 @@ hand-edit those blocks.
 - [Onboarding and customization](docs/en/onboarding.md)
 - [CLI surface reference](docs/en/cli-reference.md)
 - [Task workflow and evidence](docs/en/task-workflow.md)
-- [Workflows and continuity](docs/en/workflows.md)
-- [Organic and SDD](docs/en/methodology.md)
+- [Workflows and continuity](docs/internal/en/workflows.md)
+- [Organic and SDD](docs/internal/en/methodology.md)
 - [Viewer (block G)](docs/en/viewer.md)
 - [Product lifecycle](docs/en/lifecycle.md)
 - [Explicit journal recovery](docs/en/journal-recovery.md)
@@ -57,23 +63,23 @@ hand-edit those blocks.
 - [Native Host Projections](docs/en/native-hosts.md)
 - [Compatibility and official sources](docs/en/compatibility.md)
 - [Security and trust model](docs/en/security.md)
-- [Installed global stack (ecosystem)](docs/en/ecosystem.md)
+- [Installed global stack (ecosystem)](docs/internal/en/ecosystem.md)
 
 ## Contributor documentation
 
-- [Architecture](docs/en/architecture.md)
-- [Scopegrain: implementation contract](docs/en/implementation.md)
-- [Selective captures (core)](docs/en/captures.md)
-- [Creation with proven ownership](docs/en/record-ownership.md)
-- [Design: signed journal checkpoint (records integrity)](docs/en/records-integrity-design.md)
-- [Bounded semantic investigation](docs/en/semantic-discovery.md)
-- [Declarative distribution (`dist`)](docs/en/distribution.md)
-- [Resource provenance and attestation](docs/en/provenance.md)
-- [Legacy components and migration destination](docs/en/component-migration.md)
-- [Migration and known limitations](docs/en/migration.md)
-- [Versioning policy](docs/en/versioning.md)
-- [npm release runbook](docs/en/release-runbook.md)
-- [Architecture Decision Records (ADR)](docs/en/adr.md)
+- [Architecture](docs/internal/en/architecture.md)
+- [Scopegrain: implementation contract](docs/internal/en/implementation.md)
+- [Selective captures (core)](docs/internal/en/captures.md)
+- [Creation with proven ownership](docs/internal/en/record-ownership.md)
+- [Design: signed journal checkpoint (records integrity)](docs/internal/en/records-integrity-design.md)
+- [Bounded semantic investigation](docs/internal/en/semantic-discovery.md)
+- [Declarative distribution (`dist`)](docs/internal/en/distribution.md)
+- [Resource provenance and attestation](docs/internal/en/provenance.md)
+- [Legacy components and migration destination](docs/internal/en/component-migration.md)
+- [Migration and known limitations](docs/internal/en/migration.md)
+- [Versioning policy](docs/internal/en/versioning.md)
+- [npm release runbook](docs/internal/en/release-runbook.md)
+- [Architecture Decision Records (ADR)](docs/internal/en/adr.md)
 - [ADR 0001: Journal mutations as write-ahead intents with fail-closed recovery](docs/adr/0001-journal-write-ahead-intent.md)
 - [ADR 0002: Preview-first mutation with explicit `--apply`](docs/adr/0002-preview-first-apply-writes.md)
 - [ADR 0003: Dependency-free core with optional MCP dependencies isolated](docs/adr/0003-core-dependency-boundary.md)
@@ -89,20 +95,20 @@ hand-edit those blocks.
 
 - [Scopegrain — Complete capability map](docs/en/capability-map.md)
 - [Known limitations (consolidated register)](docs/en/known-limitations.md)
-- [Product contract](docs/en/product-contract.md)
+- [Product contract](docs/internal/en/product-contract.md)
 - [Scopegrain system report](docs/en/system-report.md)
-- [Scopegrain full audit — 2026-11-24](docs/en/audit-2026-11-24.md)
-- [Verification](docs/en/verification.md)
-- [Public claims: claim → evidence matrix](docs/en/public-claims-evidence.md)
-- [Tier-2 Host Adapter Evaluation](docs/en/host-adapters-tier2.md)
-- [Evaluation: Streamable HTTP transport for the MCP server](docs/en/mcp-http-eval.md)
-- [Evaluation: external anchoring of journal checkpoints](docs/en/external-anchoring-eval.md)
-- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](docs/en/skills-distribution-eval.md)
-- [External pilot v1](docs/en/pilots/README.md)
-- [Participant log — template v1](docs/en/pilots/participant-log-template.md)
-- [Recruitment kit — Scopegrain external pilot v1](docs/en/pilots/recruitment-kit.md)
-- [Opt-in telemetry export — pilot v1](docs/en/pilots/telemetry-export.md)
-- [Opt-in telemetry form (v1)](docs/en/pilots/telemetry-form.md)
-- [Pre-registered validation and refutation protocol (pilot v1)](docs/en/pilots/validation-criteria.md)
-- [Paired benchmark protocol by host (688, v1)](docs/en/pilots/paired-benchmark-protocol.md)
-- [Mandatory result report template (696)](docs/en/pilots/result-report-template.md)
+- [Scopegrain full audit — 2026-11-24](docs/internal/en/audit-2026-11-24.md)
+- [Verification](docs/internal/en/verification.md)
+- [Public claims: claim → evidence matrix](docs/internal/en/public-claims-evidence.md)
+- [Tier-2 Host Adapter Evaluation](docs/internal/en/host-adapters-tier2.md)
+- [Evaluation: Streamable HTTP transport for the MCP server](docs/internal/en/mcp-http-eval.md)
+- [Evaluation: external anchoring of journal checkpoints](docs/internal/en/external-anchoring-eval.md)
+- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](docs/internal/en/skills-distribution-eval.md)
+- [External pilot v1](docs/internal/en/pilots/README.md)
+- [Participant log — template v1](docs/internal/en/pilots/participant-log-template.md)
+- [Recruitment kit — Scopegrain external pilot v1](docs/internal/en/pilots/recruitment-kit.md)
+- [Opt-in telemetry export — pilot v1](docs/internal/en/pilots/telemetry-export.md)
+- [Opt-in telemetry form (v1)](docs/internal/en/pilots/telemetry-form.md)
+- [Pre-registered validation and refutation protocol (pilot v1)](docs/internal/en/pilots/validation-criteria.md)
+- [Paired benchmark protocol by host (688, v1)](docs/internal/en/pilots/paired-benchmark-protocol.md)
+- [Mandatory result report template (696)](docs/internal/en/pilots/result-report-template.md)

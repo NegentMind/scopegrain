@@ -1,0 +1,62 @@
+<!-- translated-from: docs/internal/README.md @ 2026-12-31 -->
+# Internal documentation index
+
+Maintenance, evaluation and history documentation for Scopegrain. Spanish
+documents live in `docs/internal/` and their English translation in
+`docs/internal/en/`. They previously lived in `docs/` and `docs/en/`; they were
+moved here without deleting content and with links updated.
+
+- [Taxonomy of `docs/`](../../en/README.md)
+- [End-user index](../../en/index.md)
+- [Spanish internal index](../README.md)
+
+## Architecture, core and implementation
+
+- [Architecture](architecture.md) — Node.js ESM package and core boundaries.
+- [Implementation contract](implementation.md) — approved technical basis.
+- [Bounded semantic investigation](semantic-discovery.md) — read-only manifest layer.
+- [Selective captures](captures.md) — typed store of capture notes.
+- [Creation with proven ownership](record-ownership.md) — ownership semantics and creation seam.
+- [Signed journal checkpoint](records-integrity-design.md) — records-integrity design.
+- [Declarative distribution](distribution.md) — multi-source catalog, bundles, extensions and presets.
+- [Resource provenance and attestation](provenance.md) — per-ID attestation register.
+- [Versioning policy](versioning.md) — what is versioned and where each version lives.
+- [Legacy components and migration](component-migration.md) — per-component destination of inherited material.
+- [Migration and known limitations](migration.md) — repository provenance and what was migrated.
+- [Agent and skill selection by action](action-selection.md) — action→agent/skills map.
+- [Imported ECC agents and skills](ecc-agents-skills.md) — import inventory.
+- [ECC personalization](ecc-personalize.md) — recorded decision per piece.
+- [Inherited ECC guides](ecc-guides.md) — adapted guides with pinned provenance.
+- [Installed global stack (ecosystem)](ecosystem.md) — declared components and versions.
+
+## Product, method, verification and maintenance
+
+- [Product contract](product-contract.md) — definition and first-base requirements.
+- [Positioning](product-positioning.md) — host-neutral layer and local-first limits.
+- [Free core and Pro](core-vs-pro.md) — boundary without prices.
+- [Organic and SDD](methodology.md) — lightweight and formal route.
+- [Verification](verification.md) — recorded local operational evidence.
+- [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
+- [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.
+- [Backlog triage](backlog-triage.md) — rule and triage buckets.
+- [Workflows and continuity](workflows.md) — project parameters and cross-session continuity.
+- [Independent review and reports](review-and-reports.md) — review and report V2.
+- [npm release runbook](release-runbook.md) — publishing process.
+- [Tier-2 host adapter evaluation](host-adapters-tier2.md) — uncertified candidates.
+- [MCP HTTP evaluation](mcp-http-eval.md) — opt-in loopback transport.
+- [External anchoring evaluation](external-anchoring-eval.md) — checkpoint deletion gap.
+- [Skills distribution evaluation](skills-distribution-eval.md) — publishing via skills.sh.
+
+## History, demo and external pilot
+
+- [Full audit 2026-11-24](audit-2026-11-24.md) — historical snapshot.
+- [Daily-flow dogfood](dogfood-daily-flow.md) — internal metrics without external validation.
+- [Product demo](../demo/README.md) — historical evidence with video and captions.
+- [Demo transcript](../demo/transcript.md) — bilingual text equivalent.
+- [External pilot v1](pilots/README.md) — package and protocol with no empirical results.
+- [10-minute demo script](../pilots/demo-script.md) — reproducible script.
+
+## Decisions (ADR)
+
+- [Architecture Decision Records (ADR)](adr.md) — ADR introduction moved here from `docs/adr.md`.
+- [Architecture Decision Records](../../adr/README.md) — canonical Spanish ADRs remain in `docs/adr/`.

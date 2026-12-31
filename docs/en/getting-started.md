@@ -190,7 +190,7 @@ and CAS-checked.
   format and dispositions.
 - [Onboarding and customization](onboarding.md) — answers,
   methodologies, paths and versioning.
-- [Declarative distribution](distribution.md) — bundles, extensions and
+- [Declarative distribution](../internal/en/distribution.md) — bundles, extensions and
   presets (`dist`).
 - [System report](system-report.md) — boundaries, security and
   verification status.

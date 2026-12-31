@@ -768,7 +768,7 @@ test('plan schema accepts a persisted V3 plan and rejects shape drift', () => {
 test('published schema files and the architecture tables stay aligned', () => {
   const files = fs.readdirSync(path.join(ROOT, 'schemas'))
     .filter((f) => f.endsWith('.schema.json')).sort();
-  for (const rel of ['docs/architecture.md', 'docs/en/architecture.md']) {
+  for (const rel of ['docs/internal/architecture.md', 'docs/internal/en/architecture.md']) {
     const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     const marker = rel.includes('/en/')
       ? '## Published schemas' : '## Esquemas publicados';

@@ -9,7 +9,7 @@
 PRODUCT.md proponía como north star "Outcomes verificados por equipo y
 semana", mientras el estado operativo vive en `.scopegrain/` (ignorado por
 `.gitignore`), `versioning.*` es `false` por defecto, no existe sincronización
-ni autenticación y `docs/architecture.md` declara que workspace no implementa
+ni autenticación y `docs/internal/architecture.md` declara que workspace no implementa
 autorización MCP ni sincronización. Un equipo no puede compartir tareas,
 journal ni evidencia por Git por defecto.
 
@@ -44,5 +44,5 @@ El owner elige **local-first + export opt-in**:
 
 - `docs/evidence-export.md` y `docs/en/evidence-export.md`.
 - `PRODUCT.md`, `README.md`, `README.en.md`, `docs/mvp.md`,
-  `docs/product-positioning.md` y su par EN.
-- `docs/architecture.md` (límites de workspace sin sync ni ACL).
+  `docs/internal/product-positioning.md` y su par EN.
+- `docs/internal/architecture.md` (límites de workspace sin sync ni ACL).

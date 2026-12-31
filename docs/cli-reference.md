@@ -38,8 +38,8 @@ verbos con sección propia conservan esa sección en este documento.
 | `vantadb context` | [vantadb](vantadb.md) |
 | `vantadb distill` | [vantadb](vantadb.md) |
 | `vantadb sync-memory` | [vantadb](vantadb.md) |
-| `capture create` | [captures](captures.md) (sección mínima abajo) |
-| `capture show` | [captures](captures.md) (sección mínima abajo) |
+| `capture create` | [captures](internal/captures.md) (sección mínima abajo) |
+| `capture show` | [captures](internal/captures.md) (sección mínima abajo) |
 | `note create` | (sección mínima abajo) |
 | `note show` | (sección mínima abajo) |
 | `note list` | (sección mínima abajo) |
@@ -55,32 +55,32 @@ verbos con sección propia conservan esa sección en este documento.
 | `task note` | [task-workflow](task-workflow.md) |
 | `task step` | [task-workflow](task-workflow.md) |
 | `task transition` | [task-workflow](task-workflow.md) · recorrido diario y formato de `--evidence`: [daily-task-flow](daily-task-flow.md) |
-| `specification create` | [record-ownership](record-ownership.md) |
-| `specification show` | [record-ownership](record-ownership.md) |
-| `design create` | [record-ownership](record-ownership.md) |
-| `design show` | [record-ownership](record-ownership.md) |
-| `outcome create` | [record-ownership](record-ownership.md) |
-| `outcome show` | [record-ownership](record-ownership.md) |
-| `methodology check` | [methodology](methodology.md) |
-| `catalog list` | [workflows](workflows.md) |
-| `catalog select` | [workflows](workflows.md) |
-| `catalog check` | [workflows](workflows.md) |
-| `catalog legacy` | [workflows](workflows.md) |
-| `catalog legacy-show` | [workflows](workflows.md) |
+| `specification create` | [record-ownership](internal/record-ownership.md) |
+| `specification show` | [record-ownership](internal/record-ownership.md) |
+| `design create` | [record-ownership](internal/record-ownership.md) |
+| `design show` | [record-ownership](internal/record-ownership.md) |
+| `outcome create` | [record-ownership](internal/record-ownership.md) |
+| `outcome show` | [record-ownership](internal/record-ownership.md) |
+| `methodology check` | [methodology](internal/methodology.md) |
+| `catalog list` | [workflows](internal/workflows.md) |
+| `catalog select` | [workflows](internal/workflows.md) |
+| `catalog check` | [workflows](internal/workflows.md) |
+| `catalog legacy` | [workflows](internal/workflows.md) |
+| `catalog legacy-show` | [workflows](internal/workflows.md) |
 | `skills index` | [skills-manifest](skills-manifest.md) |
 | `skills status` | [skills-manifest](skills-manifest.md) |
 | `skills list` | [skills-manifest](skills-manifest.md) |
 | `skills show` | [skills-manifest](skills-manifest.md) |
 | `skills search` | [skills-manifest](skills-manifest.md) |
-| `dist extension-deactivate` | [distribution](distribution.md) |
-| `plan list` | [workflows](workflows.md) |
-| `plan show` | [workflows](workflows.md) |
-| `artifact add` | [workflows](workflows.md) (sección mínima abajo) |
-| `artifact list` | [workflows](workflows.md) (sección mínima abajo) |
-| `artifact show` | [workflows](workflows.md) (sección mínima abajo) |
+| `dist extension-deactivate` | [distribution](internal/distribution.md) |
+| `plan list` | [workflows](internal/workflows.md) |
+| `plan show` | [workflows](internal/workflows.md) |
+| `artifact add` | [workflows](internal/workflows.md) (sección mínima abajo) |
+| `artifact list` | [workflows](internal/workflows.md) (sección mínima abajo) |
+| `artifact show` | [workflows](internal/workflows.md) (sección mínima abajo) |
 | `host manifest` | [native-hosts](native-hosts.md) (sección mínima abajo) |
-| `capture proposals` | [captures](captures.md) |
-| `capture review` | [captures](captures.md) (sección mínima abajo) |
+| `capture proposals` | [captures](internal/captures.md) |
+| `capture review` | [captures](internal/captures.md) (sección mínima abajo) |
 
 ### capture create / capture show / capture review — sección mínima
 
@@ -90,7 +90,7 @@ Sintaxis (desde `COMMAND_SPECS` en `src/cli/surface.mjs`):
 - `capture show UUID --project PATH [--config REL]`
 - `capture review --project PATH --input FILE [--apply]`
 
-Contrato completo y ejemplos en [captures](captures.md).
+Contrato completo y ejemplos en [captures](internal/captures.md).
 
 ### note create / note show / note list / note links / note search — sección mínima
 
@@ -129,7 +129,7 @@ Sintaxis (desde `COMMAND_SPECS` en `src/cli/surface.mjs`):
 - `artifact list KIND`
 - `artifact show KIND UUID`
 
-Contrato completo y ejemplos en [workflows](workflows.md).
+Contrato completo y ejemplos en [workflows](internal/workflows.md).
 
 ### host manifest — sección mínima
 
@@ -153,7 +153,7 @@ Contrato completo y ejemplos en [native-hosts](native-hosts.md).
   superficie estable mas alla de estos verbos (tools MCP, lectura de
   registros y `id` de catalogo `core`/`advanced`) y como se retira lo
   obsoleto— vive en el
-  [contrato del producto](product-contract.md#politica-publica-de-compatibilidad-y-deprecacion);
+  [contrato del producto](internal/product-contract.md#politica-publica-de-compatibilidad-y-deprecacion);
   en caso de conflicto sobre promesas de compatibilidad, esa seccion
   prevalece sobre esta.
 - Los numeros de conteo (verbos, tools MCP, entradas de catalogo) son
@@ -410,7 +410,7 @@ añade el cruce de prefijo contra el journal local ligado
 digest/chainHead/headSequence/keyId anclados; avanzar legitimo tras el
 ancla no rompe el cruce). `--fail-on-error`
 convierte un artefacto invalido en exit 1. Contrato completo y limite de
-confianza en [verification](verification.md#ancla-externa-del-journal).
+confianza en [verification](internal/verification.md#ancla-externa-del-journal).
 
 ### journal export-telemetry / journal verify-telemetry
 
@@ -431,7 +431,7 @@ divergente produce `CONFLICT`.
 incrustado y recomputa `contentDigest`; detecta edicion o corrupcion, pero no
 autentica al participante ni la honestidad del estado de origen. La allowlist y
 el procedimiento de envio estan en
-[pilots/telemetry-export](pilots/telemetry-export.md).
+[pilots/telemetry-export](internal/pilots/telemetry-export.md).
 
 ## Migraciones gobernadas de vinculacion formal
 
@@ -1395,7 +1395,7 @@ metadatos de la tarea o se fuerza con `--action`; `selection` declara
 `action`, `actionSource` (`inferred`/`explicit`/`fallback`), `matchedSignals`,
 `agent`, `skills` (con `tier` y `reasons: ["action:<accion>"]`), `missing` y
 lo ya declarado (`declaredAgent`/`declaredSkills`). Ver
-[seleccion por accion](action-selection.md). `--limit` solo acota el
+[seleccion por accion](internal/action-selection.md). `--limit` solo acota el
 ranking heuristico de skills; el mapa de accion es fijo.
 
 La ruta de persistencia `--record` requiere una seleccion explicita
@@ -1701,14 +1701,14 @@ scopegrain verify approve-discovered --project PATH [--all] [--apply]
 scopegrain verify run ID --project PATH [--timeout MS] [--expect-exit N] [--expect-stdout PAT] [--expect-stderr PAT] [--evidence FILE] [--fail-on-error]
 ```
 
-Contrato completo en `docs/verification.md`: nada se auto-aprueba ni se
+Contrato completo en `docs/internal/verification.md`: nada se auto-aprueba ni se
 auto-ejecuta — `add`/`approve`/`discover` previsualizan como el resto de
 verbos mutantes, y `run` solo ejecuta un registro explicitamente
 aprobado como argv literal (acotado, nunca un shell). `--fail-on-error`
 propaga el codigo de salida del hijo (o 1 en timeout/senal) para CI. En un
 workspace enrolled, `run` ademas journala evidencia `verify-run` y devuelve
 `runEvidence`; solo `runEvidence.reference` de una operacion confirmada puede
-alimentar verification `schemaVersion:2` (ver `docs/verification.md`).
+alimentar verification `schemaVersion:2` (ver `docs/internal/verification.md`).
 `--evidence FILE` es la excepcion documentada a preview/apply: escribe ese check v2 ya montado
 (`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
 a FILE, o lo acumula si el fichero ya existe (un check por corrida, sin

@@ -293,8 +293,8 @@ test('both entrypoints delegate to the shared CLI and preserve package metadata'
   assert.equal(pkg.license, 'Apache-2.0');
   for (const entry of ['./bin/scopegrain.mjs', './bin/scopegrain.mjs']) {
     const content = fs.readFileSync(new URL(`../${entry}`, import.meta.url), 'utf8');
-    assert.match(content, /import \{ run, defaultIO \} from '\.\.\/src\/cli\.mjs'/);
-    assert.match(content, /process\.exitCode = await run\(process\.argv\.slice\(2\), defaultIO\(\)\)/);
+    assert.match(content, /await import\('\.\.\/src\/cli\.mjs'\)/);
+    assert.match(content, /process\.exitCode = await cli\.run\(process\.argv\.slice\(2\), cli\.defaultIO\(\)\)/);
   }
   const io = fakeIO();
   assert.equal(await run(['--help'], io), 0);

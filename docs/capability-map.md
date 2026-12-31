@@ -4,8 +4,8 @@
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.1`, catálogo `507` entradas (`manifest.json`
 v`0.2.6`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
-vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
-ejecución).
+vigente de la suite de tests se registra en [verification](internal/verification.md) (cambia
+con cada ejecución).
 <!-- /GENERATED:reference-state -->
 
 > Convenciones: *(write)* = muta estado; *(preview/apply)* = dry-run por defecto,
@@ -422,16 +422,16 @@ mover nada en disco. `init` pregunta y persiste las catorce explicitamente.
 9. ~~**Persistencia de olas de plan y visor**~~: resuelto (2026-11-22) — `plan run --apply` persiste checkpoints atómicos en `<state>/plan-runs/<key>.json`, expuestos en `/api/plans/:key` y `PlansView`; `/api/sessions/:id` y `SessionsView` exponen `resumeContext`.
 10. **Validación de producto externa**: sigue abierta — el benchmark pareado v1
     tiene **30 escenarios (60 runs)** en tres clases, con protocolo pre-registrado
-    en `docs/pilots/validation-criteria.md` (hipótesis falsable, umbrales y plan
+    en `docs/internal/pilots/validation-criteria.md` (hipótesis falsable, umbrales y plan
     de análisis fijados antes de ver datos), pero su ejecución real sigue
     bloqueada sin resultados (credencial API ausente y gasto CLI sin confirmar);
-    el paquete de piloto externo existe en `docs/pilots/`, pero no hay
+    el paquete de piloto externo existe en `docs/internal/pilots/`, pero no hay
     participantes externos ni métricas de campo. No existe evidencia de que
     Scopegrain mejore outputs, productividad o outcomes.
 
 ## 12. Trazabilidad de requisitos
 
-Matriz estable de requisitos (`R##` en [contrato de producto](product-contract.md),
+Matriz estable de requisitos (`R##` en [contrato de producto](internal/product-contract.md),
 `MVP-##` en [mvp](mvp.md)) y capacidades (`CAP-##`). `scripts/check-requirements.mjs`
 falla si un documento cita un ID inexistente, si un requisito queda huérfano
 (sin par ES/EN o sin fila) o si una capacidad declarada `presente` no tiene

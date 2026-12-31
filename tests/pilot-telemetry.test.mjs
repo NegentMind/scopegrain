@@ -268,7 +268,7 @@ test('pilot telemetry export supports an empty project deterministically and enf
 });
 
 // SEC-09 / task 536 decision: no per-export salt (see
-// docs/pilots/telemetry-export.md §11). This frozen v1 artifact was captured
+// docs/internal/pilots/telemetry-export.md §11). This frozen v1 artifact was captured
 // from the unsalted exporter; it must keep verifying offline forever. If a
 // future salt format lands, updating this fixture must be a deliberate,
 // documented format-version change — never a silent break of v1 artifacts.
@@ -291,7 +291,7 @@ test('SEC-09 (536): frozen v1 artifact without salt still verifies and pins the 
   // already holding a candidate UUID can confirm it — that combination is
   // prohibited by the artifact's own recipient obligations. If this formula
   // ever changes (e.g. a salt is adopted), this test must fail loudly so the
-  // decision in docs/pilots/telemetry-export.md §11 is revisited explicitly.
+  // decision in docs/internal/pilots/telemetry-export.md §11 is revisited explicitly.
   const expected = `task-${crypto.createHash('sha256')
     .update(`scopegrain-pilot-telemetry/task/${TASK_ID}`, 'utf8')
     .digest('hex').slice(0, 32)}`;

@@ -1,7 +1,7 @@
 # Contributing to Scopegrain
 
 This file is for changes to the Scopegrain harness itself. Read
-`README.md`, `AGENTS.md` and `docs/architecture.md` before touching core
+`README.md`, `AGENTS.md` and `docs/internal/architecture.md` before touching core
 behavior; read `docs/security.md` before changing trust, path, process or
 host-integration boundaries.
 
@@ -465,7 +465,7 @@ host gates additionally require adversarial/tampered-input coverage.
   tracked separately).
 - **Lane discipline.** Plans in waves/lanes, workspace areas and worktrees are
   lanes with one owner each; crossings happen by explicit handoff, never by two
-  agents editing the same file. See `docs/workflows.md`.
+  agents editing the same file. See `docs/internal/workflows.md`.
 
 ## Branch governance
 
@@ -477,7 +477,7 @@ see the measured counts, the `develop`→`main` promotion checklist
 evidence (clean `doctor`, verified journal, fresh full suite, green
 CI on the exact target SHA, branch protection contrasted in GitHub),
 and the pending owner decision in
-[`docs/release-runbook.md` §2.5](docs/release-runbook.md). Promoting
+[`docs/internal/release-runbook.md` §2.5](docs/internal/release-runbook.md). Promoting
 `develop` to `main`, changing the default branch, or pushing to
 `main` always requires the owner's explicit authorization for that
 action and target SHA; no contributor performs it on their own

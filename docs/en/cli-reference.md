@@ -41,8 +41,8 @@ own section keep that section in this document.
 | `vantadb context` | [vantadb](../vantadb.md) |
 | `vantadb distill` | [vantadb](../vantadb.md) |
 | `vantadb sync-memory` | [vantadb](../vantadb.md) |
-| `capture create` | [captures](../captures.md) (minimal section below) |
-| `capture show` | [captures](../captures.md) (minimal section below) |
+| `capture create` | [captures](../internal/captures.md) (minimal section below) |
+| `capture show` | [captures](../internal/captures.md) (minimal section below) |
 | `note create` | (minimal section below) |
 | `note show` | (minimal section below) |
 | `note list` | (minimal section below) |
@@ -58,32 +58,32 @@ own section keep that section in this document.
 | `task note` | [task-workflow](../task-workflow.md) |
 | `task step` | [task-workflow](../task-workflow.md) |
 | `task transition` | [task-workflow](../task-workflow.md) · daily walkthrough and `--evidence` format: [daily-task-flow](daily-task-flow.md) |
-| `specification create` | [record-ownership](../record-ownership.md) |
-| `specification show` | [record-ownership](../record-ownership.md) |
-| `design create` | [record-ownership](../record-ownership.md) |
-| `design show` | [record-ownership](../record-ownership.md) |
-| `outcome create` | [record-ownership](../record-ownership.md) |
-| `outcome show` | [record-ownership](../record-ownership.md) |
-| `methodology check` | [methodology](../methodology.md) |
-| `catalog list` | [workflows](../workflows.md) |
-| `catalog select` | [workflows](../workflows.md) |
-| `catalog check` | [workflows](../workflows.md) |
-| `catalog legacy` | [workflows](../workflows.md) |
-| `catalog legacy-show` | [workflows](../workflows.md) |
+| `specification create` | [record-ownership](../internal/record-ownership.md) |
+| `specification show` | [record-ownership](../internal/record-ownership.md) |
+| `design create` | [record-ownership](../internal/record-ownership.md) |
+| `design show` | [record-ownership](../internal/record-ownership.md) |
+| `outcome create` | [record-ownership](../internal/record-ownership.md) |
+| `outcome show` | [record-ownership](../internal/record-ownership.md) |
+| `methodology check` | [methodology](../internal/methodology.md) |
+| `catalog list` | [workflows](../internal/workflows.md) |
+| `catalog select` | [workflows](../internal/workflows.md) |
+| `catalog check` | [workflows](../internal/workflows.md) |
+| `catalog legacy` | [workflows](../internal/workflows.md) |
+| `catalog legacy-show` | [workflows](../internal/workflows.md) |
 | `skills index` | [skills-manifest](../skills-manifest.md) |
 | `skills status` | [skills-manifest](../skills-manifest.md) |
 | `skills list` | [skills-manifest](../skills-manifest.md) |
 | `skills show` | [skills-manifest](../skills-manifest.md) |
 | `skills search` | [skills-manifest](../skills-manifest.md) |
-| `dist extension-deactivate` | [distribution](../distribution.md) |
-| `plan list` | [workflows](../workflows.md) |
-| `plan show` | [workflows](../workflows.md) |
-| `artifact add` | [workflows](../workflows.md) (minimal section below) |
-| `artifact list` | [workflows](../workflows.md) (minimal section below) |
-| `artifact show` | [workflows](../workflows.md) (minimal section below) |
+| `dist extension-deactivate` | [distribution](../internal/distribution.md) |
+| `plan list` | [workflows](../internal/workflows.md) |
+| `plan show` | [workflows](../internal/workflows.md) |
+| `artifact add` | [workflows](../internal/workflows.md) (minimal section below) |
+| `artifact list` | [workflows](../internal/workflows.md) (minimal section below) |
+| `artifact show` | [workflows](../internal/workflows.md) (minimal section below) |
 | `host manifest` | [native-hosts](../native-hosts.md) (minimal section below) |
-| `capture proposals` | [captures](../captures.md) |
-| `capture review` | [captures](../captures.md) (minimal section below) |
+| `capture proposals` | [captures](../internal/captures.md) |
+| `capture review` | [captures](../internal/captures.md) (minimal section below) |
 
 ### capture create / capture show / capture review — minimal section
 
@@ -93,7 +93,7 @@ Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
 - `capture show UUID --project PATH [--config REL]`
 - `capture review --project PATH --input FILE [--apply]`
 
-Full contract and examples in [captures](../captures.md).
+Full contract and examples in [captures](../internal/captures.md).
 
 ### note create / note show / note list / note links / note search — minimal section
 
@@ -131,7 +131,7 @@ Syntax (from `COMMAND_SPECS` in `src/cli/surface.mjs`):
 - `artifact list KIND`
 - `artifact show KIND UUID`
 
-Full contract and examples in [workflows](../workflows.md).
+Full contract and examples in [workflows](../internal/workflows.md).
 
 ### host manifest — minimal section
 
@@ -155,7 +155,7 @@ Full contract and examples in [native-hosts](../native-hosts.md).
   surface beyond these verbs (MCP tools, record reading and
   `core`/`advanced` catalog `id`s) and how obsolescence is retired—
   lives in the
-  [product contract](product-contract.md#public-compatibility-and-deprecation-policy);
+  [product contract](../internal/en/product-contract.md#public-compatibility-and-deprecation-policy);
   on conflict over compatibility promises, that section prevails over
   this one.
 - Count numbers (verbs, MCP tools, catalog entries) are informational: the
@@ -400,7 +400,7 @@ is passed it adds the prefix cross-check against the bound local journal
 anchored digest/chainHead/headSequence/keyId; legitimate advancement after
 the anchor does not break the cross-check).
 `--fail-on-error` turns an invalid artifact into exit 1. The full contract
-and trust boundary are in [verification](verification.md#external-journal-anchor).
+and trust boundary are in [verification](../internal/en/verification.md#external-journal-anchor).
 
 ### journal export-telemetry / journal verify-telemetry
 
@@ -421,7 +421,7 @@ destination exits with `CONFLICT`.
 schema and recomputes `contentDigest`; it detects editing or corruption but
 does not authenticate the participant or the honesty of the source state. The
 allowlist and submission procedure are in
-[pilots/telemetry-export](pilots/telemetry-export.md).
+[pilots/telemetry-export](../internal/en/pilots/telemetry-export.md).
 
 ## Governed formal-binding migrations
 
@@ -1369,7 +1369,7 @@ metadata or forced with `--action`; `selection` declares `action`,
 `actionSource` (`inferred`/`explicit`/`fallback`), `matchedSignals`,
 `agent`, `skills` (with `tier` and `reasons: ["action:<action>"]`),
 `missing`, and declared metadata (`declaredAgent`/`declaredSkills`). See
-[selection by action](action-selection.md). `--limit` only bounds the
+[selection by action](../internal/en/action-selection.md). `--limit` only bounds the
 heuristic skill ranking; the action map is fixed.
 
 The `--record` persistence route requires an explicit selection
@@ -1696,7 +1696,7 @@ literal argv (bounded, never a shell). `--fail-on-error` propagates the
 child exit code (or 1 on timeout/signal) for CI. In an enrolled workspace,
 `run` also journals `verify-run` evidence and returns `runEvidence`; only a
 confirmed operation's `runEvidence.reference` can feed verification
-`schemaVersion:2` (see `docs/en/verification.md`).
+`schemaVersion:2` (see `docs/internal/en/verification.md`).
 `--evidence FILE` is the documented preview/apply exception: it writes that assembled v2 check
 (`{verification:{schemaVersion:2,checks:[{command,cwd,status,evidence,verifyRun}]}}`)
 to FILE, or extends it when the file exists (one check per run, never

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// ENOSPC fail-closed regression for the journal. docs/verification.md
+// ENOSPC fail-closed regression for the journal. docs/internal/verification.md
 // records a host ENOSPC on 2026-11-26 with no root cause and no test.
 // LIMITATION: real ENOSPC is SIMULATED, not reproduced — forcing it would
 // require filling the host filesystem (privileged and destructive). The

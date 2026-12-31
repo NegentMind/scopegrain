@@ -1,0 +1,61 @@
+# Índice de documentación interna
+
+Documentación de mantenimiento, evaluación e historia de Scopegrain. Los
+documentos en español viven en esta carpeta (`docs/internal/`) y su traducción
+inglesa en `docs/internal/en/`. Antes vivían en `docs/` y `docs/en/`; se
+movieron aquí sin eliminar contenido, actualizando los enlaces.
+
+- [Taxonomía de `docs/`](../README.md)
+- [Índice de usuario final](../index.md)
+- [Índice interno en inglés](en/README.md)
+
+## Arquitectura, núcleo e implementación
+
+- [Arquitectura](architecture.md) — paquete Node.js ESM y límites del núcleo.
+- [Contrato de implementación](implementation.md) — base técnica aprobada.
+- [Investigación semántica acotada](semantic-discovery.md) — capa de solo lectura sobre manifiestos.
+- [Capturas selectivas](captures.md) — store tipado de notas de captura.
+- [Creación con ownership probado](record-ownership.md) — semántica de ownership y seam de creación.
+- [Checkpoint firmado del journal](records-integrity-design.md) — diseño de integridad de registros.
+- [Distribución declarativa](distribution.md) — catálogo multi-fuente, bundles, extensiones y presets.
+- [Procedencia y atestación de recursos](provenance.md) — registro de atestación por ID.
+- [Política de versionado](versioning.md) — qué se versiona y dónde vive cada versión.
+- [Componentes heredados y migración](component-migration.md) — destino por componente del material heredado.
+- [Migración y limitaciones conocidas](migration.md) — procedencia del repositorio y qué se migró.
+- [Selección de agente y skills por acción](action-selection.md) — mapa acción→agente/skills.
+- [Agentes y skills de ECC importados](ecc-agents-skills.md) — inventario de la importación.
+- [Personalización ECC](ecc-personalize.md) — decisión registrada por pieza.
+- [Guías heredadas de ECC](ecc-guides.md) — guías adaptadas con procedencia fijada.
+- [Stack global instalado (ecosistema)](ecosystem.md) — componentes y versiones declaradas.
+
+## Producto, método, verificación y mantenimiento
+
+- [Contrato del producto](product-contract.md) — definición y requisitos de la primera base.
+- [Posicionamiento](product-positioning.md) — capa host-neutral y límites local-first.
+- [Núcleo gratuito y Pro](core-vs-pro.md) — frontera sin precios.
+- [Organic y SDD](methodology.md) — ruta ligera y formal.
+- [Verificación](verification.md) — evidencia operativa local registrada.
+- [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
+- [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
+- [Triaje del backlog](backlog-triage.md) — regla y cubos de triaje.
+- [Workflows y continuidad](workflows.md) — parámetros de proyecto y continuidad entre sesiones.
+- [Revisión independiente e informes](review-and-reports.md) — revisión y report V2.
+- [Runbook de release a npm](release-runbook.md) — proceso de publicación.
+- [Evaluación de adaptadores tier 2](host-adapters-tier2.md) — candidatos no certificados.
+- [Evaluación de MCP HTTP](mcp-http-eval.md) — transporte loopback opt-in.
+- [Evaluación de anclaje externo](external-anchoring-eval.md) — hueco de borrado de checkpoints.
+- [Evaluación de distribución de skills](skills-distribution-eval.md) — publicación vía skills.sh.
+
+## Historia, demo y piloto externo
+
+- [Auditoría integral 2026-11-24](audit-2026-11-24.md) — fotografía histórica.
+- [Dogfood del flujo diario](dogfood-daily-flow.md) — métricas internas sin validación externa.
+- [Demo del producto](demo/README.md) — evidencia histórica con vídeo y subtítulos.
+- [Transcripción de la demo](demo/transcript.md) — texto equivalente bilingüe.
+- [Piloto externo v1](pilots/README.md) — paquete y protocolo sin resultados empíricos.
+- [Guion de demo de 10 minutos](pilots/demo-script.md) — guion reproducible.
+
+## Decisiones (ADR)
+
+- [Architecture Decision Records (ADR)](adr.md) — introducción a las ADRs movida aquí desde `docs/adr.md`.
+- [Architecture Decision Records](../adr/README.md) — las ADRs canónicas en español permanecen en `docs/adr/`.

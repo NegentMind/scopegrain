@@ -16,10 +16,10 @@
 > authorized work, and the owner decides limits, locations, permissions and
 > exceptions.
 
-**Demo without audio (ES/EN captions):** [ES](docs/demo/scopegrain-demo-es.webm) ·
-[EN](docs/demo/scopegrain-demo-en.webm) (~46 s) — from `init` to a closed task.
+**Demo without audio (ES/EN captions):** [ES](docs/internal/demo/scopegrain-demo-es.webm) ·
+[EN](docs/internal/demo/scopegrain-demo-en.webm) (~46 s) — from `init` to a closed task.
 Text equivalent: [Quickstart](docs/en/quickstart.md) and
-[demo notes](docs/demo/README.md).
+[demo notes](docs/internal/demo/README.md).
 
 ## Contents
 
@@ -54,7 +54,7 @@ canonical configuration is `.scopegrain/config.json`.
   [trust boundaries](#hosts-and-trust-boundaries) and
   [Verification](#verification)).
 
-See the [product contract](docs/en/product-contract.md), the
+See the [product contract](docs/internal/en/product-contract.md), the
 [MVP](docs/en/mvp.md) and the [capability map](docs/en/capability-map.md).
 
 ## What it does
@@ -91,7 +91,7 @@ See the [product contract](docs/en/product-contract.md), the
 | **Resource catalog** | Versioned procedures, roles, skills, rules and profiles in `core`, `advanced` and `experimental` tiers | [System report](docs/en/system-report.md) |
 | **Host integrations** | Native projections, edit+exec gates where a surface is wired and explicit per-project activation | [Native formats](docs/en/native-hosts.md) |
 | **Lifecycle** | `adopt`, `update`, `backup`, `restore`, `uninstall` and explicit journal recovery | [Lifecycle](docs/en/lifecycle.md) · [Recovery](docs/en/journal-recovery.md) |
-| **Declarative distribution** | Bundles, extensions and presets with validation and explicit mounting | [Distribution](docs/en/distribution.md) |
+| **Declarative distribution** | Bundles, extensions and presets with validation and explicit mounting | [Distribution](docs/internal/en/distribution.md) |
 | **Memory and context** | Owner `context.md`, operational memory, local rules and per-area references | [Onboarding](docs/en/onboarding.md) |
 | **VantaDB integration** | Optional enrollment for memory and hybrid retrieval | [VantaDB](docs/en/vantadb.md) |
 
@@ -140,10 +140,10 @@ flowchart LR
   they do not edit it). Learnings go to operational memory, not into an
   inflated AGENTS file.
 
-Details: [Architecture](docs/en/architecture.md),
-[Methodology](docs/en/methodology.md),
+Details: [Architecture](docs/internal/en/architecture.md),
+[Methodology](docs/internal/en/methodology.md),
 [Task workflow](docs/en/task-workflow.md), [Security](docs/en/security.md) and
-[Workflows and continuity](docs/en/workflows.md).
+[Workflows and continuity](docs/internal/en/workflows.md).
 
 ## Installation
 
@@ -189,7 +189,7 @@ The viewer build is required for `view` to serve the UI (without it only the
 API responds); the published tarball includes it. Without a global link, run
 `node ./bin/scopegrain.mjs ...` from the repository root.
 
-Release publishing follows the [release runbook](docs/en/release-runbook.md).
+Release publishing follows the [release runbook](docs/internal/en/release-runbook.md).
 
 ## Usage
 
@@ -215,7 +215,7 @@ Expected result in a clean destination: `scopegrain --version` reports
 `0.2.1` and `doctor` finishes with `"status": "ready"` and `"failures": 0`.
 Over time `doctor` may report `needs-attention` with `"failures": 0` for legacy
 warnings; that state is non-blocking. See
-[Verification](docs/en/verification.md) and the
+[Verification](docs/internal/en/verification.md) and the
 [Quickstart](docs/en/quickstart.md) for the first closed task.
 
 `--install-hooks` is explicit consent for host hook-gate artifacts only; it
@@ -268,7 +268,7 @@ The complete surface is in the [CLI reference](docs/en/cli-reference.md) and in
 
 See [Getting started](docs/en/getting-started.md),
 [Tutorial](docs/en/tutorial.md), [Daily task flow](docs/en/daily-task-flow.md)
-and [Workflows and continuity](docs/en/workflows.md).
+and [Workflows and continuity](docs/internal/en/workflows.md).
 
 ### Methodology
 
@@ -280,7 +280,7 @@ and [Workflows and continuity](docs/en/workflows.md).
 
 An old configuration without a methodology is interpreted as `manual` without
 rewriting its bytes. V2 task controls are not disabled by switching the project
-mode. See [Organic and SDD](docs/en/methodology.md).
+mode. See [Organic and SDD](docs/internal/en/methodology.md).
 
 ### Request intake
 
@@ -371,13 +371,13 @@ artifact distributed with the repository: the originals live under the
 Git-ignored `.scopegrain/reports/` tree. Suite and diagnostic numbers change
 with each run and are not pinned in this README; the last recorded local full
 run (2026-12-29, post 0.2.1) and its scope are in
-[Verification](docs/en/verification.md), and each release's changes are in
+[Verification](docs/internal/en/verification.md), and each release's changes are in
 [CHANGELOG](CHANGELOG.md): 3603 tests reported (3600 pass, 1 failure in a
 fixture fixed afterwards and 2 platform skips), against the historical 1995
 figure from the fast lane. The paired
 benchmark v1 remains blocked with no empirical result, and the external pilot
 remains inconclusive: there are no external participants or field metrics. Full
-scope and historic results in [Verification](docs/en/verification.md).
+scope and historic results in [Verification](docs/internal/en/verification.md).
 
 Self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
 (2026-11-19) and OpenCode V2 (2026-11-23 against `opencode v2.3.2`:
@@ -414,7 +414,7 @@ and `legacy/provenance/` are tracked).
 - [Índice documental en español](docs/index.md) — Spanish index and docs.
 - [MVP: the minimum usable product](docs/en/mvp.md) — what is really supported,
   what is experimental and what is not promised.
-- [Architecture](docs/en/architecture.md)
+- [Architecture](docs/internal/en/architecture.md)
 - [Capability map](docs/en/capability-map.md)
 - [Getting started: end-to-end tutorial](docs/en/getting-started.md)
 - [Quickstart](docs/en/quickstart.md)
@@ -422,25 +422,25 @@ and `legacy/provenance/` are tracked).
 - [Onboarding and customization](docs/en/onboarding.md)
 - [Daily task flow](docs/en/daily-task-flow.md)
 - [Task workflow and evidence](docs/en/task-workflow.md)
-- [Organic, SDD and approvals](docs/en/methodology.md)
-- [Workflows and continuity](docs/en/workflows.md)
+- [Organic, SDD and approvals](docs/internal/en/methodology.md)
+- [Workflows and continuity](docs/internal/en/workflows.md)
 - [Multi-root skills manifest](docs/en/skills-manifest.md)
 - [Native host formats](docs/en/native-hosts.md)
 - [MCP server](docs/en/mcp.md)
 - [Viewer and API](docs/en/viewer.md)
 - [Security and trust model](docs/en/security.md)
 - [Compatibility and official sources](docs/en/compatibility.md)
-- [Migration and known limitations](docs/en/migration.md)
+- [Migration and known limitations](docs/internal/en/migration.md)
 - [Lifecycle: adopt, update, backup, restore, uninstall](docs/en/lifecycle.md)
 - [Explicit journal recovery](docs/en/journal-recovery.md)
-- [Typed selective captures](docs/en/captures.md)
-- [Creation with proven ownership](docs/en/record-ownership.md)
+- [Typed selective captures](docs/internal/en/captures.md)
+- [Creation with proven ownership](docs/internal/en/record-ownership.md)
 - [Research](docs/en/research.md)
-- [Independent review and reports](docs/en/review-and-reports.md)
-- [Backlog triage](docs/en/backlog-triage.md)
-- [Declarative distribution](docs/en/distribution.md)
-- [Verification and reproduction](docs/en/verification.md)
+- [Independent review and reports](docs/internal/en/review-and-reports.md)
+- [Backlog triage](docs/internal/en/backlog-triage.md)
+- [Declarative distribution](docs/internal/en/distribution.md)
+- [Verification and reproduction](docs/internal/en/verification.md)
 - [Complete system report](docs/en/system-report.md)
 - [CLI surface reference](docs/en/cli-reference.md)
-- [Catalog provenance and attestation](docs/en/provenance.md)
-- [Installed global stack (ecosystem)](docs/en/ecosystem.md)
+- [Catalog provenance and attestation](docs/internal/en/provenance.md)
+- [Installed global stack (ecosystem)](docs/internal/en/ecosystem.md)

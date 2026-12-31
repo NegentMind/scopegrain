@@ -58,13 +58,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now use the local deterministic `tests/pbt-support.mjs` generator (the
   MCP runtime dependencies remain required and this run resolved them from
   the toolchain's parent `node_modules`, declared in
-  `docs/verification.md`); `api-scan-cache` drives injected clocks,
+  `docs/internal/verification.md`); `api-scan-cache` drives injected clocks,
   `gate-bridge-hardening` uses the documented `evaluateAll` deadline seam
   and `task-registry-coherence` polls for a ctime tick, removing all
-  declared flakes; `docs/legacy-rules-mapping.md` (ES/EN) regenerates its
+  declared flakes; `docs/internal/legacy-rules-mapping.md` (ES/EN) regenerates its
   lazy-loading table from the real catalog tree and
   `tests/foundation.test.mjs` mirrors `docs/ecc-agents-skills-inventory.json`.
-  Canonical run recorded in `docs/verification.md` (ES/EN): `npm test`
+  Canonical run recorded in `docs/internal/verification.md` (ES/EN): `npm test`
   exit 0 with 3589 tests / 3587 pass / 0 fail / 2 skipped, viewer 436/436,
   eval 40/40, 10k task-registry scale and default-retention review (43/43),
   and local `doctor` at 47 ok / 10 warnings / 0 failures after
@@ -305,7 +305,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   both **saturated at 30/30 success per arm**, so they publish no quality
   claim; the raw records live under `eval/benchmarks/`. The Devin executors
   remain blocked without credentials or explicit spend confirmation.
-- **External pilot package** — `docs/pilots/` contains preparation,
+- **External pilot package** — `docs/internal/pilots/` contains preparation,
   validation criteria and opt-in telemetry forms. It contains no external
   participants, field metrics or validation outcome.
 - **Static gate for the core** — `eslint.config.mjs` (correctness rules only,
@@ -317,7 +317,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Paired benchmark v1 corpus expanded** — 10 → **30 scenarios** (7 bugfix,
   7 feature, 6 refactor) and 20 → **60 runs**, with per-scenario class,
   acceptance timeout and a labelled pre-edit failure kind.
-- **Pre-registered pilot protocol** — `docs/pilots/validation-criteria.md`
+- **Pre-registered pilot protocol** — `docs/internal/pilots/validation-criteria.md`
   fixes hypothesis, primary/secondary metrics, success and refutation
   thresholds, exclusions and analysis plan before any data is seen.
 - **Declared gate coverage** — `policy/operation-limits.json` gains
@@ -599,7 +599,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   covered by `LICENSE` + `NOTICE`. Registry publication remains gated on
   explicit owner authorization. The provenance gates for license choice
   and the 65 reused-ID authorship attestation are recorded as resolved in
-  `docs/provenance.md`.
+  `docs/internal/provenance.md`.
 - **Stale lock recovery** — lock payloads are now JSON `{t, pid, at}`.
   A lock whose writer pid is provably dead is reclaimed on the next
   acquire; a live pid is never broken; metadata-less locks (legacy bare

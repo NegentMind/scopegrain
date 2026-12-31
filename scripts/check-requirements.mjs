@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Stable product requirement IDs and evidence traceability gate.
 //
-// Requirement IDs live in docs/product-contract.md (R##) and docs/mvp.md
+// Requirement IDs live in docs/internal/product-contract.md (R##) and docs/mvp.md
 // (MVP-##); capability IDs and the traceability matrix live in
 // docs/capability-map.md. The Spanish and English pairs must define the same
 // ID sets. Every defined requirement and every capability declared present
@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 export const DOC_PAIRS = Object.freeze([
   Object.freeze({
     kind: 'requirements',
-    es: 'docs/product-contract.md',
-    en: 'docs/en/product-contract.md',
+    es: 'docs/internal/product-contract.md',
+    en: 'docs/internal/en/product-contract.md',
   }),
   Object.freeze({
     kind: 'mvp',

@@ -1,7 +1,8 @@
 # Incorporacion y personalizacion
 
 Guia para incorporar un proyecto a Scopegrain. Todo comando se ejecuta
-manualmente; el harness propone, el propietario decide.
+manualmente; el harness propone, el propietario decide. Para el camino mínimo
+verificado hasta la primera tarea cerrada, ver el [quickstart](quickstart.md).
 
 ## Prerequisito e instalacion
 
@@ -247,7 +248,7 @@ Este bloque no conecta VantaDB, journal, sincronizacion o autorizacion MCP.
 - Modos: `manual`, `organic-sdd`, `sdd`. Respuestas/config antiguas sin campo
   se normalizan a `manual` sin reescribir bytes. No se deben omitir respuestas
   para degradar un proyecto que ya usa otro modo: la diferencia es conflicto.
-  Ver [Organic y SDD](methodology.md).
+  Ver [Organic y SDD](internal/methodology.md).
 
 - Todos los artefactos operativos se proponen dentro de `.scopegrain/`:
   planes, task files, reports/reviews, research, decisions, memory y state.

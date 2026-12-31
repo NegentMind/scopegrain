@@ -1,4 +1,4 @@
-<!-- translated-from: docs/quickstart.md @ 2026-12-21 -->
+<!-- translated-from: docs/quickstart.md @ 2026-12-31 -->
 # Quickstart: from zero to the first closed task
 
 Measurable goal: **under 10 minutes** from installation to a first task
@@ -8,7 +8,10 @@ This document is the **single source** for the first-task path
 (installation, init, workspace, viewer and first task in `CLOSE`).
 [Getting started](getting-started.md) and [the tutorial](tutorial.md)
 expand the lifecycle and each gate in detail without duplicating this
-path.
+path. To bring an existing project in and customize onboarding decisions
+(config precedence, `--answers`, `--guided --personal`, versioning and
+re-init), use [onboarding and customization](onboarding.md); this quickstart
+fixes the minimal first-task path.
 
 ## The 3 steps
 
@@ -212,14 +215,14 @@ own `detail` says so. Success for this flow is the task in `CLOSE`
 with evidence, as defined above. The exact definition of "green" by
 context (init: strict `ready`; daily operation: legacy
 `needs-attention`; release: `ready` required) is in
-[verification](verification.md#green-by-context-ready-versus-legacy-needs-attention).
+[verification](../internal/en/verification.md#green-by-context-ready-versus-legacy-needs-attention).
 
 ## Demo
 
 **Demo and text equivalent (historical, 0.2.0/2026-12-14).** The ~46-second
 recording of an earlier quickstart, with burned-in ES or EN captions and no
-audio, lives in [demo](../demo/README.md):
-[ES](../demo/scopegrain-demo-es.webm) · [EN](../demo/scopegrain-demo-en.webm).
+audio, lives in [demo](../internal/demo/README.md):
+[ES](../internal/demo/scopegrain-demo-es.webm) · [EN](../internal/demo/scopegrain-demo-en.webm).
 It is historical evidence predating the viewer redesign and the current
 release (0.2.x); this quickstart is the current source. Text equivalent of the
 recording (same commands; observed on 2026-12-14):
@@ -228,7 +231,7 @@ recording (same commands; observed on 2026-12-14):
 2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) right after init in an empty project with no docs of its own (the demo fixture), with no Scopegrain global state or with the project already registered and in sync. If global state is configured and the project is unregistered, or the project's own docs declare a stale surface, the same init reports `"needs-attention"` with 0 failures and warnings (`global-state`, `docs-cli-drift`): they are warnings, not failures.
 3. `scopegrain task create --project . --input task.json --apply` → task in `PLAN`, revision 0.
 4. `scopegrain task transition --project . <UUID> ACT --revision 0 --apply` → `ACT`, revision 1; the host agent writes the scoped file.
-5. `scopegrain doctor --project .` → `"needs-attention"` with `failures: 0` and one `docs-cli-drift` warning once the scoped `docs/en/quickstart.md` exists (see [demo notes](../demo/README.md); it is a warning, not a failure).
+5. `scopegrain doctor --project .` → `"needs-attention"` with `failures: 0` and one `docs-cli-drift` warning once the scoped `docs/en/quickstart.md` exists (see [demo notes](../internal/demo/README.md); it is a warning, not a failure).
 6. `scopegrain task transition --project . <UUID> VERIFY --revision 1 --evidence evidence.json --apply` → `VERIFY`, revision 2, one passing check and an approving review.
 7. EVALUATE, REVIEW, ACCEPT and CLOSE (`--revision 2`, `3`, `4` and `5` respectively) → `CLOSE`, revision 6.
 

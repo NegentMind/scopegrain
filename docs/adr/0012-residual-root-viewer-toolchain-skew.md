@@ -95,5 +95,5 @@ Cuando exista red o cache:
   (`ERESOLVE` y `ENOTCACHED` para TS 7 / ESLint 10 / `@types/node` 22),
   `node viewer/node_modules/typescript/bin/tsc -p tsconfig.core.json`
   (errores TS2339) y `npm cache ls` (solo tarballs del viewer).
-- `docs/architecture.md` — el visor se declara paquete separado con toolchain
+- `docs/internal/architecture.md` — el visor se declara paquete separado con toolchain
   propio.

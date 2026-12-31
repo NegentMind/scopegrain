@@ -40,7 +40,7 @@ La revisión profunda 2026-12-29 (A-08/A-10/A-11/A-12) encontró:
 5. **Política solo máquina.** `policy/workflow.json` contiene solo tokens y
    campos máquina; se retiraron `constraints.note` y los campos narrativos de
    `execution.hookRuntime`. La narrativa vive en este ADR, en
-   `docs/architecture.md` y en los ADRs 0004/0008. `loadPolicy()` rechaza con
+   `docs/internal/architecture.md` y en los ADRs 0004/0008. `loadPolicy()` rechaza con
    `POLICY_INVALID` cualquier texto con prosa o clave narrativa, y
    `workflowConstraints()` exige el conjunto cerrado de claves.
 

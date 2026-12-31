@@ -58,14 +58,14 @@ CodeBuddy y JoyCode (perfil minimo, sin formato verificado) — aun carecen de
 piloto nativo. `self-run` significa ejecutado por el equipo del proyecto, no una
 validacion independiente ni un aval del proveedor del anfitrion. La suite de
 fundacion completo localmente con un archivo de test a la vez; ver
-[verificacion](verification.md) para su alcance y ejecuciones anteriores
+[verificacion](internal/verification.md) para su alcance y ejecuciones anteriores
 separadas.
 
 OpenCode V2 completo su piloto el 2026-11-23 sobre una instalacion real de
 `opencode v2.3.2`, incluidos los pasos 5 (interrupcion y reanudacion) y 6
 (limpieza) en un fixture temporal aislado: ver
 [Limites de superficie de OpenCode V2](#limites-de-superficie-de-opencode-v2)
-y [verificacion](verification.md). Los siete pasos del procedimiento
+y [verificacion](internal/verification.md). Los siete pasos del procedimiento
 quedaron ejecutados con evidencia, asi que OpenCode V2 es la tercera
 superficie validada en una sesion real (self-run). El autocompletado de `/`
 quedo topado por la TUI, de modo que
@@ -467,7 +467,7 @@ mcp list` mostro `scopegrain` conectado; y dos sesiones `opencode run`
 reales (`scopegrain-reviewer` y `scopegrain-lead`, Code Mode) invocaron
 `scopegrain_status` y `scopegrain_skills_status`. La evidencia completa
 vive en `.scopegrain/evidence/opencode-validation-2026-12-29.md` del
-proyecto VantaDB (ignorado por Git) y se resume en `docs/verification.md`.
+proyecto VantaDB (ignorado por Git) y se resume en `docs/internal/verification.md`.
 Limites: self-run, Windows, un solo proyecto; no revalido el registro de
 hooks/plugin, la mutabilidad de `event`, el bloqueo cuando `setup()` lanza, ni
 la denegacion viva de la lista ampliada `readOnlyMcpDeny`. `opencode v2.7.0`
@@ -1023,7 +1023,7 @@ del gate —con la forma de campos observada en el piloto/smoke para
 forma del evento `bash` en 2.3.2, la referencia del riesgo declara
 expresamente que no se verifico contra una sesion viva del host. La
 revalidacion 2026-12-29 con `opencode v2.6.7` en VantaDB (self-run;
-`docs/verification.md`, `.scopegrain/evidence/opencode-validation-2026-12-29.md`
+`docs/internal/verification.md`, `.scopegrain/evidence/opencode-validation-2026-12-29.md`
 en ese proyecto) probo config fusionada, agentes `scopegrain-*`, MCP
 conectado e invocacion de `scopegrain_status`/`scopegrain_skills_status`,
 pero no el registro de hooks, ni la mutabilidad de `event`, ni que el host
@@ -1221,7 +1221,7 @@ El CLI portable funciona sin registro nativo. Su servidor MCP vinculado
 al proyecto es una superficie de consulta stdio opcional, no un ejecutor
 remoto mutante.
 Ver [onboarding](onboarding.md), [seguridad](security.md) y
-[verificacion](verification.md).
+[verificacion](internal/verification.md).
 
 ## Paridad Windows
 

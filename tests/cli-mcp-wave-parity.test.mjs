@@ -190,7 +190,9 @@ test('repo docs-cli-drift check is green', () => {
   assert.deepEqual(r.flags, []);
   assert.deepEqual(r.counts, []);
   assert.deepEqual(r.links, []);
-  assert.ok(r.scannedDocs >= 132);
+  // docs-cli-drift scans top-level docs/ and docs/en/ only; internal docs
+  // live under docs/internal/ and stay out of the surface scan.
+  assert.ok(r.scannedDocs >= 54);
 });
 
 test('direct MCP entrypoint uses a strict parser (unknown/missing flags exit 2)', () => {

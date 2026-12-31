@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Startup budget enforcement (task 403): the CLI cold-start overhead over
 // the `node -e 0` baseline must stay within the budget published in
-// docs/verification.md ("Latencia de arranque del CLI": overhead =
+// docs/internal/verification.md ("Latencia de arranque del CLI": overhead =
 // minimum of the CLI minus minimum of the baseline `node -e 0` must not
 // exceed 100 ms on the reference machine; sustained >200 ms or 2x the
 // baseline counts as a regression to investigate).
@@ -9,7 +9,7 @@
 // Anti-flake design: the minimum of RUNS runs per side (minima, not
 // means, so a single loaded moment does not fail the gate) and a
 // generous per-run spawn timeout. Reference measurement recorded in
-// docs/verification.md (2026-12-08, Windows, Node 26.8.1): CLI minimum
+// docs/internal/verification.md (2026-12-08, Windows, Node 26.8.1): CLI minimum
 // 108 ms vs baseline minimum 63 ms, ~45-50 ms overhead.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,5 +61,5 @@ test('CLI startup overhead stays within the startup budget over the node baselin
       `startup overhead ${overheadMs.toFixed(1)} ms exceeds the ${budgetMs} ms ` +
       `budget (cli min ${cliMs.toFixed(1)} ms - baseline min ` +
       `${baselineMs.toFixed(1)} ms, minima of ${RUNS} runs; method and ` +
-      'budget in docs/verification.md, "Latencia de arranque del CLI")');
+      'budget in docs/internal/verification.md, "Latencia de arranque del CLI")');
   });

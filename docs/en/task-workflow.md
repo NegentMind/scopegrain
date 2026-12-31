@@ -6,7 +6,7 @@
 
 Factual description of the task commands, the review progression and
 the evidence format per `policy/workflow.json` and
-`docs/implementation.md`. The examples are synthetic: they are not
+`docs/internal/implementation.md`. The examples are synthetic: they are not
 execution results.
 
 ## Compatibility and methodology
@@ -14,7 +14,7 @@ execution results.
 The historical examples on this page use V1 tasks in `manual` mode.
 Under `organic-sdd` or `sdd`, a creation without the required
 metadata does not represent an authorized task. The
-[Organic and SDD](methodology.md) guide describes lightweight
+[Organic and SDD](../internal/en/methodology.md) guide describes lightweight
 records, V2 specifications/designs, approvals, scenarios and linked
 reports.
 
@@ -373,7 +373,7 @@ stays available and idempotent — a second run with no changes reports
 `changed: false` and preserves `generatedAt`. Document headings and labels
 follow `config.locale` (the document IS an operational artifact, not a
 canonical instruction — see the language policy in
-[product-contract](product-contract.md)).
+[product-contract](../internal/en/product-contract.md)).
 
 The `task create|show|transition`, `approval create|show|answer`, `session
 create|show|record|resume` and `workspace show|init` commands accept an
@@ -522,7 +522,7 @@ migrates them. The only safe backfill for a legacy formal task is executing
 the approved check again with `verify run` in an enrolled workspace and
 submitting `schemaVersion: 2` evidence carrying the returned reference; a
 `verifyRun` binding is never synthesized or reconstructed. Full contract in
-[verification.md](verification.md).
+[verification.md](../internal/en/verification.md).
 
 ## Invalidation
 

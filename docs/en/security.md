@@ -99,7 +99,7 @@ proof that any arbitrary spec is complete.
 ## Controls and verification evidence
 
 The following controls are implemented in the code; their proven scope
-and limitations are recorded in [verification](verification.md). They do
+and limitations are recorded in [verification](../internal/en/verification.md). They do
 not amount to a security certification.
 
 - **Bounded execution:** the core neither executes nor expands commands
@@ -423,7 +423,7 @@ host wiring into approvals; those are owner decisions.
   or the worktree. They do not authenticate actor/reviewer, do not lock
   editors and do not form a serializable transaction across files.
   The gates and their limits are described in
-  [Organic and SDD](methodology.md).
+  [Organic and SDD](../internal/en/methodology.md).
 - **The legacy archive is not safe by omission.** `legacy/opencode/`
   may contain historic secrets; it is outside the active circuit and
   Git, pending audit before any distribution.

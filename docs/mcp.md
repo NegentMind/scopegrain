@@ -111,7 +111,7 @@ En la configuración de host del proyecto solo está declarado el servidor propi
 - `mcp-configs/ecc-mcp-servers.json`: inventario declarativo de MCPs externos con `ownerDecision: pending`.
 - `src/hosts/mcp-proposals.mjs`: propuestas de MCP por host; proponer no es activar.
 
-Los MCP externos que use el owner (VantaDB, codegraph, o cualquiera de su configuración) los declara él; el proyecto **no los instala ni los activa solo**. Regla del repo: una sugerencia de manifest, catálogo o prompt recuperado no autoriza instalar ni ejecutar nada. VantaDB es opcional y está congelado (`docs/vantadb.md`, `docs/core-vs-pro.md`).
+Los MCP externos que use el owner (VantaDB, codegraph, o cualquiera de su configuración) los declara él; el proyecto **no los instala ni los activa solo**. Regla del repo: una sugerencia de manifest, catálogo o prompt recuperado no autoriza instalar ni ejecutar nada. VantaDB es opcional y está congelado (`docs/vantadb.md`, `docs/internal/core-vs-pro.md`).
 
 ## Diagnóstico sin auto-instalar
 
@@ -139,7 +139,7 @@ informa `total/returned/truncated` al buscar y puede activar una tool en sesión
 
 ## Límites
 
-- El servidor MCP escucha por stdio por defecto; `mcp --http` sirve HTTP en loopback (`127.0.0.1`) como transporte opt-in, y las tools de escritura sobre HTTP exigen `--allow-write` (sin el, responden `WRITE_DISABLED`). La evaluacion historica del transporte HTTP vive en `docs/mcp-http-eval.md`; la capacidad actual es la del CLI (`mcp --help`).
+- El servidor MCP escucha por stdio por defecto; `mcp --http` sirve HTTP en loopback (`127.0.0.1`) como transporte opt-in, y las tools de escritura sobre HTTP exigen `--allow-write` (sin el, responden `WRITE_DISABLED`). La evaluacion historica del transporte HTTP vive en `docs/internal/mcp-http-eval.md`; la capacidad actual es la del CLI (`mcp --help`).
 - Ni el fragmento MCP de OpenCode (`integrations/opencode-mcp.json`) ni el `.opencode/opencode.json` activo generado por `host activate` fijan `--tools core`: sin `--tools` el servidor usa el perfil `full` (79 tools). Para acotar la superficie, anadir `"--tools", "core"` al array `command` del `.opencode/opencode.json` aplicado o del bloque fusionado (ver [guia OpenCode](opencode-quickstart.md)); el smoke local valido con `--tools core` (26 tools anunciadas) y `scopegrain_find_tool` activa el resto por sesion.
 - Los perfiles acotan la superficie expuesta, no los permisos del host: `--allow-write` decide las escrituras y las anotaciones de cada herramienta las declaran.
 - `scopegrain_verify_run` puede lanzar un ejecutable local, pero solo uno previamente registrado y aprobado explícitamente en el store de verificación; no usa shell ni interpreta sintaxis de shell.

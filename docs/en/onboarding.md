@@ -1,11 +1,12 @@
-<!-- translated-from: docs/onboarding.md @ 2026-12-29 -->
+<!-- translated-from: docs/onboarding.md @ 2026-12-31 -->
 # Onboarding and customization
 
 > English translation. The canonical Spanish document is
 > [`../onboarding.md`](../onboarding.md); the Spanish text prevails if they diverge.
 
 Guide for onboarding a project to Scopegrain. Every command is run
-manually; the harness proposes, the owner decides.
+manually; the harness proposes, the owner decides. For the verified minimal
+path to the first closed task, see the [quickstart](quickstart.md).
 
 ## Prerequisite and installation
 
@@ -255,7 +256,7 @@ connect VantaDB, journal, synchronization or MCP authorization.
   field are normalized to `manual` without rewriting bytes. Answers
   must not be omitted to downgrade a project already using another
   mode: the difference is a conflict.
-  See [Organic and SDD](methodology.md).
+  See [Organic and SDD](../internal/en/methodology.md).
 
 - All operational artifacts are proposed inside `.scopegrain/`: plans,
   task files, reports/reviews, research, decisions, memory and state.

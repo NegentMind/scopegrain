@@ -2,7 +2,7 @@
 // Shared test fixtures. Temporary projects live under tests/.tmp and every
 // test removes only the directories it created. Accumulation beyond a 24h
 // leak window is bounded by the throttled janitor in ./tmp-sweep.mjs (see
-// docs/verification.md, "Higiene de tests/.tmp").
+// docs/internal/verification.md, "Higiene de tests/.tmp").
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

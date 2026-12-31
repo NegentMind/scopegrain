@@ -55,8 +55,8 @@ test('evidence export documents an opt-in read-only schema without sync promises
 
 test('product positioning records the no-network limitation and next review criterion', () => {
   for (const [rel, marker] of [
-    ['docs/product-positioning.md', /2027-03-31/],
-    ['docs/en/product-positioning.md', /2027-03-31/],
+    ['docs/internal/product-positioning.md', /2027-03-31/],
+    ['docs/internal/en/product-positioning.md', /2027-03-31/],
   ]) {
     const doc = read(rel);
     assert.match(doc, /2026-12-31/);
@@ -83,14 +83,14 @@ test('glossary, viewer and architecture stay coherent with the simplifications',
     assert.match(doc, /experimental\.viewer\.repo/);
     assert.doesNotMatch(doc, /^### Que SI puede hacer el usuario en las 19 vistas$/m);
   }
-  for (const rel of ['docs/architecture.md', 'docs/en/architecture.md']) {
+  for (const rel of ['docs/internal/architecture.md', 'docs/internal/en/architecture.md']) {
     const doc = read(rel);
     assert.match(doc, /areas son opcionales|Areas are optional/i);
     assert.match(doc, /solo maquina|machine-only/i);
     assert.match(doc, /ADR 0010/);
     assert.match(doc, /ADR 0011/);
   }
-  for (const rel of ['docs/review-and-reports.md', 'docs/en/review-and-reports.md']) {
+  for (const rel of ['docs/internal/review-and-reports.md', 'docs/internal/en/review-and-reports.md']) {
     const doc = read(rel);
     assert.match(doc, /outcome create/);
     assert.match(doc, /report V2/);
@@ -115,11 +115,11 @@ test('ADR records exist and are indexed exactly once', () => {
 });
 
 test('demo and MCP HTTP evaluation are marked historical, not current claims', () => {
-  const demo = read('docs/demo/README.md');
+  const demo = read('docs/internal/demo/README.md');
   assert.match(demo, /Evidencia histórica|Historical evidence/i);
-  const transcript = read('docs/demo/transcript.md');
+  const transcript = read('docs/internal/demo/transcript.md');
   assert.match(transcript, /Nota histórica|Historical note/i);
-  for (const rel of ['docs/mcp-http-eval.md', 'docs/en/mcp-http-eval.md']) {
+  for (const rel of ['docs/internal/mcp-http-eval.md', 'docs/internal/en/mcp-http-eval.md']) {
     const doc = read(rel);
     assert.match(doc, /histórico|Historical document/i);
     assert.match(doc, /mcp --http/);

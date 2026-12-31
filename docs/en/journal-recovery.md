@@ -310,7 +310,7 @@ the checkpoint chain, signatures, head sequence and — unless
 concrete digest of the last checkpoint (external anchoring) and
 `--fail-on-error` propagates exit 1 when verification is not `ok`.
 Verification is recomputable by third parties: the full design is in
-[records-integrity-design](../records-integrity-design.md).
+[records-integrity-design](../internal/records-integrity-design.md).
 
 ### SIEM audit export (`journal export-siem`)
 
@@ -585,7 +585,7 @@ The failure belongs to the host (disk full), not the journal: the
 honest cursor is that the real host ENOSPC root cause is still
 unestablished and the automated coverage is injection of the error
 code at `fs.writeSync`, not a truly exhausted filesystem (the ENOSPC
-section of [verification](../verification.md) and the declared
+section of [verification](../internal/verification.md) and the declared
 limitation in [known-limitations](../known-limitations.md)). What the
 tests do pin (`tests/enospc.test.mjs`) is the fail-closed behaviour
 across the four windows, which is what the operator observes:
@@ -602,7 +602,7 @@ Procedure:
 1. **Free space on the host** (an operating-system action, outside the
    product; in this repo the historical `tests/.tmp` accumulation is
    bounded by the sweep documented in
-   [verification](../verification.md)). Do not blindly retry the
+   [verification](../internal/verification.md)). Do not blindly retry the
    write: if windows 2–4 left an active operation, the retry is
    refused and state does not advance on its own.
 2. **Identify the blocked operation** and its digest:

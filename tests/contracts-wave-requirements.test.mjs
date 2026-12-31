@@ -30,8 +30,8 @@ const EN_TRACE = [
 function fixture(overrides = {}) {
   const root = makeTempDir('requirements');
   const files = {
-    'docs/product-contract.md': '| ID | Requisito | Evidencia |\n| --- | --- | --- |\n| R01 | Uno | Evidencia |\n',
-    'docs/en/product-contract.md': '| ID | Requirement | Evidence |\n| --- | --- | --- |\n| R01 | One | Evidence |\n',
+    'docs/internal/product-contract.md': '| ID | Requisito | Evidencia |\n| --- | --- | --- |\n| R01 | Uno | Evidencia |\n',
+    'docs/internal/en/product-contract.md': '| ID | Requirement | Evidence |\n| --- | --- | --- |\n| R01 | One | Evidence |\n',
     'docs/mvp.md': '# MVP\n\n- **MVP-01** — Una capacidad.\n',
     'docs/en/mvp.md': '# MVP\n\n- **MVP-01** — One capability.\n',
     'docs/capability-map.md': `# Mapa\n\n${ES_TRACE}\n`,

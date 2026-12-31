@@ -50,7 +50,7 @@ separate explicit operation; unsigned journals refuse anchor export.
 
 ## Evidence
 
-- `docs/records-integrity-design.md` — status is implemented and opt-in;
+- `docs/internal/records-integrity-design.md` — status is implemented and opt-in;
   without an armed key the journal does not sign and verification reports
   `signed:false`. The threat section explicitly excludes key compromise,
   complete rewrite, deletion of all checkpoints without an external copy

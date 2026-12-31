@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "methodology": "Per-command wall clock measured with a monotonic clock (performance.now) around the exact verification command. Local proxy baselines from docs/verification.md (task 453, 2026-12-12) and CI run instrumentation; a regression is current > max(baseline * multiplier, baseline + minSlackMs). Shared CI runners are noisy: the step is advisory (warns, does not fail) and reports the raw numbers so a human can judge. Awareness threshold, not a service-level agreement.",
+  "methodology": "Per-command wall clock measured with a monotonic clock (performance.now) around the exact verification command. Local proxy baselines from docs/internal/verification.md (task 453, 2026-12-12) and CI run instrumentation; a regression is current > max(baseline * multiplier, baseline + minSlackMs). Shared CI runners are noisy: the step is advisory (warns, does not fail) and reports the raw numbers so a human can judge. Awareness threshold, not a service-level agreement.",
   "threshold": {
     "multiplier": 1.5,
     "minSlackMs": 750
@@ -9,27 +9,27 @@
     "npm test": {
       "durationMs": 565900,
       "measuredAt": "2026-12-12",
-      "source": "docs/verification.md CI times table (local proxy, Windows/Node 26, task 453)"
+      "source": "docs/internal/verification.md CI times table (local proxy, Windows/Node 26, task 453)"
     },
     "lint:core": {
       "durationMs": 3170,
       "measuredAt": "2026-12-12",
-      "source": "docs/verification.md CI times table (local proxy, task 453)"
+      "source": "docs/internal/verification.md CI times table (local proxy, task 453)"
     },
     "typecheck:core": {
       "durationMs": 1030,
       "measuredAt": "2026-12-12",
-      "source": "docs/verification.md CI times table (local proxy, task 453)"
+      "source": "docs/internal/verification.md CI times table (local proxy, task 453)"
     },
     "docs:generate --check": {
       "durationMs": 400,
       "measuredAt": "2026-12-12",
-      "source": "docs/verification.md CI times table (local proxy, task 453)"
+      "source": "docs/internal/verification.md CI times table (local proxy, task 453)"
     },
     "viewer test": {
       "durationMs": 31310,
       "measuredAt": "2026-12-12",
-      "source": "docs/verification.md CI times table (viewer npm run test, local proxy, task 453)"
+      "source": "docs/internal/verification.md CI times table (viewer npm run test, local proxy, task 453)"
     }
   }
 }

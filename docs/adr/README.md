@@ -6,7 +6,7 @@ current contracts in `docs/`, `policy/` and the code.
 
 Language exception (declared, task 402): this directory is Spanish-only
 by design. There is intentionally no `docs/en/adr/` mirror; the canonical
-record stays here and `docs/en/adr.md` points to it. Translating the
+record stays here and `docs/internal/en/adr.md` points to it. Translating the
 ADRs later is a separate, explicit decision — not silent drift.
 
 ## Format

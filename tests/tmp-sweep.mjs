@@ -23,7 +23,7 @@
 // Bound, not prevention: tests keep their per-test cleanup contract. This
 // bounds steady-state accumulation to roughly one max-age window of leaks
 // instead of unlimited growth. It does not reconstruct or fix the ENOSPC
-// root cause (see docs/verification.md, section "Higiene de tests/.tmp").
+// root cause (see docs/internal/verification.md, section "Higiene de tests/.tmp").
 import fs from 'node:fs';
 import path from 'node:path';
 

@@ -6,6 +6,12 @@ This index links the English translations of the public documents under
 document appears once, in its primary audience. The canonical Spanish index is
 [`docs/index.md`](../index.md).
 
+**Taxonomy:** end-user documentation lives under `docs/` and `docs/en/`;
+internal documentation (maintenance, history and evaluation) lives under
+[`docs/internal/`](../internal/en/README.md). The [complete taxonomy](README.md)
+describes the split; the internal entries in this index point to
+`docs/internal/`.
+
 **Language policy (decision 672, 2026-12-16; updated 2026-12-29):** the
 canonical documentation is Spanish under `docs/` and `README.md`; `docs/en/`
 and `README.en.md` keep the English translation as the secondary version. If
@@ -35,16 +41,16 @@ stamp-only refreshes do not move the date.
   of the viewer.
 - [Glossary](glossary.md) — one canonical term per concept for the naming
   collisions.
-- [Free core and Pro](core-vs-pro.md) — what stays free, what is reserved for
+- [Free core and Pro](../internal/en/core-vs-pro.md) — what stays free, what is reserved for
   Pro and what is not promised (no prices).
 - [MVP: the minimum usable product](mvp.md) — what is really supported, what
   is experimental and what Scopegrain does not promise.
-- [Positioning](product-positioning.md) — host-neutral contract, evidence and
+- [Positioning](../internal/en/product-positioning.md) — host-neutral contract, evidence and
   continuity layer; local-first single-operator with opt-in export, honest
   limits and dated document-only landscape review.
 - [Opt-in evidence export](evidence-export.md) — read-only portable format for
   sharing evidence without multi-user synchronization.
-- [Daily-flow dogfood: metrics and findings](dogfood-daily-flow.md) — real
+- [Daily-flow dogfood: metrics and findings](../internal/en/dogfood-daily-flow.md) — real
   internal use from 2026-12-11 to 2026-12-21 (445 closed tasks, time to
   `CLOSE`, friction and context-packet `estTok`); no external validation.
 
@@ -57,10 +63,10 @@ work and recovery when something is left halfway.
   and the exact `--evidence` format.
 - [Research](research.md) — record a topic, run it and archive the report with
   provenance.
-- [Independent review and reports](review-and-reports.md) - the
+- [Independent review and reports](../internal/en/review-and-reports.md) - the
   different-context review and reports: canonical `outcome create` (report
   V2), deprecated aliases `report save` / `artifact add report`.
-- [Backlog triage](backlog-triage.md) — the three-condition rule, the buckets
+- [Backlog triage](../internal/en/backlog-triage.md) — the three-condition rule, the buckets
   and the repeatable procedure.
 - [Quickstart: from zero to the first closed task](quickstart.md) - measurable
   goal: under 10 minutes from installation to a first task in `CLOSE` with
@@ -68,9 +74,9 @@ work and recovery when something is left halfway.
 - [OpenCode guide: from zero to first task](opencode-quickstart.md) — primary
   supported host: install, init, activate the host, merge the MCP by hand
   into `opencode.jsonc`, verify and close a task.
-- [Product demo](../demo/README.md) — short captioned video walkthrough (ES/EN)
+- [Product demo](../internal/demo/README.md) — short captioned video walkthrough (ES/EN)
   from init to a closed task, with a text equivalent.
-- [Demo transcript](../demo/transcript.md) — bilingual text equivalent (ES/EN) of the demo videos.
+- [Demo transcript](../internal/demo/transcript.md) — bilingual text equivalent (ES/EN) of the demo videos.
 - [Getting started: end-to-end tutorial](getting-started.md) — walkthrough of
   a task lifecycle: inspection, init, context, creation, transitions, bounded
   verification, close and viewer.
@@ -83,9 +89,9 @@ work and recovery when something is left halfway.
   `scopegrain` binary.
 - [Task workflow and evidence](task-workflow.md) — task commands, revision
   progression and evidence format.
-- [Workflows and continuity](workflows.md) — `--project`/`--config` parameters
+- [Workflows and continuity](../internal/en/workflows.md) — `--project`/`--config` parameters
   for commands over a project and continuity across sessions.
-- [Organic and SDD](methodology.md) — Organic Driven Development: observable
+- [Organic and SDD](../internal/en/methodology.md) — Organic Driven Development: observable
   outcomes are the acceptance criteria; this is not the same as
   Observability-Driven Development, a distinct opt-in capability.
 - [Viewer (block G)](viewer.md) — local, read-only-by-default viewer for the
@@ -107,29 +113,29 @@ work and recovery when something is left halfway.
   compatibility across hosts; it does not certify equivalent behavior between products.
 - [Security and trust model](security.md) — what Scopegrain is and is not,
   against the declared operational limits.
-- [Installed global stack (ecosystem)](ecosystem.md) — operator's global
+- [Installed global stack (ecosystem)](../internal/en/ecosystem.md) — operator's global
   stack components and declared versions, summarized synchronization
   procedure and rollback; no values or secrets.
-- [Inherited ECC guides (adapted)](ecc-guides.md) - working guides adapted
+- [Inherited ECC guides (adapted)](../internal/en/ecc-guides.md) - working guides adapted
   from ECC's root documents, with SHA-pinned provenance, no executable
   content, no other product's rules and a warning against stacking
   installers.
-- [Imported ECC agents and skills](ecc-agents-skills.md) - neutral import of
+- [Imported ECC agents and skills](../internal/en/ecc-agents-skills.md) - neutral import of
   72 agents and 328 skills from the pinned snapshot: inventory of
   imported/excluded-by-reason, validated packs and per-host availability.
-- [ECC agents and skills personalization](ecc-personalize.md) - recorded
+- [ECC agents and skills personalization](../internal/en/ecc-personalize.md) - recorded
   decision per piece (adapted / verbatim-justified / excluded), neutral
   adaptation block for Scopegrain roles and rules, and catalog validation.
-- [Agent and skill selection by action](action-selection.md) - closed
+- [Agent and skill selection by action](../internal/en/action-selection.md) - closed
   action→agent/skills map (includes `plan` and `task-file`), deterministic
   inference, explicit CAS recording and `f5-selection` dogfood.
 - [Project MCPs](mcp.md) - own server with profiles, external MCPs declared
   by the owner and diagnostics without auto-installing.
-- [Legacy → current rules](legacy-rules-mapping.md) - mapping of the 14
+- [Legacy → current rules](../internal/en/legacy-rules-mapping.md) - mapping of the 14
   inherited rules (rename included) and which consumer loads each one.
-- [Legacy → current references](legacy-references-mapping.md) - mapping of
+- [Legacy → current references](../internal/en/legacy-references-mapping.md) - mapping of
   the legacy references and selection guide by task or action type.
-- [Legacy task-system C0 in Scopegrain](legacy-task-system-equivalence.md) -
+- [Legacy task-system C0 in Scopegrain](../internal/en/legacy-task-system-equivalence.md) -
   equivalence of states, templates, task file, gates, budgets, memory and
   review gate with the record fields.
 
@@ -138,35 +144,35 @@ work and recovery when something is left halfway.
 For those who develop or maintain the harness: architecture, internals,
 distribution, provenance and publication.
 
-- [Architecture](architecture.md) — Node.js ESM package (Node >=22) with a
+- [Architecture](../internal/en/architecture.md) — Node.js ESM package (Node >=22) with a
   synchronous core, no external dependencies or sockets, and explicit bounded
   exceptions.
-- [Scopegrain: implementation contract](implementation.md) — contract approved
+- [Scopegrain: implementation contract](../internal/en/implementation.md) — contract approved
   as the working basis: product technical identity and the initial core with
   its invariants.
-- [Selective captures (core)](captures.md) — typed store of immutable capture
+- [Selective captures (core)](../internal/en/captures.md) — typed store of immutable capture
   notes with journal-proven ownership; it does not enable automatic collection.
-- [Creation with proven ownership](record-ownership.md) — shared ownership
+- [Creation with proven ownership](../internal/en/record-ownership.md) — shared ownership
   semantics for immutable records and its internal recoverable-creation seam.
-- [Design: signed journal checkpoint (records integrity)](records-integrity-design.md)
+- [Design: signed journal checkpoint (records integrity)](../internal/en/records-integrity-design.md)
   — design of the signed journal checkpoint: implemented and opt-in.
-- [Bounded semantic investigation](semantic-discovery.md) — read-only semantic
+- [Bounded semantic investigation](../internal/en/semantic-discovery.md) — read-only semantic
   layer over manifests: it does not write, execute or use the network.
-- [Declarative distribution (`dist`)](distribution.md) — catalog distribution
+- [Declarative distribution (`dist`)](../internal/en/distribution.md) — catalog distribution
   machinery: multi-source stacks, bundles, extensions and presets, without
   downloading or executing remote content.
-- [Resource provenance and attestation](provenance.md) — per-ID attestation
+- [Resource provenance and attestation](../internal/en/provenance.md) — per-ID attestation
   register for the canonical catalog; it grants no licenses.
-- [Legacy components and migration destination](component-migration.md) —
+- [Legacy components and migration destination](../internal/en/component-migration.md) —
   per-component destination of the inherited material: a new core, not a full
   conversion; `legacy/` stays intact and inactive.
-- [Migration and known limitations](migration.md) — repository provenance from
+- [Migration and known limitations](../internal/en/migration.md) — repository provenance from
   a local copy kept in `legacy/opencode/`, and what was migrated and what was not.
-- [Versioning policy](versioning.md) — single repository versioning policy:
+- [Versioning policy](../internal/en/versioning.md) — single repository versioning policy:
   what is versioned and where each version lives.
-- [npm release runbook](release-runbook.md) — operating procedure to publish
+- [npm release runbook](../internal/en/release-runbook.md) — operating procedure to publish
   the `scopegrain` package to npm and, optionally, to the MCP Registry.
-- [Architecture Decision Records (ADR)](adr.md) — the ADRs are canonical in
+- [Architecture Decision Records (ADR)](../internal/en/adr.md) — the ADRs are canonical in
   Spanish under `../adr/` and intentionally have no English mirror.
 
 ### Architecture Decision Records (ADR)
@@ -204,57 +210,57 @@ before adopting it or drawing conclusions from it.
   of the harness surfaces, subsystems, commands and guarantees.
 - [Known limitations (consolidated register)](known-limitations.md) — declared
   residuals of the harness: what the system knowingly does not guarantee.
-- [Product contract](product-contract.md) — definition of Scopegrain as a
+- [Product contract](../internal/en/product-contract.md) — definition of Scopegrain as a
   local agent-engineering harness and the requirements of its first base.
 - [Scopegrain system report](system-report.md) — identity, purpose and
   audiences of the system; it is not an autonomous executor of agents or models.
-- [Scopegrain full audit — 2026-11-24](audit-2026-11-24.md) — full audit of
+- [Scopegrain full audit — 2026-11-24](../internal/en/audit-2026-11-24.md) — full audit of
   2026-11-24: a historical snapshot, not current state.
-- [Verification](verification.md) - recorded local operational evidence with
+- [Verification](../internal/en/verification.md) - recorded local operational evidence with
   its declared limits; those figures are not a remote gate.
-- [Quality scorecard and reproducible baseline](quality-scorecard.md) - local
+- [Quality scorecard and reproducible baseline](../internal/en/quality-scorecard.md) - local
   measurement of doctor/context/help/task list/outbox/coverage, gap against
   targets and concrete gap-closing tasks; raw data lives in
   `quality-scorecard.baseline.json`.
-- [Public claims: claim → evidence matrix](public-claims-evidence.md) — every
+- [Public claims: claim → evidence matrix](../internal/en/public-claims-evidence.md) — every
   material public claim in the README/docs mapped to in-repo evidence or
   labelled hypothesis/pending (697).
-- [Tier-2 Host Adapter Evaluation](host-adapters-tier2.md) — evaluation of
+- [Tier-2 Host Adapter Evaluation](../internal/en/host-adapters-tier2.md) — evaluation of
   tier-2 adapter candidates: no format is certified and it is not an
   implementation plan.
-- [Evaluation: Streamable HTTP transport for the MCP server](mcp-http-eval.md)
+- [Evaluation: Streamable HTTP transport for the MCP server](../internal/en/mcp-http-eval.md)
   — design evaluation: the MCP server uses stdio by default with an opt-in
   loopback `mcp --http` transport (writes require `--allow-write`); it is not
   an authorized implementation plan.
-- [Evaluation: external anchoring of journal checkpoints](external-anchoring-eval.md)
+- [Evaluation: external anchoring of journal checkpoints](../internal/en/external-anchoring-eval.md)
   — evaluation of the gap left by full local deletion or replacement of
   checkpoints when the digest is not known externally.
-- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](skills-distribution-eval.md)
+- [Evaluation: distributing the skills catalog via skills.sh / `npx skills add`](../internal/en/skills-distribution-eval.md)
   — evaluation of whether publishing the skills catalog as a consumable
   package via skills.sh is worthwhile.
 
 ### External pilot
 
-- [External pilot v1](pilots/README.md) — pilot package ready for real users
+- [External pilot v1](../internal/en/pilots/README.md) — pilot package ready for real users
   to run; no empirical results yet.
-- [10-minute demo script (Spanish)](../pilots/demo-script.md) — reproducible script with real commands to present Scopegrain to a design partner.
-- [Participant log — template v1](pilots/participant-log-template.md) — template
+- [10-minute demo script (Spanish)](../internal/pilots/demo-script.md) — reproducible script with real commands to present Scopegrain to a design partner.
+- [Participant log — template v1](../internal/en/pilots/participant-log-template.md) — template
   to fill in continuously per pilot project, without pasting code, paths or secrets.
-- [Recruitment kit — Scopegrain external pilot v1](pilots/recruitment-kit.md) —
+- [Recruitment kit — Scopegrain external pilot v1](../internal/en/pilots/recruitment-kit.md) —
   document for pilot candidates; not marketing material.
-- [Opt-in telemetry export — pilot v1](pilots/telemetry-export.md) — pilot
+- [Opt-in telemetry export — pilot v1](../internal/en/pilots/telemetry-export.md) — pilot
   telemetry export: offline, aggregated and create-only.
-- [Opt-in telemetry form (v1)](pilots/telemetry-form.md) — form to fill in only
+- [Opt-in telemetry form (v1)](../internal/en/pilots/telemetry-form.md) — form to fill in only
   what can be verified; it feeds the pre-registered protocol without changing
   its thresholds.
-- [Pre-registered validation and refutation protocol (pilot v1)](pilots/validation-criteria.md)
+- [Pre-registered validation and refutation protocol (pilot v1)](../internal/en/pilots/validation-criteria.md)
   — protocol that fixes hypothesis, metrics, thresholds and sample size in
   advance to validate or refute the pilot.
-- [Paired benchmark protocol by host (688, v1)](pilots/paired-benchmark-protocol.md)
+- [Paired benchmark protocol by host (688, v1)](../internal/en/pilots/paired-benchmark-protocol.md)
   — one simple and one high-risk task with/without Scopegrain per host, with
   metrics mapped to the telemetry form and a template for publishing
   anonymized results; design without results.
-- [Mandatory result report template (696)](pilots/result-report-template.md)
+- [Mandatory result report template (696)](../internal/en/pilots/result-report-template.md)
   — single template for publishing a pilot or benchmark result: no
   template, no published result; links the paired protocol (688) and its
   validator as mechanical authority, without duplicating the schema.

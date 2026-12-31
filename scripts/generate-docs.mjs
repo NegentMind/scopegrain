@@ -299,8 +299,8 @@ function renderReadmeVisibility(locale, d) {
 
 function renderReferenceState(locale, d) {
   const text = locale === 'es'
-    ? `Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de referencia: rama \`develop\`, \`scopegrain@${d.packageVersion}\`, catálogo \`${d.catalog.entryCount}\` entradas (\`manifest.json\` v\`${d.manifestVersion}\`, organizado físicamente por tiers \`core\`, \`advanced\` y \`experimental\`); la cifra vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada ejecución).`
-    : `Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference state: \`develop\` branch, \`scopegrain@${d.packageVersion}\`, catalog \`${d.catalog.entryCount}\` entries (\`manifest.json\` v\`${d.manifestVersion}\`, physically organized into the \`core\`, \`advanced\` and \`experimental\` tiers); the current test-suite figure is recorded in [verification](verification.md) (it changes with every run).`;
+    ? `Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de referencia: rama \`develop\`, \`scopegrain@${d.packageVersion}\`, catálogo \`${d.catalog.entryCount}\` entradas (\`manifest.json\` v\`${d.manifestVersion}\`, organizado físicamente por tiers \`core\`, \`advanced\` y \`experimental\`); la cifra vigente de la suite de tests se registra en [verification](internal/verification.md) (cambia con cada ejecución).`
+    : `Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference state: \`develop\` branch, \`scopegrain@${d.packageVersion}\`, catalog \`${d.catalog.entryCount}\` entries (\`manifest.json\` v\`${d.manifestVersion}\`, physically organized into the \`core\`, \`advanced\` and \`experimental\` tiers); the current test-suite figure is recorded in [verification](../internal/en/verification.md) (it changes with every run).`;
   return wrapWords(text);
 }
 

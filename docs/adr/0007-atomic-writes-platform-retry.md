@@ -65,7 +65,7 @@ Use explicit filesystem protocols rather than ad-hoc writes:
   backoff.
 - `src/core/journal/index.mjs` — update staging revalidates CAS before
   rename and post-verifies resulting bytes.
-- `docs/architecture.md` — declares the residual TOCTOU limit instead of
+- `docs/internal/architecture.md` — declares the residual TOCTOU limit instead of
   claiming exclusion against actors outside the cooperative lock.
 
 The rationale is directly documented in the two cited commits and the

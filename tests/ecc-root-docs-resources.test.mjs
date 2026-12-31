@@ -235,18 +235,18 @@ test('resources stay declarative: no executable content, no ECC checkout paths',
 
 test('the docs entry point exists in both locales, is indexed and links the guides',
   () => {
-    const es = text('docs/ecc-guides.md');
-    const en = text('docs/en/ecc-guides.md');
+    const es = text('docs/internal/ecc-guides.md');
+    const en = text('docs/internal/en/ecc-guides.md');
     const headings = (s) => (s.match(/^#{1,3} /gm) ?? []);
     assert.deepEqual(headings(es).map((h) => h.split(' ')[0]),
       headings(en).map((h) => h.split(' ')[0]),
       'ES and EN pages keep the same heading levels');
-    assert.ok(text('docs/index.md').includes('(ecc-guides.md)'),
+    assert.ok(text('docs/index.md').includes('(internal/ecc-guides.md)'),
       'docs/index.md links the page');
-    assert.ok(text('docs/en/index.md').includes('(ecc-guides.md)'),
+    assert.ok(text('docs/en/index.md').includes('(../internal/en/ecc-guides.md)'),
       'docs/en/index.md links the page');
-    for (const [doc, prefix] of [['docs/ecc-guides.md', '../'],
-      ['docs/en/ecc-guides.md', '../../']]) {
+    for (const [doc, prefix] of [['docs/internal/ecc-guides.md', '../../'],
+      ['docs/internal/en/ecc-guides.md', '../../../']]) {
       const body = text(doc);
       for (const { id } of PARITY) {
         const link = `${prefix}resources/core/references/${id}.md`;
@@ -262,8 +262,8 @@ test('the installer-stacking warning is present in the guide, its mirror and the
     for (const rel of [
       'resources/core/references/agentic-security-guide.md',
       'resources/i18n/es/references/agentic-security-guide.md',
-      'docs/ecc-guides.md',
-      'docs/en/ecc-guides.md',
+      'docs/internal/ecc-guides.md',
+      'docs/internal/en/ecc-guides.md',
     ]) {
       const body = flat(text(rel));
       assert.ok(/do not stack installers|no api(?:les|lar) instaladores/i.test(body),

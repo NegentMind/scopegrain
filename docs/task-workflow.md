@@ -2,14 +2,14 @@
 
 Descripcion factual de los comandos de tarea, la progresion de revision y el
 formato de evidencias segun `policy/workflow.json` y
-`docs/implementation.md`. Los ejemplos son sinteticos: no son resultados de
+`docs/internal/implementation.md`. Los ejemplos son sinteticos: no son resultados de
 ejecucion.
 
 ## Compatibilidad y metodologia
 
 Los ejemplos historicos de esta pagina usan tareas V1 en modo `manual`.
 En `organic-sdd` o `sdd`, una creacion sin los metadatos requeridos no
-representa una tarea autorizada. La guia [Organic y SDD](methodology.md)
+representa una tarea autorizada. La guia [Organic y SDD](internal/methodology.md)
 describe registros ligeros, especificaciones/design V2, aprobaciones,
 escenarios e informes vinculados.
 
@@ -370,7 +370,7 @@ detectable comparando `sourceRevision`/`snapshotState` con el JSON.
 ejecucion sin cambios reporta `changed: false` y conserva `generatedAt`.
 Los encabezados y etiquetas del documento siguen `config.locale` (el
 documento ES un artefacto operacional, no una instruccion canonica — ver
-politica de idioma en [product-contract](product-contract.md)).
+politica de idioma en [product-contract](internal/product-contract.md)).
 
 Los comandos `task create|show|transition`, `approval create|show|answer`,
 `session create|show|record|resume` y `workspace show|init` aceptan un
@@ -518,7 +518,7 @@ marca como warnings y no los migra. El unico backfill seguro de una tarea
 formal legacy es ejecutar de nuevo el chequeo aprobado con `verify run` en un
 workspace enrolado y presentar evidencia `schemaVersion: 2` con la referencia
 devuelta; nunca se sintetiza ni reconstruye un `verifyRun`. Contrato completo
-en [verification.md](verification.md).
+en [verification.md](internal/verification.md).
 
 ## Invalidacion
 

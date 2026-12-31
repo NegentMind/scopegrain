@@ -75,7 +75,7 @@ This repository develops a project-neutral engineering harness.
 
 - Work only in the explicitly authorized workspace. Never change the source
   installation from which this repository was copied.
-- Read README.md and docs/architecture.md before architectural changes.
+- Read README.md and docs/internal/architecture.md before architectural changes.
 - Check whether requested behavior already exists before planning.
 - Keep core code independent of any coding-agent API or product domain.
 - Treat policy/workflow.json as the canonical workflow contract.

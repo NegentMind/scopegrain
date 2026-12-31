@@ -16,10 +16,10 @@
 > ejecuta el trabajo autorizado, y el propietario decide límites, ubicaciones,
 > permisos y excepciones.
 
-**Demo sin audio (subtítulos ES/EN):** [ES](docs/demo/scopegrain-demo-es.webm) ·
-[EN](docs/demo/scopegrain-demo-en.webm) (~46 s) — de `init` a una tarea
+**Demo sin audio (subtítulos ES/EN):** [ES](docs/internal/demo/scopegrain-demo-es.webm) ·
+[EN](docs/internal/demo/scopegrain-demo-en.webm) (~46 s) — de `init` a una tarea
 cerrada. Texto equivalente: [Quickstart](docs/quickstart.md) y
-[notas de la demo](docs/demo/README.md).
+[notas de la demo](docs/internal/demo/README.md).
 
 ## Contenido
 
@@ -55,7 +55,7 @@ la configuración canónica es `.scopegrain/config.json`.
   de los agentes (ver [límites de confianza](#anfitriones-y-límites-de-confianza)
   y [Verificación](#verificación)).
 
-Ver el [contrato del producto](docs/product-contract.md), el
+Ver el [contrato del producto](docs/internal/product-contract.md), el
 [MVP](docs/mvp.md) y el [mapa de capacidades](docs/capability-map.md).
 
 ## Qué hace
@@ -92,7 +92,7 @@ Ver el [contrato del producto](docs/product-contract.md), el
 | **Catálogo de recursos** | Procedimientos, roles, skills, reglas y perfiles versionados en tiers `core`, `advanced` y `experimental` | [Informe del sistema](docs/system-report.md) |
 | **Integraciones de anfitrión** | Proyecciones nativas, gates edit+exec donde hay superficie cableada y activación explícita por proyecto | [Formatos nativos](docs/native-hosts.md) |
 | **Ciclo de vida** | `adopt`, `update`, `backup`, `restore`, `uninstall` y recuperación explícita del journal | [Ciclo de vida](docs/lifecycle.md) · [Recuperación](docs/journal-recovery.md) |
-| **Distribución declarativa** | Bundles, extensiones y presets con validación y montaje explícito | [Distribución](docs/distribution.md) |
+| **Distribución declarativa** | Bundles, extensiones y presets con validación y montaje explícito | [Distribución](docs/internal/distribution.md) |
 | **Memoria y contexto** | `context.md` del propietario, memoria operativa, reglas locales y referencias por área | [Onboarding](docs/onboarding.md) |
 | **Integración VantaDB** | Enrolamiento opcional para memoria y recuperación híbrida | [VantaDB](docs/vantadb.md) |
 
@@ -141,9 +141,9 @@ flowchart LR
   (los agentes lo leen, no lo editan). Los aprendizajes van a la memoria
   operativa, no a un AGENTS inflado.
 
-Detalle: [Arquitectura](docs/architecture.md), [Metodología](docs/methodology.md),
+Detalle: [Arquitectura](docs/internal/architecture.md), [Metodología](docs/internal/methodology.md),
 [Flujo de tareas](docs/task-workflow.md), [Seguridad](docs/security.md) y
-[Workflows y continuidad](docs/workflows.md).
+[Workflows y continuidad](docs/internal/workflows.md).
 
 ## Instalación
 
@@ -190,7 +190,7 @@ responde la API); el tarball publicado ya lo incluye. Sin enlace global, usa
 `node ./bin/scopegrain.mjs ...` desde la raíz del repositorio.
 
 La publicación de releases sigue el
-[runbook de release](docs/release-runbook.md).
+[runbook de release](docs/internal/release-runbook.md).
 
 ## Uso
 
@@ -216,7 +216,7 @@ Resultado esperado en un destino limpio: `scopegrain --version` reporta
 `0.2.1` y `doctor` termina con `"status": "ready"` y `"failures": 0`. Con el
 tiempo, `doctor` puede reportar `needs-attention` con `"failures": 0` por
 warnings legacy; es un estado no bloqueante. Ver
-[Verificación](docs/verification.md) y el
+[Verificación](docs/internal/verification.md) y el
 [Quickstart](docs/quickstart.md) para la primera tarea cerrada.
 
 `--install-hooks` es consentimiento explícito solo para artefactos
@@ -269,7 +269,7 @@ el propio `scopegrain --help`. Cada verbo mutante previsualiza por defecto.
 
 Ver [Primeros pasos](docs/getting-started.md),
 [Tutorial](docs/tutorial.md), [Flujo diario](docs/daily-task-flow.md) y
-[Workflows y continuidad](docs/workflows.md).
+[Workflows y continuidad](docs/internal/workflows.md).
 
 ### Metodología
 
@@ -281,7 +281,7 @@ Ver [Primeros pasos](docs/getting-started.md),
 
 Una configuración antigua sin metodología se interpreta como `manual` sin
 reescribir sus bytes. Los controles V2 no se desactivan cambiando el modo del
-proyecto. Ver [Organic y SDD](docs/methodology.md).
+proyecto. Ver [Organic y SDD](docs/internal/methodology.md).
 
 ### Intake de solicitudes
 
@@ -375,13 +375,13 @@ artefacto reproducible distribuido con el repositorio: los originales viven
 bajo `.scopegrain/reports/`, ignorado por Git. Las cifras de la suite y del
 diagnóstico cambian con cada ejecución y no se fijan en este README; la
 última corrida local completa registrada (2026-12-29, post 0.2.1) y su
-alcance figuran en [Verificación](docs/verification.md), y los cambios de
+alcance figuran en [Verificación](docs/internal/verification.md), y los cambios de
 cada release en [CHANGELOG](CHANGELOG.md): 3603 tests reportados (3600 pass,
 1 fallo en un fixture corregido después y 2 skips de plataforma), frente a la
 cifra histórica de 1995 del carril rápido. El benchmark pareado v1 sigue bloqueado
 sin resultado empírico y el piloto externo sigue inconcluso: no hay
 participantes externos ni métricas de campo. Alcance y resultados históricos
-completos en [Verificación](docs/verification.md).
+completos en [Verificación](docs/internal/verification.md).
 
 Pilotos nativos self-run: Devin Local (2026-11-17), Antigravity App/CLI
 (2026-11-19) y OpenCode V2 (2026-11-23 contra `opencode v2.3.2`: subagentes
@@ -419,7 +419,7 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
   index and paired docs.
 - [MVP: el mínimo producto usable](docs/mvp.md) — qué está soportado de verdad,
   qué es experimental y qué no se promete.
-- [Arquitectura](docs/architecture.md)
+- [Arquitectura](docs/internal/architecture.md)
 - [Mapa de capacidades](docs/capability-map.md)
 - [Primeros pasos: tutorial de punta a punta](docs/getting-started.md)
 - [Quickstart](docs/quickstart.md)
@@ -427,25 +427,25 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 - [Onboarding y personalización](docs/onboarding.md)
 - [Flujo diario de una tarea](docs/daily-task-flow.md)
 - [Flujo de tareas y evidencias](docs/task-workflow.md)
-- [Organic, SDD y aprobaciones](docs/methodology.md)
-- [Workflows y continuidad](docs/workflows.md)
+- [Organic, SDD y aprobaciones](docs/internal/methodology.md)
+- [Workflows y continuidad](docs/internal/workflows.md)
 - [Skills manifest multi-raíz](docs/skills-manifest.md)
 - [Formatos nativos de anfitrión](docs/native-hosts.md)
 - [Servidor MCP](docs/mcp.md)
 - [Visor y API](docs/viewer.md)
 - [Seguridad y modelo de confianza](docs/security.md)
 - [Compatibilidad y fuentes oficiales](docs/compatibility.md)
-- [Migración y limitaciones conocidas](docs/migration.md)
+- [Migración y limitaciones conocidas](docs/internal/migration.md)
 - [Ciclo de vida: adopt, update, backup, restore, uninstall](docs/lifecycle.md)
 - [Recuperación explícita del journal](docs/journal-recovery.md)
-- [Capturas selectivas tipadas](docs/captures.md)
-- [Creación con ownership probado](docs/record-ownership.md)
+- [Capturas selectivas tipadas](docs/internal/captures.md)
+- [Creación con ownership probado](docs/internal/record-ownership.md)
 - [Investigaciones](docs/research.md)
-- [Revisión independiente e informes](docs/review-and-reports.md)
-- [Triaje del backlog](docs/backlog-triage.md)
-- [Distribución declarativa](docs/distribution.md)
-- [Verificación y reproducción](docs/verification.md)
+- [Revisión independiente e informes](docs/internal/review-and-reports.md)
+- [Triaje del backlog](docs/internal/backlog-triage.md)
+- [Distribución declarativa](docs/internal/distribution.md)
+- [Verificación y reproducción](docs/internal/verification.md)
 - [Informe completo del sistema](docs/system-report.md)
 - [Referencia de la superficie CLI](docs/cli-reference.md)
-- [Procedencia y atestación del catálogo](docs/provenance.md)
-- [Ecosistema instalado](docs/ecosystem.md)
+- [Procedencia y atestación del catálogo](docs/internal/provenance.md)
+- [Ecosistema instalado](docs/internal/ecosystem.md)

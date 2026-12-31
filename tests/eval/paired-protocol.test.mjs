@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Fixates the mechanical minimum of the 688 paired-benchmark protocol
-// (docs/pilots/paired-benchmark-protocol.md): a report carrying the
+// (docs/internal/pilots/paired-benchmark-protocol.md): a report carrying the
 // protocol fields validates, posture/consistency violations fail, and
 // the checked-in template (executionStatus "not-executed") is honest:
 // every metric null/unavailable, no invented numbers. Nothing here

@@ -5,8 +5,8 @@
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
 state: `develop` branch, `scopegrain@0.2.1`, catalog `507` entries (`manifest.json`
 v`0.2.6`, physically organized into the `core`, `advanced` and `experimental` tiers); the
-current test-suite figure is recorded in [verification](verification.md) (it changes with
-every run).
+current test-suite figure is recorded in [verification](../internal/en/verification.md) (it
+changes with every run).
 <!-- /GENERATED:reference-state -->
 
 > English translation. The canonical Spanish document is
@@ -429,17 +429,17 @@ explicitly.
 9. ~~**Plan wave persistence & viewer**~~: resolved (2026-11-22) — `plan run --apply` persists atomic checkpoints under `<state>/plan-runs/<key>.json`, surfaced in `/api/plans/:key` and `PlansView`; `/api/sessions/:id` and `SessionsView` surface `resumeContext`.
 10. **External product validation**: still open — the paired benchmark v1 has
     **30 scenarios (60 runs)** across three classes, with a pre-registered
-    protocol in `docs/pilots/validation-criteria.md` (falsifiable hypothesis,
+    protocol in `docs/internal/pilots/validation-criteria.md` (falsifiable hypothesis,
     thresholds and analysis plan fixed before seeing data), but its real
     execution stays blocked with no results (missing API credential and
     unconfirmed CLI spend); the external pilot package exists under
-    `docs/pilots/`, but there are no external participants or field metrics.
+    `docs/internal/pilots/`, but there are no external participants or field metrics.
     There is no evidence that Scopegrain improves outputs, productivity or
     outcomes.
 
 ## 12. Requirement traceability
 
-Stable matrix of requirements (`R##` in [product contract](product-contract.md),
+Stable matrix of requirements (`R##` in [product contract](../internal/en/product-contract.md),
 `MVP-##` in [mvp](mvp.md)) and capabilities (`CAP-##`). `scripts/check-requirements.mjs`
 fails if a document cites an unknown ID, if a requirement is orphaned (no
 EN/ES pair or no row) or if a capability declared `present` has no associated
