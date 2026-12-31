@@ -28,6 +28,7 @@ const KNOWN_MCP_FIXTURES = [
   ['chrome_devtools_', 'chrome_devtools_take_screenshot'],
   ['vantadb_', 'vantadb_memory_search'],
   ['graphify_', 'graphify_query'],
+  ['opencode_', 'opencode_session_create'],
 ];
 
 test('mcp classifier: each known prefix and codesearch map to host', () => {
@@ -63,7 +64,7 @@ test('mcp tools: generated OpenCode artifacts embed the classifier prefixes', ()
     for (const content of [plugin, bridge]) {
       assert.match(content, /function classifyHookTool/);
       for (const prefix of ['scopegrain_', 'codegraph_', 'playwright_',
-        'chrome_devtools_', 'vantadb_', 'graphify_']) {
+        'chrome_devtools_', 'vantadb_', 'graphify_', 'opencode_']) {
         assert.ok(content.includes(prefix),
           `generated artifact must carry prefix ${prefix}`);
       }

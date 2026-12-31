@@ -344,7 +344,7 @@ export function classifyHookTool(toolName) {
   // arbitrary name still falls to 'other' and fails closed.
   const hostToolPrefixes = [
     'scopegrain_', 'codegraph_', 'playwright_', 'chrome_devtools_',
-    'vantadb_', 'graphify_',
+    'vantadb_', 'graphify_', 'opencode_',
   ];
   const tool = String(toolName ?? '').toLowerCase().trim();
   if (tool === '') return 'other';
