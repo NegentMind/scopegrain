@@ -2900,8 +2900,11 @@ export function runDoctor(ctx, opts = {}) {
         parts.push(`${hygiene.unexpected.length} non-generated/extra file(s) `
           + `under host roots: ${hygiene.unexpected.slice(0, 5).join(', ')}`);
       }
+      // Extras under host roots can be owner-curated files from older
+      // activations; keep them actionable as warnings so doctor never blocks
+      // a working project, while still surfacing personal-path leaks.
       push('host-roots', false, parts.join(' | '),
-        { ...(personal ? {} : { severity: 'warning' }),
+        { severity: 'warning',
           roots: hygiene.roots,
           filesScanned: hygiene.filesScanned,
           unexpected: hygiene.unexpected.slice(0, 50),

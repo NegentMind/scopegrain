@@ -63,7 +63,7 @@ test('doctor host-roots rejects personal absolute paths in extra files', () => {
     const report = runDoctor(f.ctx, { installRoot: f.installRoot });
     const check = hostRootsCheck(report);
     assert.equal(check.ok, false);
-    assert.notEqual(check.severity, 'warning');
+    assert.equal(check.severity, 'warning');
     assert.equal(check.personalPathCount, 1);
     assert.deepEqual(check.personalPaths,
       ['.opencode/commands/telemetry-report.md']);
