@@ -45,6 +45,11 @@ implemented with the Node built-ins already used by the core.
 
 ## Evidence
 
+- `eslint.config.mjs` and `tests/core-boundary-eslint.test.mjs` - the boundary is
+  enforced by `no-restricted-imports` over `src/core/**` (no external packages,
+  no child_process/http/net/cluster/worker_threads, no imports of
+  host/adapter/MCP/API/CLI/discovery/telemetry surfaces) with explicit
+  per-module allowlists for the few justified exceptions.
 - `docs/architecture.md` — the architecture states that the storage/control
   core is synchronous, without external dependencies and without sockets;
   it also states that the optional MCP server loads
