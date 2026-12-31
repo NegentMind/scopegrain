@@ -1235,7 +1235,19 @@ if (isMainEntry) {
         // commands without a statically resolvable target fail closed
         // instead of degrading to the action-only exec gate. Reads and
         // common test commands have no write targets and stay unchanged.
-        const scan = extractCommandWritePaths(payloadCommands(payload));
+        // OpenCode v2.7 permission.evaluate events carry the shell command in
+        // `resources` (observed real shape: { action: "shell",
+        // resources: ["Set-Content outside.txt bad"], effect }) with no
+        // `command`, `input` or `tool` field; use those resource strings when
+        // no explicit command field is present so shell scope extraction
+        // applies on the real permission path too.
+        const commands = payloadCommands(payload);
+        if (commands.length === 0 && Array.isArray(payload?.resources)) {
+          for (const r of payload.resources) {
+            if (typeof r === 'string' && r.trim() !== '') commands.push(r);
+          }
+        }
+        const scan = extractCommandWritePaths(commands);
         if (scan.unresolved.length > 0) {
           result = {
             kind: 'error',
