@@ -34,6 +34,11 @@ const HEADERS = {
       + '`scopegrain task doc`. Do not edit by hand.',
     derivedPlanNotice: 'Derived from the plan JSON record and member task records; '
       + 'regenerate with `scopegrain plan doc`. Do not edit by hand.',
+    snapshotNotice: (state, revision, generatedAt) =>
+      `Snapshot of the task JSON record: snapshotState ${state}, `
+      + `snapshotRevision ${revision}, generatedAt ${generatedAt}. The JSON `
+      + 'record is the only source of truth; regenerate with '
+      + '`scopegrain task doc` instead of editing by hand.',
   },
   es: {
     contract: 'Contrato',
@@ -52,6 +57,11 @@ const HEADERS = {
       + '`scopegrain task doc`. No editar a mano.',
     derivedPlanNotice: 'Derivado del registro JSON del plan y de los registros de '
       + 'tareas miembro; regenera con `scopegrain plan doc`. No editar a mano.',
+    snapshotNotice: (state, revision, generatedAt) =>
+      `Snapshot del registro JSON de la tarea: snapshotState ${state}, `
+      + `snapshotRevision ${revision}, generatedAt ${generatedAt}. El registro `
+      + 'JSON es la unica fuente de verdad; regenera con '
+      + '`scopegrain task doc` en vez de editar a mano.',
   },
 };
 
@@ -59,15 +69,22 @@ function list(lines, items, fmt) {
   for (const it of items ?? []) lines.push(`- ${fmt(it)}`);
 }
 
-export function renderTaskDoc(task, locale = 'en') {
+export function renderTaskDoc(task, locale = 'en',
+    { generatedAt = new Date().toISOString() } = {}) {
   const H = HEADERS[locale] ?? HEADERS.en;
   const L = [];
   L.push('---');
   L.push(`kind: task`);
   L.push(`id: "${task.id}"`);
   L.push(`title: ${JSON.stringify(task.title)}`);
-  L.push(`state: ${task.state}`);
-  L.push(`revision: ${task.revision}`);
+  // Snapshot fields, never live state: the JSON record is the only source of
+  // truth. snapshotState/snapshotRevision name what this projected snapshot
+  // observed; sourceRevision pins the JSON revision it was derived from;
+  // generatedAt records when this snapshot was rendered.
+  L.push(`snapshotState: ${task.state}`);
+  L.push(`snapshotRevision: ${task.revision}`);
+  L.push(`sourceRevision: ${task.revision}`);
+  L.push(`generatedAt: "${generatedAt}"`);
   L.push(`schemaVersion: ${task.schemaVersion}`);
   for (const [k, v] of [['backlog', task.backlog], ['type', task.type],
       ['priority', task.priority], ['severity', task.severity],
@@ -94,6 +111,8 @@ export function renderTaskDoc(task, locale = 'en') {
   L.push('---');
   L.push('');
   L.push(`# ${task.title}`);
+  L.push('');
+  L.push(`> ${H.snapshotNotice(task.state, task.revision, generatedAt)}`);
   L.push('');
   L.push(`## ${H.contract}`);
   L.push('');
@@ -309,14 +328,52 @@ export function taskDocPath(ctx, taskId) {
   return path.join(tasksDirAbs(ctx), `${taskId}.md`);
 }
 
+const GENERATED_AT_RE = /^---\r?\n[\s\S]*?^generatedAt: "([^"]+)"$/m;
+
+// True when an existing derived document matches the current task record
+// (the generatedAt stamp of the existing snapshot is preserved for the
+// comparison; a document without the snapshot stamp is stale).
+export function taskDocMatches(docText, task, locale = 'en') {
+  if (typeof docText !== 'string') return false;
+  const match = GENERATED_AT_RE.exec(docText);
+  if (!match) return false;
+  return docText === renderTaskDoc(task, locale, { generatedAt: match[1] });
+}
+
+// Render the document a caller should compare against `prior`: when the
+// existing snapshot already matches, keep its generatedAt so previews and
+// idempotent writes do not churn the timestamp.
+export function taskDocContentFor(task, locale = 'en', prior = null) {
+  if (typeof prior === 'string') {
+    const match = GENERATED_AT_RE.exec(prior);
+    if (match) {
+      const same = renderTaskDoc(task, locale, { generatedAt: match[1] });
+      if (same === prior) return same;
+    }
+  }
+  return renderTaskDoc(task, locale);
+}
+
 export function writeTaskDoc(ctx, taskId) {
   const task = getTask(ctx, taskId);
   const abs = taskDocPath(ctx, task.id);
-  const content = renderTaskDoc(task, ctx.config?.locale);
   let prior = null;
   try { prior = fs.readFileSync(abs, 'utf8'); } catch { /* absent */ }
+  const content = taskDocContentFor(task, ctx.config?.locale, prior);
   if (prior === content) return { path: abs, taskId: task.id, changed: false };
   mkdirpSync(path.dirname(abs));
   fs.writeFileSync(abs, content, 'utf8');
   return { path: abs, taskId: task.id, changed: true };
+}
+
+// Best-effort refresh for already-existing derived documents. Mutations stay
+// committed and authoritative even if the Markdown projection cannot be
+// rewritten; a missing .md is never created as a side effect of a mutation
+// (task create/task doc own creation).
+export function refreshTaskDocIfPresent(ctx, taskId) {
+  const abs = taskDocPath(ctx, taskId);
+  if (!fs.existsSync(abs)) {
+    return { path: abs, taskId, changed: false, skipped: true };
+  }
+  return writeTaskDoc(ctx, taskId);
 }

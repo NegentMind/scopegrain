@@ -13,8 +13,8 @@ import { applyPlan } from '../src/core/bootstrap.mjs';
 import { describeApprovalTarget, getApproval } from '../src/core/approvals.mjs';
 import {
   assessment, approve, approveFormal, approvalTarget, formalFixture,
-  lightFixture, outcome, reanswer, saveApproval, savePlan, saveTask, seedState,
-  snapshot, verification, waiver,
+  formalVerification, lightFixture, outcome, reanswer, saveApproval, savePlan,
+  saveTask, seedState, snapshot, verification, waiver,
 } from './methodology-fixtures.mjs';
 import { canonicalDigest, taskStaticProjection } from '../src/core/digests.mjs';
 import { bootstrappedCtx, cleanup } from './helpers.mjs';
@@ -38,7 +38,7 @@ function assertAllowed(f, opts) {
 }
 function acceptedFixture(options = {}) {
   const f = formalFixture(options);
-  f.task = seedState(f, f.task);
+  f.task = seedState(f, f.task, 'REVIEW', formalVerification(f));
   f.report = outcome(f);
   f.acceptOpts = { to: 'ACCEPT', outcomeEvidenceId: f.report.artifact.id };
   assertAllowed(f, f.acceptOpts);
@@ -495,7 +495,7 @@ for (const coverage of ['unknown', 'missing', 'extra', 'casefold']) {
   test(`formal ACCEPT coverage ${coverage} is compared against THIS task assignments`, () => {
     const f = formalFixture();
     try {
-      const v = verification(coverage === 'extra' ? ['S1', 'S2']
+      const v = formalVerification(f, coverage === 'extra' ? ['S1', 'S2']
         : coverage === 'unknown' ? ['S3'] : ['S1']);
       if (coverage === 'missing') delete v.coverage;
       if (coverage === 'casefold') {

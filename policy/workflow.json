@@ -28,7 +28,6 @@
     "ABANDON": ["read"]
   },
   "constraints": {
-    "note": "Runtime-enforced content guards that transition edges cannot express. Read and pinned by transition.mjs; divergence fails POLICY_INVALID. specLock (task 353): entering ACT on a task carrying the formal specId+designId pair requires the bound structured specification to have every section in specLockRequiredSections populated (methodology.mjs maps them onto spec data: purpose=outcome.statement, scope=scope[], acceptanceCriteria=requirements[].scenarios[].then, risksDependencies=constraints[] or a dependency subspec link, verification=outcome.evidencePlan) and the existing digest-bound spec approval to approve the current spec bytes (that approval is the lock; there is no stored spec_locked field and no second state machine). Tasks without the formal pair (light/manual) are unaffected.",
     "terminalDispositions": ["discarded", "cancelled"],
     "terminalDispositionTarget": "ABANDON",
     "methodologyRevalidatedTargets": ["ACT", "ACCEPT", "CLOSE"],
@@ -51,18 +50,13 @@
     "gitPush": "ask",
     "globalInterception": false,
     "hookRuntime": {
-      "note": "Runtime hook coverage (task 606, owner decision 605, corrected 605-R): installed host hook artifacts evaluate edit-class and exec-class tools by delegating ALWAYS to `task gate` / checkAction (workflow, methodology and approvals decide; a hook never authorizes by itself and never repairs code in PLAN). Reads are ungated by design; network, MCP and host UI actions stay outside even with edit+exec coverage. The workflow vocabulary has no first-class exec action, so exec delegates to task gate for both `edit` and `verify` (allowed only when at least one allows and none asks or errors). SessionStart equivalents are context-only with no permission decision; post-tool counterparts are record-only and never enforcement. Hook tiers mirror the native pilot tiers (devin/opencode/antigravity supported; claude and the rest experimental): the 640 GA target (supported OpenCode + Claude Code) is not claimed for claude until a real-session pilot supplies evidence, and per-host wired flags govern actual coverage. Timeout/kill or disabling hooks on the host means no guarantee: a hook that runs fails closed, a hook that never runs intercepts nothing, and the host's own permission posture always still applies.",
       "coverage": ["edit", "exec"],
       "reads": "ungated-by-design",
       "gateActions": {
         "edit": ["edit"],
         "exec": ["edit", "verify"]
       },
-      "supportedTierHosts": ["devin", "opencode", "antigravity"],
-      "delegation": "task gate / checkAction always decides; a hook never authorizes by itself",
-      "sessionStart": "context-only where declared; no permission decision",
-      "postTool": "record-only where declared; never enforcement",
-      "degradation": "host timeout/kill or disabled hooks: no guarantee; a running hook fails closed"
+      "supportedTierHosts": ["devin", "opencode", "antigravity"]
     }
   }
 }

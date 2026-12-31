@@ -1,5 +1,9 @@
 # Dogfood del flujo diario: metricas y hallazgos (2026-12-11 a 2026-12-21)
 
+> Informe histórico (2026-12-21). Las cifras de vistas (18 vs 19) quedaron
+> superadas por ADR 0010: 18 vistas por defecto y la 19.ª GitHub/Repo
+> experimental opt-in. Se conserva el texto original como evidencia.
+
 Informe de uso real interno de Scopegrain durante el desarrollo de este
 repositorio. No es un piloto externo ni una validacion independiente de
 producto: owner y agentes de codigo usaron el harness en trabajo real de

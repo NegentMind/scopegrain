@@ -114,6 +114,13 @@ Cubre estas áreas; cada una recibe un identificador estable:
    desacuerdo silencioso sobre lo que no se está construyendo.
 7. **Criterios de éxito**: condiciones falsables y comprobables.
 8. **Preguntas abiertas**: cualquier cosa sin resolver; bloquean la aprobación.
+9. **Requisitos dependientes del tiempo**: declara el reloj autoritativo
+   (hora del evento, recepción en servidor o procesamiento local), decide si
+   el instante exacto entra o no, y especifica los escenarios de borde que
+   exijan tus límites: entrega tardía, duplicados, reordenación y ráfagas al
+   recuperar conexión (ver la referencia `testing-patterns`). En Scopegrain,
+   las fechas `until` de excepciones, los registros `verifyRun` y las ventanas
+   de sesión/presupuesto llevan reloj y deben declararlo.
 
 ### Plantilla de spec
 

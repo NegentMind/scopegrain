@@ -1,6 +1,10 @@
 <!-- translated-from: docs/dogfood-daily-flow.md @ 2026-12-21 -->
 # Daily-flow dogfood: metrics and findings (2026-12-11 to 2026-12-21)
 
+> Historical report (2026-12-21). View-count figures (18 vs 19) were
+> superseded by ADR 0010: 18 default views plus the opt-in experimental
+> 19th GitHub/Repo view. The original text is kept as evidence.
+
 Report of real internal use of Scopegrain while this repository was being
 developed. It is not an external pilot or independent product validation:
 the owner and coding agents used the harness for real work on this project.

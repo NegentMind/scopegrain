@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+// EXPERIMENTAL module (ADR 0009, task 79c53287): the Crit host adapter has
+// no production CLI/MCP/API consumer yet. It lives under src/experimental
+// so it is not mistaken for a wired core surface; `doctor` verifies that no
+// production surface imports it and that an ADR records its disposition.
+// Importing it is not a supported product surface.
+//
 // Crit host adapter for the archivable review gate (task 747; contract in
 // resources/core/references/review-gate-contract.md, task 354; empirical
 // validation in .scopegrain/research/378-crit-loop-validation/).
@@ -85,11 +91,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { err } from './errors.mjs';
+import { err } from '../core/errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, mkdirpSync, readFileLimited,
   renameSyncWithRetry, writeFileExclusive,
-} from './fsx.mjs';
+} from '../core/fsx.mjs';
 
 const HASH_RE = /^[0-9a-f]{64}$/;
 const SCOPES = new Set(['review', 'file', 'line']);

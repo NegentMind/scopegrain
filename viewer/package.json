@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.1",
   "type": "module",
-  "description": "Read-only local viewer for Scopegrain stores (viewer block G)",
+  "description": "Read-only-by-default local viewer for Scopegrain stores with governed opt-in write editors and API PUT routes (viewer block G)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",

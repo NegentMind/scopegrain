@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "core",
+  "description": "Ingeniería general; sin stack asumido ni herramienta externa. Arranca pausado (approval-first): seleccionar este perfil no ejecuta nada; los playbooks solo se ejecutan con aprobación explícita del operador o mediante un disparador de evento/programa externo registrado. Pausado y reanudado son estados declarados del plan, nunca una pausa del proceso humano.",
+  "skills": [
+    "contract-execution",
+    "independent-review",
+    "context-engineering",
+    "organic-driven-development"
+  ],
+  "rules": [
+    "safety",
+    "workflow",
+    "evidence",
+    "review",
+    "human-decisions",
+    "resource-integrity",
+    "research-escalation",
+    "methodology",
+    "clean-code"
+  ],
+  "references": [
+    "definition-of-done",
+    "task-domain"
+  ],
+  "activation": "explicit",
+  "externalServices": [],
+  "mcps": [
+    "scopegrain"
+  ],
+  "selection": {
+    "profiles": {
+      "minimal": { "profiles": ["core"] },
+      "core": { "tiers": ["core"] },
+      "full": { "tiers": ["core", "advanced", "experimental"] }
+    }
+  }
+}

@@ -71,7 +71,7 @@ test('real catalog: unknown bundle fails closed and duplicates/type errors fail'
 
 test('per-entry provenance covers every manifest entry with owner/license/sha', () => {
   const manifest = readJson('resources/manifest.json');
-  assert.equal(manifest.version, '0.2.5');
+  assert.equal(manifest.version, '0.2.6');
   const doc = loadProvenanceDoc({ installRoot: ROOT });
   assert.equal(doc.exists, true);
   assert.equal(doc.error, null);

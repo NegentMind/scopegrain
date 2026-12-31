@@ -239,8 +239,13 @@ test('doctor: stale derived task docs warn without rewriting the markdown',
       check = report.checks.find((c) => c.name === 'task-docs');
       assert.equal(check.ok, true, check.detail);
 
-      transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
       const mdAbs = taskDocPath(ctx, task.id);
+      const beforeMove = fs.readFileSync(mdAbs, 'utf8');
+      transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
+      // Force drift deterministically: the mutation itself refreshes the
+      // existing snapshot, so restore the pre-transition bytes as the stale
+      // document to diagnose without rewriting it.
+      fs.writeFileSync(mdAbs, beforeMove);
       const before = fs.readFileSync(mdAbs, 'utf8');
       report = runDoctor(ctx, { installRoot: lifecycleInstallRoot() });
       check = report.checks.find((c) => c.name === 'task-docs');
@@ -296,7 +301,10 @@ test('context packet emits the same actionable debt warnings', async () => {
       scope: [],
     });
     writeTaskDoc(ctx, task.id);
+    const mdAbs = taskDocPath(ctx, task.id);
+    const beforeMove = fs.readFileSync(mdAbs, 'utf8');
     transitionTask(ctx, { id: task.id, to: 'ACT', expectedRevision: 0 });
+    fs.writeFileSync(mdAbs, beforeMove);
 
     const packet = await assembleContextPacket(ctx, {
       noVantadb: true, structureDebounceMs: 0,
@@ -314,9 +322,9 @@ test('context packet emits the same actionable debt warnings', async () => {
       w.includes('task docs stale: 1 of 1')
       && w.includes(`scopegrain task doc --project . ${task.id} --apply`)));
     // Packet assembly stayed read-only: the derived doc still carries the
-    // old state and was not regenerated.
-    assert.match(fs.readFileSync(taskDocPath(ctx, task.id), 'utf8'),
-      /state: PLAN/);
+    // old snapshot and was not regenerated.
+    assert.match(fs.readFileSync(mdAbs, 'utf8'),
+      /snapshotState: PLAN/);
     assert.equal(getTask(ctx, task.id).state, 'ACT');
   } finally { cleanup(dir); }
 });

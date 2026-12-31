@@ -254,3 +254,10 @@ Dos tools `memory_*` adicionales operan sobre el worklog operativo local
   journal interno permanecen como la unica fuente de verdad; Scopegrain
   opera por completo sin VantaDB.
 - Windows ARM64 no tiene asset upstream todavia.
+- **Namespaces, no ACL**: la separacion entre proyectos es por namespace
+  derivado (`l1/sg-<projectHash>`), util para aislar la rehidratacion
+  automatica (`memory_search`), pero no es autenticacion ni control de acceso
+  del backend; un `--scope` global explicito o `memory_recall` siguen viendo
+  el pool compartido de la maquina. El presupuesto de contexto (ventana
+  usable, techo por defecto y compresion opt-in declarada) vive en
+  `src/core/context-packet.mjs` y no amplia la superficie VantaDB.

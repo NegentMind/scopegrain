@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "quality-baseline",
+  "estimator": "utf8-bytes/4",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.8.1",
+    "project": "Scopegrain"
+  },
+  "tests": {
+    "topLevelTestFiles": 390,
+    "evalTestFiles": 5,
+    "fixtureFiles": 4
+  },
+  "source": {
+    "modules": 229
+  },
+  "context": {
+    "bytes": 39728,
+    "estimatedTokens": 9932,
+    "wireEstimatedTokens": 9932,
+    "warnings": [
+      "journal outbox: 137 pending projection(s), oldest index 2026-12-04T20:07:40.721Z above warning threshold 100 (1% of 10000); oldest index also older than 7 day(s); decide: `scopegrain vantadb sync --project . --apply` to drain or `scopegrain journal compact --project . --retire-pending --reason TEXT --apply` to retire pending projections",
+      "structure index stale; run `scopegrain structure refresh --project . --apply`",
+      "task docs stale: 153 of 153 derived markdown doc(s) no longer match task JSON (state/revision drift); regenerate with `scopegrain task doc --project . 00071b00-64e6-419f-8a7e-dbf8ec49cd78 --apply` (and the other stale ids)"
+    ],
+    "sections": {
+      "activeTask": 1,
+      "activity": 3306,
+      "config": 7,
+      "discovery": 811,
+      "generatedAt": 7,
+      "goals": 98,
+      "goalsTruncated": 2,
+      "instructions": 8,
+      "intake": 4,
+      "locale": 1,
+      "methodology": 4,
+      "nextSteps": 1,
+      "pendingJournalError": 1,
+      "pendingJournalOperations": 1,
+      "progress": 1486,
+      "project": 16,
+      "savepoint": 1,
+      "schemaVersion": 1,
+      "sessions": 125,
+      "structure": 227,
+      "tasks": 2698,
+      "userContext": 314,
+      "vantadb": 12,
+      "warnings": 162,
+      "workspace": 12
+    },
+    "durationMs": 1468
+  },
+  "help": {
+    "bytes": 64908,
+    "estimatedTokens": 16227,
+    "estimator": "utf8-bytes/4",
+    "exitCode": 0,
+    "durationMs": 211
+  },
+  "taskList": {
+    "bytes": 6318509,
+    "estimatedTokens": 1579628,
+    "exitCode": 0,
+    "durationMs": 1199
+  },
+  "doctor": {
+    "status": "needs-attention",
+    "checks": 61,
+    "summary": {
+      "ok": 51,
+      "warnings": 10,
+      "failures": 4
+    },
+    "warnings": 14,
+    "failures": 0,
+    "bytes": 19027,
+    "exitCode": 0,
+    "durationMs": 13577
+  },
+  "outbox": {
+    "present": true,
+    "pending": 137,
+    "oldestMtime": "2026-12-04T20:07:40.721Z"
+  },
+  "coverage": {
+    "measured": false,
+    "command": "npm run test:coverage:gate",
+    "note": "Full-suite coverage gate is not run by this quick baseline; pass --coverage-report FILE from a coverage run to evaluate it."
+  },
+  "index": {
+    "estimator": "utf8-bytes/4",
+    "defaultBudgetTokens": 16000,
+    "catalogEntries": 507,
+    "profiles": [
+      {
+        "profile": "minimal",
+        "unbounded": {
+          "entries": 17,
+          "bytes": 5681,
+          "estimatedTokens": 1421,
+          "overDefaultCeiling": false
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 17,
+          "truncated": false,
+          "bytes": 5681,
+          "estimatedTokens": 1421,
+          "withinBudget": true
+        }
+      },
+      {
+        "profile": "core",
+        "unbounded": {
+          "entries": 115,
+          "bytes": 54972,
+          "estimatedTokens": 13743,
+          "overDefaultCeiling": false
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 115,
+          "truncated": false,
+          "bytes": 54972,
+          "estimatedTokens": 13743,
+          "withinBudget": true
+        }
+      },
+      {
+        "profile": "full",
+        "unbounded": {
+          "entries": 507,
+          "bytes": 251876,
+          "estimatedTokens": 62969,
+          "overDefaultCeiling": true
+        },
+        "bounded": {
+          "requestedTokens": 16000,
+          "entries": 123,
+          "truncated": true,
+          "bytes": 63421,
+          "estimatedTokens": 15856,
+          "withinBudget": true
+        }
+      }
+    ],
+    "warnings": [
+      "full: index exceeds default indexTokens=16000: 62969 estTok"
+    ],
+    "durationMs": 1327
+  },
+  "reviewEscape": {
+    "schemaVersion": 1,
+    "basis": "post-accept-rework-proxy",
+    "limitation": "No semantic defect labels exist in the record; ACCEPT -> ACT rework is a proxy for a defect that escaped review, not a defect count.",
+    "scanner": {
+      "tasksScanned": 958,
+      "accepted": 702
+    },
+    "accepted": 702,
+    "escaped": 0,
+    "escapeRate": 0,
+    "byArm": {
+      "fresh-registered": {
+        "accepted": 19,
+        "escaped": 0,
+        "escapeRate": 0,
+        "label": "schemaVersion 2 fresh review with distinct registered sessions"
+      },
+      "fresh-declared": {
+        "accepted": 621,
+        "escaped": 0,
+        "escapeRate": 0,
+        "label": "schemaVersion 1 fresh review with declared context labels"
+      },
+      "waived": {
+        "accepted": 62,
+        "escaped": 0,
+        "escapeRate": 0,
+        "label": "explicit owner waiver"
+      },
+      "same-context": {
+        "accepted": 0,
+        "escaped": 0,
+        "escapeRate": null,
+        "label": "declared same-context review (author and reviewer labels match)"
+      },
+      "absent": {
+        "accepted": 0,
+        "escaped": 0,
+        "escapeRate": null,
+        "label": "no review evidence recorded"
+      },
+      "invalid": {
+        "accepted": 0,
+        "escaped": 0,
+        "escapeRate": null,
+        "label": "unrecognized review shape"
+      }
+    }
+  },
+  "approvals": {
+    "schemaVersion": 1,
+    "source": "decisions/approvals",
+    "privacy": {
+      "aggregateOnly": true,
+      "identitiesIncluded": false,
+      "commentsIncluded": false,
+      "targetsIncluded": false
+    },
+    "coverage": {
+      "total": 52,
+      "malformed": 0,
+      "truncated": false
+    },
+    "volume": {
+      "total": 52,
+      "byStatus": {
+        "approved": 51,
+        "declined": 1
+      },
+      "byTarget": {
+        "artifact:report": 30,
+        "artifact:design": 7,
+        "plan": 2,
+        "artifact:spec": 7,
+        "task": 6
+      },
+      "answers": 52,
+      "reAnswers": 0
+    },
+    "latencyMs": {
+      "firstResponseSample": 52,
+      "firstResponseP50": 8492,
+      "firstResponseP95": 59099355,
+      "firstResponseMax": 71884921,
+      "pendingSample": 0,
+      "pendingP50": null,
+      "pendingP95": null,
+      "pendingMax": null
+    },
+    "bounds": {
+      "sourceScan": "bounded-store-listing",
+      "note": "Aggregate decision-checkpoint telemetry only; not surveillance, no per-actor timelines and no content fields."
+    }
+  },
+  "targets": [
+    {
+      "metric": "doctorMs",
+      "target": 5000,
+      "measured": 13577,
+      "met": false,
+      "note": "scopegrain doctor --project ."
+    },
+    {
+      "metric": "contextMs",
+      "target": 1000,
+      "measured": 1468,
+      "met": false,
+      "note": "in-process assembleContextPacket"
+    },
+    {
+      "metric": "taskListBytes",
+      "target": 102400,
+      "measured": 6318509,
+      "met": false,
+      "note": "scopegrain task list --project ."
+    },
+    {
+      "metric": "outboxPending",
+      "target": 0,
+      "measured": 137,
+      "met": false,
+      "note": "pending journal outbox projections"
+    },
+    {
+      "metric": "coverageMeasured",
+      "target": true,
+      "measured": false,
+      "met": false,
+      "note": "npm run test:coverage:gate"
+    }
+  ],
+  "gaps": [
+    "doctorMs",
+    "contextMs",
+    "taskListBytes",
+    "outboxPending",
+    "coverageMeasured"
+  ],
+  "totalDurationMs": 17957
+}

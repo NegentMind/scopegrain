@@ -29,7 +29,7 @@ import { createTask, getTask, taskFilePath } from '../src/core/tasks.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { bindWorkspace, prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
-  assessment, approve, fresh, outcome, saveTask, verification,
+  assessment, approve, formalVerification, fresh, outcome, saveTask,
 } from './methodology-fixtures.mjs';
 import {
   bootstrappedMiniCtx, cleanup, readJson, writeJson,
@@ -221,7 +221,7 @@ function seedReviewAfterMigration(f) {
     ...current,
     state: 'REVIEW',
     revision,
-    verification: verification(['S1']),
+    verification: formalVerification(f, ['S1']),
     review: fresh(current),
     updatedAt: events.at(-1).at,
     history: [...current.history, ...events],

@@ -19,6 +19,9 @@ import {
   configRel, resolveInside, resolveOperationalForContext,
 } from '../../core/paths.mjs';
 import { getTask, listTasks } from '../../core/tasks.mjs';
+import {
+  archiveLayout, getArchivedTaskInfo,
+} from '../../core/archive.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
 import {
   readStructureIndex, structureGraphDeclaration, structureIndexRel,
@@ -734,6 +737,11 @@ export function createApiQueries(ctx, options = {}) {
         locale: ctx.config.locale,
         hosts: ctx.config.hosts,
         paths: ctx.config.paths,
+        // Experimental opt-ins the viewer needs to decide hidden views.
+        // Closed flags, default false; the project file stays authoritative.
+        experimental: {
+          viewer: { repo: ctx.config.experimental?.viewer?.repo === true },
+        },
       },
       workspace: ws && {
         workspaceId: ws.workspaceId,
@@ -830,20 +838,44 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function task(id) {
-    return { task: taskDetail(getTask(ctx, requireUuid(id, 'task id'))) };
+    const uuid = requireUuid(id, 'task id');
+    try {
+      return { task: taskDetail(getTask(ctx, uuid)) };
+    } catch (e) {
+      if (!e || e.code !== 'TASK_NOT_FOUND') throw e;
+      const { task: archivedTask, entry } = getArchivedTaskInfo(ctx, uuid);
+      return {
+        task: taskDetail(archivedTask),
+        archived: true,
+        archivedAt: entry?.archivedAt ?? null,
+      };
+    }
   }
 
   // Rendered task document (<tasksDir>/<uuid>.md) produced by `task doc`.
   // Read-only bounded file fetch - null doc when the task file does not
-  // exist yet (the JSON record stays authoritative).
+  // exist yet (the JSON record stays authoritative). Archived tasks read
+  // their document from the archive store instead.
   function taskDoc(id) {
     const uuid = requireUuid(id, 'task id');
-    getTask(ctx, uuid); // 404s on missing/malformed records first
-    const dir = resolveInside(ctx.projectRoot,
-      ctx.config.paths.tasks, 'paths.tasks');
+    let archived = false;
+    try {
+      getTask(ctx, uuid); // 404s on missing/malformed records first
+    } catch (e) {
+      if (!e || e.code !== 'TASK_NOT_FOUND') throw e;
+      getArchivedTaskInfo(ctx, uuid);
+      archived = true;
+    }
+    const dir = archived
+      ? resolveInside(ctx.projectRoot,
+        archiveLayout(ctx).archiveTasksRel, 'archive tasks')
+      : resolveInside(ctx.projectRoot,
+        ctx.config.paths.tasks, 'paths.tasks');
     const file = resolveInside(dir, `${uuid}.md`, 'task doc');
     const st = lstatOrNull(file);
-    if (!st) return { id: uuid, doc: null };
+    if (!st) {
+      return { id: uuid, doc: null, ...(archived ? { archived: true } : {}) };
+    }
     if (st.isSymbolicLink() || !st.isFile()) {
       throw err('SYMLINK_REJECTED', `task doc may not be a link: ${uuid}`);
     }
@@ -856,6 +888,7 @@ export function createApiQueries(ctx, options = {}) {
       docTruncated: cut.truncated || limited.exceeded || null,
       bytes: st.size,
       updatedAt: st.mtime.toISOString(),
+      ...(archived ? { archived: true } : {}),
     };
   }
 

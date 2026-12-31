@@ -21,7 +21,7 @@ import {
   readStructureIndex, storedStructureStatus, structureStatus,
 } from '../discovery/structure.mjs';
 import { personalPacketBlock } from './personal-policy.mjs';
-import { renderTaskDoc } from './taskdoc.mjs';
+import { taskDocMatches } from './taskdoc.mjs';
 import { estimateJson, estimateTokens, TOKEN_ESTIMATOR }
   from './tokens.mjs';
 
@@ -88,8 +88,7 @@ export function inspectTaskDocs(ctx, tasks, locale) {
       out.stale.push(task.id);
       continue;
     }
-    const expected = renderTaskDoc(task, locale);
-    if (text !== expected) out.stale.push(task.id);
+    if (!taskDocMatches(text, task, locale)) out.stale.push(task.id);
   }
   return out;
 }
@@ -166,12 +165,87 @@ const DEFAULT_STRUCTURE_DEBOUNCE_MS = 30_000;
 const TASKS_READY_CAP = 25;
 const TASKS_BLOCKED_CAP = 20;
 
+// Usable-context budget: a host's usable working budget is not the raw
+// context window. Reserve output/host overhead first, then take a declared
+// fraction of what remains. Pure and fail-closed (INVALID_ARGS); only
+// invoked when a caller explicitly declares `contextWindowTokens`.
+export function usableTokenBudget({
+  contextWindowTokens, reserveTokens = 2048, ratio = 0.6,
+} = {}) {
+  if (!Number.isSafeInteger(contextWindowTokens) || contextWindowTokens <= 0) {
+    throw err('INVALID_ARGS',
+      'contextWindowTokens must be a positive integer');
+  }
+  if (!Number.isSafeInteger(reserveTokens) || reserveTokens < 0) {
+    throw err('INVALID_ARGS',
+      'reserveTokens must be a non-negative integer');
+  }
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio)
+      || ratio <= 0 || ratio > 1) {
+    throw err('INVALID_ARGS', 'ratio must be a number in (0, 1]');
+  }
+  if (reserveTokens >= contextWindowTokens) {
+    throw err('INVALID_ARGS',
+      'reserveTokens must leave room inside contextWindowTokens');
+  }
+  const available = contextWindowTokens - reserveTokens;
+  return Math.max(1, Math.floor(available * ratio));
+}
+
+// Opt-in deterministic compression for a worklog tail: keep the first and
+// last entries plus evenly spaced interior samples. Lossy by design and
+// always declared in the returned `compressed` block; never applied unless
+// the caller passes `compress: true`.
+export function compressLogEntries(entries, maxEntries = 6) {
+  if (!Array.isArray(entries)) return { entries, compressed: null };
+  if (!Number.isSafeInteger(maxEntries) || maxEntries < 2) {
+    throw err('INVALID_ARGS', 'maxEntries must be an integer >= 2');
+  }
+  if (entries.length <= maxEntries) return { entries, compressed: null };
+  const picked = [];
+  const last = entries.length - 1;
+  for (let i = 0; i < maxEntries; i += 1) {
+    const index = Math.round((i * last) / (maxEntries - 1));
+    if (picked.at(-1) !== index) picked.push(index);
+  }
+  return {
+    entries: picked.map((index) => entries[index]),
+    compressed: {
+      strategy: 'evenly-spaced-head-tail',
+      read: entries.length,
+      kept: picked.length,
+      maxEntries,
+    },
+  };
+}
+
 // opts: { tail?: number, timeoutMs?: number, noVantadb?: boolean,
 //   noStructure?: boolean, structureDebounceMs?: number,
 //   explain?: boolean, fields?: string, compact?: boolean,
-//   tokenBudget?: number,
+//   tokenBudget?: number, contextWindowTokens?: number,
+//   reserveTokens?: number, budgetRatio?: number, compress?: boolean,
 //   catalogBudget?: { profile?: string, with?: string[], tokens?: number } }
 export async function assembleContextPacket(ctx, opts = {}) {
+  // Resolve the effective packet budget once: explicit tokenBudget wins;
+  // otherwise a declared context window derives a usable budget. Both rules
+  // fail closed on malformed inputs before any section is assembled.
+  let effectiveTokenBudget = opts.tokenBudget;
+  let usableContext = null;
+  if (opts.contextWindowTokens !== undefined) {
+    const reserveTokens = opts.reserveTokens ?? 2048;
+    const budgetRatio = opts.budgetRatio ?? 0.6;
+    const fitted = usableTokenBudget({
+      contextWindowTokens: opts.contextWindowTokens,
+      reserveTokens, ratio: budgetRatio,
+    });
+    usableContext = {
+      contextWindowTokens: opts.contextWindowTokens,
+      reserveTokens,
+      ratio: budgetRatio,
+      usableTokens: fitted,
+    };
+    if (effectiveTokenBudget === undefined) effectiveTokenBudget = fitted;
+  }
   const noVantadb = opts.noVantadb === true;
   const noStructure = opts.noStructure === true;
   const structureDebounceMs = opts.structureDebounceMs === undefined
@@ -484,9 +558,12 @@ export async function assembleContextPacket(ctx, opts = {}) {
     progress: (() => {
       try {
         const log = readWorklog(ctx, 'progress', { tail });
-        return log.truncated
+        const base = log.truncated
           ? { truncated: true, entries: log.entries }
           : { truncated: false, entries: log.entries };
+        if (opts.compress !== true) return base;
+        const { entries, compressed } = compressLogEntries(base.entries);
+        return compressed === null ? base : { ...base, entries, compressed };
       } catch (e) {
         return { truncated: false, entries: [],
           error: { code: e.code ?? 'INTERNAL',
@@ -498,9 +575,12 @@ export async function assembleContextPacket(ctx, opts = {}) {
     activity: (() => {
       try {
         const log = readWorklog(ctx, 'activity', { tail });
-        return log.truncated
+        const base = log.truncated
           ? { truncated: true, entries: log.entries }
           : { truncated: false, entries: log.entries };
+        if (opts.compress !== true) return base;
+        const { entries, compressed } = compressLogEntries(base.entries);
+        return compressed === null ? base : { ...base, entries, compressed };
       } catch (e) {
         return { truncated: false, entries: [],
           error: { code: e.code ?? 'INTERNAL',
@@ -634,8 +714,8 @@ export async function assembleContextPacket(ctx, opts = {}) {
           // One budget number across the packet: an explicit request wins,
           // then the shared --token-budget opt-in (306), then the advisory
           // packetBudgetTokens ceiling from policy.
-          const shared = Number.isInteger(opts.tokenBudget)
-              && opts.tokenBudget > 0 ? opts.tokenBudget : undefined;
+          const shared = Number.isInteger(effectiveTokenBudget)
+              && effectiveTokenBudget > 0 ? effectiveTokenBudget : undefined;
           const tokens = req.tokens ?? shared
             ?? loadLimits().packetBudgetTokens;
           const sel = resolveEccSelection(catalog, {
@@ -718,21 +798,27 @@ export async function assembleContextPacket(ctx, opts = {}) {
         + ' (state/revision drift); regenerate with `scopegrain task doc'
         + ' --project . ' + first + ' --apply` (and the other stale ids)');
   }
-  // Adaptive trim (opt-in via tokenBudget): shed the lowest-value payload
-  // until the rough estimate fits, then the block below reports the exact
-  // result. Sections are dropped in ascending value: shared-memory
-  // rehydration, the opt-in catalog summary (per-kind rows first, then the
-  // whole section), worklog tails, then session records. Every drop is
-  // declared in the packet, never silent; what cannot be dropped (tasks,
-  // workspace identity) stays and is reported as over budget.
-  if (Number.isInteger(opts.tokenBudget) && opts.tokenBudget > 0) {
-    packet.budget = { requestedTokens: opts.tokenBudget };
+  // Adaptive trim (opt-in via tokenBudget, or derived from a declared usable
+  // context window): shed the lowest-value payload until the rough estimate
+  // fits, then the block below reports the exact result. Sections are
+  // dropped in ascending value: shared-memory rehydration, the opt-in
+  // catalog summary (per-kind rows first, then the whole section), worklog
+  // tails, then session records. Every drop is declared in the packet, never
+  // silent; what cannot be dropped (tasks, workspace identity) stays and is
+  // reported as over budget. An explicit tokenBudget always wins over the
+  // window-derived figure; both are reported when a window is declared.
+  if (Number.isInteger(effectiveTokenBudget) && effectiveTokenBudget > 0) {
+    packet.budget = { requestedTokens: effectiveTokenBudget };
+    if (usableContext !== null) {
+      packet.budget.usableContext = usableContext;
+      packet.budget.derivedFromUsableContext = opts.tokenBudget === undefined;
+    }
     // P-06: track the serialized size incrementally. Section-level drops
     // (a handful) re-estimate; per-entry pops subtract the exact JSON
     // contribution of the removed item (comma + JSON.stringify(item))
     // instead of re-serializing the whole packet for every pop.
     let current = estimateJson(packet);
-    const over = () => current.estimatedTokens > opts.tokenBudget;
+    const over = () => current.estimatedTokens > effectiveTokenBudget;
     const resync = () => { current = estimateJson(packet); };
     if (over() && packet.vantadb) {
       packet.vantadb = { enrolled: packet.vantadb.enrolled ?? null,

@@ -56,7 +56,10 @@ test('renderTaskDoc covers contract, deps, steps and history sections', () => {
     assert.match(md, /# A/);
     assert.match(md, /## Contract/);
     assert.match(md, /## History/);
-    assert.match(md, /state: PLAN/);
+    assert.match(md, /snapshotState: PLAN/);
+    assert.match(md, /snapshotRevision: 0/);
+    assert.match(md, /sourceRevision: 0/);
+    assert.match(md, /generatedAt: "/);
   } finally { cleanup(dir); }
 });
 
@@ -139,8 +142,10 @@ test('context assembles the session-start packet read-only', async () => {
     assert.ok(Array.isArray(out.progress.entries));
     assert.ok(Array.isArray(out.goals));
     // Advisory tokenEstimate: every assembled section plus a packet
-    // total over the JSON without the tokenEstimate key itself.
-    const { tokenEstimate, mcpParity, ...rest } = out;
+    // total over the JSON without the tokenEstimate key itself. The CLI
+    // fallback adds mcpParity and hostGates outside the assembled packet.
+    const { tokenEstimate, mcpParity, hostGates, ...rest } = out;
+    assert.equal(hostGates.opencode.status, 'not-installed');
     assert.equal(mcpParity.profile, 'full');
     assert.equal(tokenEstimate.estimator, TOKEN_ESTIMATOR);
     assert.ok(Number.isInteger(tokenEstimate.total)

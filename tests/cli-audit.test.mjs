@@ -255,10 +255,14 @@ test('task doc previews the render diff; --apply writes the markdown', async () 
     assert.equal(dry.output.plan.path, docAbs);
     assert.equal(dry.output.plan.changed, false);
 
-    // Moving the task makes the stored document stale again.
+    // The transition refreshes an existing derived document safely; a
+    // manually drifted snapshot still shows up as stale in the explicit verb.
+    const beforeMove = fs.readFileSync(docAbs, 'utf8');
     const moved = await call(['task', 'transition', '--project', dir, id,
       'ACT', '--revision', '0', '--apply']);
     assert.equal(moved.code, 0, JSON.stringify(moved.output));
+    assert.match(fs.readFileSync(docAbs, 'utf8'), /snapshotState: ACT/);
+    fs.writeFileSync(docAbs, beforeMove);
     const stale = await call(['task', 'doc', '--project', dir, id]);
     assert.equal(stale.output.plan.changed, true);
 
@@ -268,7 +272,7 @@ test('task doc previews the render diff; --apply writes the markdown', async () 
     assert.equal(applied.output.taskId, id);
     assert.equal(applied.output.changed, true);
     assert.ok(fs.existsSync(docAbs));
-    assert.match(fs.readFileSync(docAbs, 'utf8'), /state: ACT/);
+    assert.match(fs.readFileSync(docAbs, 'utf8'), /snapshotState: ACT/);
 
     // Re-rendering an unchanged record reports changed:false in preview.
     const again = await call(['task', 'doc', '--project', dir, id]);

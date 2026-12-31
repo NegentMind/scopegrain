@@ -1,4 +1,4 @@
-<!-- translated-from: docs/methodology.md @ 2026-12-29 -->
+<!-- translated-from: docs/methodology.md @ 2026-12-31 -->
 # Organic and SDD
 
 > English translation. The canonical Spanish document is
@@ -154,6 +154,22 @@ authorization for network, installations, publication or destructive
 effects. A V2 task with empty scope may enter ACT, but does not receive
 `edit` in `checkAction` or in the workflow package.
 
+### Approvals as decision checkpoints
+
+Approvals are treated as decision checkpoints, not as a per-action form: each
+checkpoint declares owner (the answering actor or the delegating owner),
+evidence (digest-bound target: task, plan or artifact, with its scope) and
+declared confidence in the question. The current record adds no schema field;
+the UX/CLI/viewer proposal shows summary, evidence and confidence before
+answering (in the CLI, a read-only summary over `approvalTelemetry`; in the
+viewer, the Approvals view shows the checkpoint with target/digest and
+aggregate latency, without per-person history). `approvalTelemetry`
+(`src/core/approval-telemetry.mjs`) is local,
+read-only and aggregate: it counts volume by status and target kind, and
+first-response and pending latency; it copies no actors or comments and is not
+surveillance. Its limits: no authenticated human signatures and no per-person
+fatigue metric.
+
 ## Evidence and report
 
 `verification` keeps `checks` and may include `coverage` and
@@ -178,6 +194,23 @@ Returning to ACT clears verification and review. Attaching a new
 verification invalidates the previous review unless another is supplied
 explicitly in the same call. Including `outcomeEvidenceId` inside a new
 verification at ACCEPT does not avoid this rule either.
+
+### Review independence and defect escape
+
+Independent review requires a context, session or model distinct from the
+author; the `schemaVersion: 2` record resolves two distinct registered
+sessions, and any `fresh` path with declared labels or `waived` is classified
+as a declared attestation, not authenticated identity. Defect escape is
+measured with the recorded `ACCEPT -> ACT` proxy (post-accept rework):
+`defectEscapeReport` (`src/core/review-escape.mjs`) publishes accepted
+population, escapes and rate per arm (`fresh-registered`, `fresh-declared`,
+`waived`, `same-context`, `absent`, `invalid`). There are no semantic defect
+labels in the record: the proxy is not a defect count, and evidence
+identifiers remain declarations. High-risk work additionally requires an
+explicit human signature in the review (not just a second agent or label) and
+self-review is never the only gate; an owner waiver is a declared state, not
+an approved review. Fixtures comparing with and without independent review
+use `compareReviewArms` over labelled observations, never invented figures.
 
 ### Operational order for a formal ACCEPT
 
@@ -219,6 +252,19 @@ do not replace the installed runtime's policies nor update silently.
 There is no re-evaluation operation for blocked drafts: records must
 not be covertly edited to make them pass. It may be necessary to create
 an explicit new record and keep the previous one as history.
+
+### Context and memory budget
+
+The session packet supports a budget derived from the usable window
+(`usableTokenBudget`: declared window minus reserve, multiplied by a
+fraction) and a default advisory ceiling (`packetBudgetTokens=16000`);
+worklog-tail compression is opt-in (`compress: true`), deterministic and
+declares entries read and kept. The catalog index uses the same default
+ceiling and declares truncation or a warning when exceeded. VantaDB
+rehydration and projections use namespaces derived from project identity;
+namespace isolation is not an authenticated ACL, and VantaDB remains
+optional and frozen outside the stable surface. Full limits in
+[VantaDB as the memory backend](vantadb.md).
 
 ## Single planner, verification and subagents
 

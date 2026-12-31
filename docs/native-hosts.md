@@ -27,6 +27,13 @@ Nada de los hosts de legado se promete como soportado. OpenCode V2 tiene piloto
 self-run 2026-11-23 (`opencode v2.3.2`) y revalidacion 2026-12-29 contra
 `opencode v2.6.7` en un proyecto real (VantaDB).
 
+**Alcance de plataforma:** toda la evidencia de piloto de OpenCode es de
+Windows (self-run, una maquina y un proyecto); no existe evidencia registrada
+de Linux ni de macOS. El claim de tier `supported` queda acotado a Windows
+mientras no haya un piloto registrado fuera de Windows; no se afirma paridad
+ni soporte en Linux/macOS y los hooks/permisos en esas plataformas siguen
+pendientes de evidencia viva.
+
 ## Estado
 
 Los formatos documentados y las pruebas locales con fixtures no son
@@ -464,9 +471,45 @@ proyecto VantaDB (ignorado por Git) y se resume en `docs/verification.md`.
 Limites: self-run, Windows, un solo proyecto; no revalido el registro de
 hooks/plugin, la mutabilidad de `event`, el bloqueo cuando `setup()` lanza, ni
 la denegacion viva de la lista ampliada `readOnlyMcpDeny`. `opencode v2.7.0`
-esta instalado en la maquina de mantenimiento pero no esta validado; un smoke
-vivo de hooks y permisos en `v2.6.7`/`v2.7.0` y fuera de Windows sigue
-pendiente. Esta tarea no ejecuto una nueva sesion viva.
+se valido localmente el 2026-12-31 sin red ni modelo con
+`scripts/opencode-smoke.mjs` (ver el smoke local abajo); el disparo real de
+hooks/permisos dentro de una sesion con modelo en `v2.6.7`/`v2.7.0` y fuera
+de Windows sigue pendiente.
+
+### Smoke local 2026-12-31 con `opencode v2.7.0` (sin red/modelo)
+
+Reproducible con `node scripts/opencode-smoke.mjs --project .` (JSON en
+stdout, exit 0 si todo lo ejercitado pasa). Ejecutado en este repositorio:
+
+- **Fusion de configuracion**: en un fixture temporal con
+  `.opencode/opencode.json` (`smoke-project-json`) y `opencode.jsonc`
+  (`smoke-root-jsonc`), `opencode debug config` cargo ambas fuentes y
+  `opencode mcp list` listo ambos servidores (`disabled`). En el proyecto
+  real, `opencode debug config` cargo `opencode.jsonc` raiz y el directorio
+  `.opencode`; los servidores MCP fusionados incluyen `scopegrain`.
+- **MCP conectado**: `opencode mcp list` mostro `✓ scopegrain connected`
+  (arranque local stdio, sin red).
+- **Agentes y permisos read-only**: `opencode debug agents` resolvio 22
+  agentes (15 `scopegrain-*`); los 7 agentes de solo lectura de
+  `readOnlyAgentIds` resolvieron `mode: subagent` con las 30 acciones
+  `readOnlyMcpDeny` mas `edit`/`shell`/`subagent` como reglas efectivas
+  `deny` (0 faltantes, 0 obsoletos).
+- **MCP core y descubrimiento progresivo**: handshake real por stdio con
+  `--tools core` anuncio el subconjunto core (26 tools anunciadas);
+  `scopegrain_find_tool` con
+  `{name:"scopegrain_metrics",activate:true}` activo la tool, el cliente
+  recibio `notifications/tools/list_changed` (`tools.listChanged: true`) y
+  `tools/list` paso a 27 tools.
+- **Gate**: la proyeccion curada del repo no instala
+  `.opencode/plugins/scopegrain-gate.js` ni
+  `.opencode/scopegrain-gate-bridge.mjs`, asi que doctor (`opencode-gate`) y
+  `context` (`hostGates.opencode`) reportan `installed: false`,
+  `status: "not-installed"` (opcional, no bloquea doctor).
+- **Limite honesto**: `permission.evaluate` y `execute.before` no se
+  dispararon en vivo porque requieren un turno de modelo (sin red/modelo en
+  este smoke); su contrato esta cubierto por los tests de fixture
+  `opencode-gate-bypass-1fdebdcd.test.mjs` y `gate-channel.test.mjs`. La
+  evidencia `v2.6.7` con modelo sigue siendo el self-run 2026-12-29.
 
 ### Alcance del rol de solo lectura en OpenCode V2
 
@@ -701,8 +744,11 @@ del proyecto:
   `--refresh-existing` en esta porcion; no se regeneran raices de host
   automaticamente. El operador debe revisar el conflicto, retirar/renombrar
   los archivos generados obsoletos (o aislar el subconjunto con `--entry`)
-  y re-ejecutar `host activate --host opencode --apply`; no hay un
-  check de frescura en `doctor` para raices host. `tests/security-wave-readonly-mcp.test.mjs`
+  y re-ejecutar `host activate --host opencode --apply`. `doctor` si expone
+  la frescura en `opencode-readonly-agents` (nombra agentes obsoletos y sus
+  acciones `deny` faltantes) y el estado del gate en `opencode-gate`;
+  `context.hostGates.opencode` repite el estado del gate. Ninguno de los dos
+  escribe ni regenera. `tests/security-wave-readonly-mcp.test.mjs`
   comprueba que los agentes renderizados y aplicados en un proyecto temporal
   si incluyen las 30 reglas `scopegrain_*`.
 - `surface` selecciona un id de variante (p. ej. `app-cli`, `ide`) o una
@@ -1370,6 +1416,20 @@ aplicado bajo `.opencode/agents/scopegrain-<rol>.md` conserve
 OpenCode v2 en `policy/native-variants.json`. Un agente aplicado con deny
 frontmatter viejo (solo edit/shell/subagent) falla hasta regenerar con
 `scopegrain host activate --project . --host opencode --apply`.
+
+El check `opencode-gate` expone si el gate opcional de OpenCode esta
+instalado: ambos artefactos project-local presentes
+(`.opencode/plugins/scopegrain-gate.js` y `.opencode/scopegrain-gate-bridge.mjs`)
+reportan `installed: true`, `status: "installed"`; si falta uno es
+`partial` (warning no bloqueante con `fix`) y si no hay ninguno es
+`not-installed` informativo (`ok: true`, no bloquea doctor) con el comando de
+instalacion `scopegrain host activate --project . --host opencode --gate-only
+--apply`. El fallback CLI `scopegrain context` expone el mismo estado en
+`hostGates.opencode` (`configured`, `installed`, `status`, `files`, `missing`,
+`installCommand`); doctor y context son solo lectura y nunca instalan ni
+reparan el gate. En la proyeccion curada de este repositorio el gate no esta
+instalado: doctor lo reporta como `not-installed` (opcional) mientras los
+agentes de solo lectura si llevan la lista `readOnlyMcpDeny` completa.
 
 OpenCode activa MCP por defecto escribiendo el archivo project-local
 `.opencode/opencode.json` (`mcp.servers.scopegrain` con `disabled: false`);

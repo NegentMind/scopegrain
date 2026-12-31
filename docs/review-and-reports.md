@@ -21,16 +21,30 @@ Plantilla de petición: `resources/core/prompts/review-request.md`. Ejemplo real
 
 ## Los informes
 
-Un informe es una foto fechada del estado, guardada bajo el path `reports` (`.scopegrain/reports/` por defecto):
+El camino canónico de informe es **`outcome create` (report V2)**: un artefacto
+tipado `kind: report` con `schemaVersion: 2`, vinculado por digests a tarea
+formal, spec, diseño, plan y verificación (ver `docs/workflows.md` y
+`docs/outcome-data.schema.json`). Los otros dos formatos siguen disponibles
+como **alias compatibles deprecados** (decisión owner 2026-12-31; ADR 0010) y
+declaran `deprecation` en su salida JSON, sin romper su comportamiento:
 
 ```powershell
+# Canónico: report V2 ligado a una tarea formal en REVIEW
+scopegrain outcome create --project . --input outcome.json --apply
+# Alias legado: instantánea del doctor (status ok/warnings/failures)
 scopegrain report save --project . --apply
 scopegrain report list --project . --tail 3
+# Alias legado: informe libre V1 en reports/
+scopegrain artifact add report --project . --input report.json --apply
 ```
 
-`report save` escribe `<timestamp>-status.json` con el estado del doctor (status y resumen ok/warnings/failures). `report list --tail N` lista los `.json` de la carpeta ordenados por nombre inverso: como la carpeta co-aloja otros artefactos con UUID (p. ej. `f4-transition-verify.json`), filtra `*-status.json` si quieres ver solo los informes de estado.
+`report save` escribe `<timestamp>-status.json` con el estado del doctor;
+`report list --tail N` lista los `.json` de la carpeta ordenados por nombre
+inverso (filtra `*-status.json` si quieres ver solo snapshots del doctor).
+`artifact add report` escribe un artefacto V1 libre sin vínculo a tarea.
 
-- Son estado local (`.scopegrain/` está ignorado por Git): no acompañan un clon.
+- Son estado local (`.scopegrain/` está ignorado por Git): no acompañan un clon;
+  compartir evidencia es un [export opt-in de solo lectura](evidence-export.md).
 - Sirven como evidencia de una corrida concreta, **no como gate**: un informe no bloquea nada.
 - Los informes de investigación y auditoría van aparte, en `.scopegrain/research/` con su convención (`docs/research.md`).
 - Los informes de resultado de una tarea se enlazan desde su evidencia de verificación (`verify run` y la transición), no se pegan a mano en el registro.

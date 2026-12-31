@@ -17,7 +17,7 @@ import {
   getPlan, isFinishedPlanMember, listPlans, planBlockersForTask,
   planMembershipsForTask,
 } from './plans.mjs';
-import { validateReview, validateVerification } from './evidence.mjs';
+import { validateReview, validateVerification, assertFormalVerificationBound } from './evidence.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { resolveInside } from './paths.mjs';
@@ -184,10 +184,11 @@ function checkChecklist(ctx, task, issues) {
   }
 }
 
-function checkAcceptance(ctx, task, issues) {
+function checkAcceptance(ctx, task, issues, { formal = false } = {}) {
   let verification = null;
   try {
     verification = validateVerification(task.verification);
+    if (formal) assertFormalVerificationBound(verification);
     if (verification.schemaVersion === 2) {
       validateVerificationRunBindings(ctx, verification);
     }
@@ -621,7 +622,7 @@ export function evaluateMethodology(ctx, task,
   task.planKey !== null ? b.planDigest : b.taskDigest, issues);
   checkDependencies(task, b, issues);
   if (to === 'ACCEPT') {
-    const verification = checkAcceptance(ctx, task, issues);
+    const verification = checkAcceptance(ctx, task, issues, { formal: true });
     checkOutcome(ctx, task, b, verification, previousRevision, issues);
     checkChecklist(ctx, task, issues);
   }

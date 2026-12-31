@@ -42,7 +42,7 @@ Notas por categoría:
   `quick`: reclasifica explícitamente en lugar de insistir en `fast`.
 - La aceptación de `visual-engineering` no se cumple solo con texto
   cuando el host puede renderizar: la evidencia debería incluir el
-  resultado renderizado (por ejemplo capturas en los viewports
+  resultado renderizado (por ejemplo capturas de pantalla en los viewports
   declarados), no solo el diff de código.
 - `writing` en `standard` es la base para la prosa con juicio; las
   ediciones de texto puramente mecánicas pertenecen a `quick`.

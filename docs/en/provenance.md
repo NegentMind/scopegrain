@@ -18,7 +18,7 @@ verified is explicitly declared as unknown.
 
 | Source | Content |
 | --- | --- |
-| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.5`); active canonical catalog (includes 339 imported and adapted ECC resources, see sections 9 and 10) |
+| `resources/manifest.json` | 507 entries + 37 aliases (v`0.2.6`); active canonical catalog (includes 339 imported and adapted ECC resources, see sections 9 and 10) |
 | `provenance/legacy-inventory.json` | 268 legacy entries with sha256, indicators and blocks; bodies not included |
 | `provenance/legacy-classification.json` | Identifier triage of the 197 legacy skills |
 | `provenance/legacy-source-manifest.json` | First-generation catalog (retired at `5021a5c`) |

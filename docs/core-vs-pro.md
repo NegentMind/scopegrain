@@ -18,6 +18,10 @@ Pro será **Team y auditoría** (decisión 698, 2026-12-16):
 - políticas de organización.
 
 Se implementará cuando haya demanda validada. Hoy **no existe** nada de esto y no se vende nada.
+La decisión de producto 2026-12-31 (ADR 0011) confirma que el producto actual
+es local-first de operador único y que compartir evidencia es solo un
+[export opt-in de solo lectura](evidence-export.md); no hay sincronización
+multiusuario prometida ni en el núcleo ni en Pro.
 
 ## Lo que no se promete
 

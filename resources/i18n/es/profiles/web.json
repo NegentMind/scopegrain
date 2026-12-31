@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "web",
+  "description": "Inspección de interfaz web y rendimiento, opt-in; no instala navegador ni framework. Arranca pausado (approval-first): seleccionar este perfil no ejecuta nada; los playbooks solo se ejecutan con aprobación explícita del operador o mediante un disparador de evento/programa externo registrado.",
+  "skills": ["performance-optimization", "security-and-hardening"],
+  "rules": ["safety", "frontend-web", "js-ecosystem"],
+  "references": ["frontend-web", "accessibility-checklist", "performance-checklist"],
+  "activation": "explicit",
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "domain:web": { "profiles": ["web"] }
+    }
+  }
+}

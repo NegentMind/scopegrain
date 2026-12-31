@@ -25,12 +25,12 @@ function hash(value) {
   return typeof value === 'string' && HASH.test(value);
 }
 
-function dense(value, code, label) {
-  if (!Array.isArray(value) || !value.length
+function dense(value, code, label, { allowEmpty = false } = {}) {
+  if (!Array.isArray(value) || (!allowEmpty && !value.length)
       || Object.getPrototypeOf(value) !== Array.prototype
       || Object.getOwnPropertySymbols(value).length
       || Object.getOwnPropertyNames(value).length !== value.length + 1) {
-    throw err(code, `${label} must be a non-empty dense array`);
+    throw err(code, `${label} must be a ${allowEmpty ? 'dense' : 'non-empty dense'} array`);
   }
   for (let i = 0; i < value.length; i += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
@@ -73,7 +73,7 @@ export function validateUpdateChange(value, code = 'INVALID_JOURNAL_INPUT',
         && !Buffer.isBuffer(value.file.content))) {
     throw err(code, `${label} has invalid fields`);
   }
-  dense(value.areaIds, code, `${label} areaIds`);
+  dense(value.areaIds, code, `${label} areaIds`, { allowEmpty: true });
 }
 
 // Chain coherence for history readers: an update event must name the

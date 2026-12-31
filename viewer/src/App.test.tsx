@@ -189,11 +189,38 @@ describe('App shell navigation', () => {
       .toHaveTextContent('Board');
   });
 
-  it('registers the GitHub repo view in the sidebar (f1-pr-issues)', async () => {
+  it('hides the experimental GitHub repo view from the default sidebar', async () => {
     render(<App />);
     await screen.findByText('API connected');
 
-    expect(screen.getByRole('tab', { name: 'GitHub' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'GitHub' })).toBeNull();
+  });
+
+  it('treats a hidden experimental deep link as unknown and falls back to Summary', async () => {
+    window.location.hash = '#/repo';
+    try {
+      render(<App />);
+      await screen.findByText('API connected');
+
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Summary');
+      expect(screen.queryByRole('tab', { name: 'GitHub' })).toBeNull();
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('enables the experimental GitHub repo view through project config', async () => {
+    vi.spyOn(api, 'workspace').mockResolvedValue({
+      ...WORKSPACE_STUB,
+      project: {
+        ...WORKSPACE_STUB.project,
+        experimental: { viewer: { repo: true } },
+      },
+    });
+    render(<App />);
+    await screen.findByText('API connected');
+
+    expect(await screen.findByRole('tab', { name: 'GitHub' })).toBeInTheDocument();
   });
 
   it('exposes the theme switcher with an accessible name and applies the choice', async () => {

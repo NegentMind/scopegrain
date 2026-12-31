@@ -47,3 +47,10 @@
 - La auditoría (`docs/audit-2026-11-24.md`) es una fotografía histórica:
   sus `file:line` no se mantienen al día. Las referencias de esta tabla
   se verifican contra el código vigente y se actualizan con él.
+- El smoke local de OpenCode V2 (`scripts/opencode-smoke.mjs`, v2.7.0,
+  2026-12-31) valida sin red ni modelo la fusión de configuración, los
+  agentes read-only con 30 `deny` MCP, el MCP conectado y
+  `scopegrain_find_tool`/`tools/list_changed`; el disparo real de
+  `permission.evaluate`/`execute.before` y la denegación viva con modelo
+  siguen requiriendo una sesión real y quedan cubiertos solo por tests de
+  fixture.

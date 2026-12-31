@@ -1,7 +1,14 @@
 # Evaluación: transporte HTTP Streamable para el servidor MCP
 
-> Evaluación de la auditoría 2026-11-24 (snapshot 2026-11-24). Estado: **el servidor MCP es
-> hoy exclusivamente stdio** (`src/mcp/server.mjs:805-812`,
+> **Documento histórico (evaluación 2026-11-24; superado).** La afirmación de
+> abajo de que el MCP era solo stdio describe ese snapshot. El estado actual
+> es: transporte **stdio por defecto** y `mcp --http` loopback **opt-in**
+> (escrituras sobre HTTP requieren `--allow-write`), documentado en
+> [MCP](mcp.md) y en la superficie CLI (`mcp --help`). El resto se conserva
+> como evaluación histórica de diseño, no como contrato vigente.
+>
+> Evaluación de la auditoría 2026-11-24 (snapshot 2026-11-24). Estado del snapshot 2026-11-24: **el servidor MCP era
+> exclusivamente stdio** (`src/mcp/server.mjs:805-812`,
 > `server.json` declara `"transport": {"type": "stdio"}`). No existe
 > código HTTP-MCP. Esto es una evaluación de diseño, no un plan de
 > implementación autorizado.

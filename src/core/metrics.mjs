@@ -41,6 +41,7 @@ function sortedNumbers(values) {
 export function outcomeMetrics(ctx, opts = {}) {
   const outcomes = listTerminalTaskOutcomes(ctx, {
     tokenProvider: opts.tokenProvider,
+    includeArchived: opts.includeArchived === true,
   });
   return summarizeOutcomes(outcomes, skillOutcomeStats(ctx));
 }

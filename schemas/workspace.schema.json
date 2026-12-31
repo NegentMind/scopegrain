@@ -17,7 +17,6 @@
     "updatedAt": {"$ref": "#/$defs/timestamp"},
     "areas": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,

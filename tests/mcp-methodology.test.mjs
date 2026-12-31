@@ -12,7 +12,9 @@ import { getArtifact, prepareArtifact } from '../src/core/artifacts.mjs';
 import { applyPlan } from '../src/core/bootstrap.mjs';
 import { checkMethodology } from '../src/core/methodology.mjs';
 import { taskFilePath } from '../src/core/tasks.mjs';
-import { formalFixture, outcome, seedState } from './methodology-fixtures.mjs';
+import {
+  formalFixture, formalVerification, outcome, seedState,
+} from './methodology-fixtures.mjs';
 import { cleanup } from './helpers.mjs';
 
 const MISSING = '00000000-0000-4000-8000-000000000000';
@@ -217,8 +219,9 @@ test('descriptors are exactly 79, additions carry lead-authored literal metadata
         'Read a structured specification by UUID for the bound project.',
         { id: 'structured specification UUID' }],
       ['scopegrain_approval_get',
-        'Read a stored content-bound approval by SHA-256 ID.',
-        { id: 'approval SHA-256 ID' }],
+        'Read a stored content-bound approval by SHA-256 ID, or with owned:true the proven owned approval record',
+        { id: 'approval SHA-256 ID',
+          owned: 'read the journal-backed owned approval proof (default false)' }],
       ['scopegrain_methodology_check',
         'Check declared methodology gates for ACT or ACCEPT without writing.',
         { taskId: 'task UUID', to: 'methodology gate to inspect; defaults to ACT',
@@ -254,7 +257,7 @@ test('direct new handlers return core values and generic artifact_get reads actu
     }
     // Explicitly labeled synthetic REVIEW state; the CLI suite covers actual
     // transitions. No assertion that fixture checks/reviewer were executed.
-    f.task = seedState(f, f.task);
+    f.task = seedState(f, f.task, 'REVIEW', formalVerification(f));
     const report = outcome(f);
     const opts = { taskId: f.task.id, to: 'ACCEPT', outcomeEvidenceId: report.artifact.id };
     const result = await readonly(f, () => tools.get('scopegrain_methodology_check').handler(opts));
@@ -340,7 +343,7 @@ test('blocked methodology is an ordinary allowed:false response, direct and wire
 test('wire registers exact51 strict tools, reads bound records and ACCEPT locator without any writes', async () => {
   const f = formalFixture();
   try {
-    f.task = seedState(f, f.task); // SYNTHETIC declared REVIEW fixture only
+    f.task = seedState(f, f.task, 'REVIEW', formalVerification(f));
     const report = outcome(f);
     await withWire(f, async (client) => {
       const listed = await readonly(f, () => client.listTools());

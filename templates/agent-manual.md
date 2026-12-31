@@ -52,8 +52,16 @@ before expecting the new tools.
 
 The `scopegrain_context` packet carries `mcpParity`:
 
-- `profile`: active MCP profile (`full` by default; `core` is the bounded 20-tool
-  surface with `scopegrain_find_tool`).
+- `profile`: active MCP profile (`full` by default with 79 tools; `core` is the
+  bounded 26-tool surface: 25 daily tools plus `scopegrain_find_tool`).
+- `discovery`: how the profile exposes the rest of the catalog
+  (`mode: progressive` with `scopegrain_find_tool(activate:true)` in `core`,
+  or `mode: direct` in `full`).
+  OpenCode V2 exposes MCP tools through **Code Mode** by default
+  (`codemode: true`): the client sees the `scopegrain` namespace through
+  `execute`/`search` instead of 79 native tool definitions; do not set
+  `codemode: false` on `scopegrain` unless you intentionally accept the
+  prompt/context cost. `--tools core` remains an opt-in smaller surface.
 - `fullTaskFlowViaMcp`: whether the light and typed-v1 task flow is available
   over MCP.
 - `cliOnly`: capabilities with no MCP tool, each with its `capability`,

@@ -151,10 +151,16 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   Missing metadata produces `WORKSPACE_NOT_FOUND`; if it disappears or
   changes on revalidation, that binding is permanently invalidated with
   `WORKSPACE_STALE`; a new explicit binding is required.
-- Areas are logical scopes, not operating-system ACLs or a sandbox.
-  The workspace layer does not connect VantaDB nor implement
-  synchronization or MCP authorization; it does not authenticate
-  identities nor isolate actors with access to the same filesystem.
+- Areas are optional (owner decision 2026-12-31; ADR 0010): enrollment
+  neither requires nor invents areas, `areas: []` is valid and a zero-area
+  workspace binds an empty area scope (`areaIds: []`) that the journal accepts
+  only for that scope. Declared areas remain logical scopes, not
+  operating-system ACLs or a sandbox; stores that require explicit areas
+  (captures, notes, owned) keep their non-empty contract. The workspace layer
+  does not connect VantaDB nor implement synchronization or MCP authorization;
+  it does not authenticate identities nor isolate actors with access to the
+  same filesystem. Sharing evidence is an opt-in read-only export (ADR 0011,
+  `docs/en/evidence-export.md`), not multi-user synchronization.
 - The internal journal stores snapshots, intent and outbox before
   mutating sources; only a complete application allows the committed
   marker, both in creates (exclusive `wx`) and in CAS updates (two
@@ -237,7 +243,15 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   with lazy journal enrollment. `get` is fail-closed and re-proves
   the committed chain back to the create; there is no adoption,
   listings or `prepareAnswer`; domain gates run inside the kernel
-  callback. They are core factories: nothing is wired to CLI or MCP.
+  callback. `src/core/owned-flow.mjs` exposes the unified facade
+  (`createOwnedFlowStores`, `createOwnedFlowForWorkspace`) and CLI/MCP
+  wiring is explicit opt-in (`--owned` / `owned:true`): task
+  create/show/transition, approval create/show/answer, session
+  create/show/record/resume and workspace show/init in the CLI; the
+  existing task/approval/session tools in MCP. Without the flag the legacy
+  path stays default and never adopts records; with it an unenrolled
+  workspace or out-of-grant area fails closed, and operations without an
+  MCP tool (session create/record, workspace) remain CLI-only.
   Full contract in the
   [ownership guide](record-ownership.md#mutable-ownership-with-journal-history).
 - A plan's governance (DAG, owner-decision, closeContract) lives in its
@@ -317,10 +331,12 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   `vantadb-server --mcp` per operation with `VANTADB_STORAGE_PATH` over a
   machine-shared instance, and closes the process when done. See
   [vantadb.md](vantadb.md).
-- `policy/workflow.json` defines states, edges, actions and base
-  acceptance. `policy/methodology.json` defines the methodology
-  contract. The gates add controls; they do not create another state
-  machine.
+- `policy/workflow.json` defines states, edges, actions, constraints and base
+  acceptance with machine-only fields (tokens; no prose or internal IDs).
+  The operational narrative for those rules lives in ADRs 0004/0008/0009 and
+  this document; `loadPolicy()` fails with `POLICY_INVALID` if prose returns.
+  `policy/methodology.json` defines the methodology contract.
+  The gates add controls; they do not create another state machine.
 - Templates in `templates/` are rendered with placeholder substitution;
   after rendering, no `{{` may remain.
 - Discovered commands are proposals (`approved:false`), never executed
@@ -372,9 +388,23 @@ CLI task/doctor/mcp -> resolveContext -> loadConfig -> operations
   existing lock is a conflict and is never recovered automatically.
   Atomic write via exclusive temp + rename; `finally` only cleans the
   own lock and temp.
-- **Evidence:** verification and review are declared attestations;
-  `ACT` invalidates them and a new verification invalidates the
-  previous review.
+- **Evidence:** verification and review are declared attestations valid only
+  on the light/manual route; `ACT` invalidates them and a new verification
+  invalidates the previous review. `schemaVersion: 2` binds every check to
+  a committed journal `verify-run` event (matching command/cwd/result, no
+  reuse) and fresh review binds both contexts to distinct registered
+  sessions; both are revalidated on attach, ACCEPT and CLOSE. On the formal
+  route (`specId` + `designId`) the ACCEPT/CLOSE gate and `methodology
+  check --to ACCEPT` require `verification.schemaVersion: 2` with `verifyRun`
+  bindings and refuse legacy verification with `INVALID_EVIDENCE`; the only
+  safe backfill is a new `verify run` plus v2 evidence, never a synthesized
+  binding. Machine evidence authenticates neither identity nor intent.
+- **Derived task docs:** the task `.md` is an explicit snapshot of the JSON
+  (front matter `generatedAt`, `sourceRevision`, `snapshotState`,
+  `snapshotRevision`), never a second source of truth. It is regenerated
+  best-effort on create/transition/meta when the file already exists, leaves
+  stale snapshots detectable by `sourceRevision`, and doctor/context audit
+  them without rewriting.
 - **Sessions:** the writer emits `schemaVersion: 2` and the reader
   accepts 1 and 2; an append promotes a stored v1 record to v2.
   `tokenLimit` and the per-event `tokens` field
@@ -443,14 +473,40 @@ cross-field coherence, CAS) are noted in each schema's `description`.
 | `journal-checkpoint.schema.json` | Ed25519-signed head-chain checkpoint (`checkpoints.jsonl`) |
 | `approval.schema.json` | Content-bound approval record with history |
 | `organic-assessment.schema.json` | Methodology assessment persisted in V2 tasks |
+| `bundle-provenance.schema.json` | Installed bundle provenance (`bundles/<id>/provenance.json`) |
+| `mounted-catalog.schema.json` | Mounted catalog layer (`mounted-catalog.json`) |
+| `profile.schema.json` | Resource selection profile |
+| `resource-manifest.schema.json` | Canonical catalog `resources/manifest.json` |
+| `hooks-policy.schema.json` | Declarative policy `policy/hooks.json` |
+| `ecc-install-state-diagnosis.schema.json` | Read-only ECC install-state diagnosis projection |
+| `agentshield-diagnostic.schema.json` | Read-only AgentShield diagnostic projection |
+| `config.schema.json` | Project configuration `.scopegrain/config.json` |
+| `workflow.schema.json` | Canonical policy `policy/workflow.json` |
+| `task.schema.json` | Persisted task record `schemaVersion: 3` |
+| `plan.schema.json` | Persisted plan record `schemaVersion: 3` |
 
 Conformance is a real gate: `tests/schemas.test.mjs` persists or derives
 records through the real APIs (workspace, create/update intents, commit,
 both recovery receipts, pending/answered/revoked approvals, migration typed
-data and normalized assessments) and requires each one to satisfy its schema with a bounded
-draft-2020-12 subset checker — no ajv dependency. A shape change that
+data, normalized assessments, a generated config, `policy/workflow.json`,
+a V3 task and a V3 plan) and requires each one to satisfy its schema with a bounded
+draft-2020-12 subset checker - no ajv dependency. A shape change that
 breaks the contract fails the test; a schema edited with keywords outside
-the subset fails loudly.
+the subset fails loudly, and this section's table is compared against
+`schemas/` so it cannot drift.
+
+The bounded evaluator lives in `src/core/schema-subset.mjs` (pure, no
+dependencies or I/O) and `src/core/schema-contracts.mjs` exposes lazy loading
+of `schemas/` for explicit consumers. No CLI/MCP/API startup imports those
+modules: current boundaries (config, tasks, plans, evidence, API and MCP)
+keep validating with their hand-written validators, which are the authority.
+Schema validation at runtime is available only to untrusted boundaries that
+import it explicitly; it is not a substitute for methodology gates and does
+not promise full coverage. `task` and `plan` describe the written V3 shape
+(legacy V1/V2 records are read by the runtime validators) and cross-field
+rules or limits outside the subset are noted in each schema's `description`;
+`tests/contracts-wave-schema-parity.test.mjs` compares schema and runtime
+validator with valid and invalid fixtures.
 
 ## Structural limits
 
@@ -615,3 +671,5 @@ resource with a warning, never stale text silently) and `buildI18nAnchors`
 canonical hash and review the diff). The canonical text stays English and
 installed resource resolution is unchanged: stale detection is an audit gate,
 not a mass retranslation. Translation: [Español](../architecture.md).
+
+La frontera del core se impone además por lint (`no-restricted-imports` en `eslint.config.mjs` sobre `src/core/**`, con allowlists explícitas) y el test `tests/core-boundary-eslint.test.mjs`.

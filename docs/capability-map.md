@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.1`, catálogo `507` entradas (`manifest.json`
-v`0.2.5`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.2.6`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](verification.md) (cambia con cada
 ejecución).
 <!-- /GENERATED:reference-state -->
@@ -19,10 +19,10 @@ ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 205 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
-| MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio) |
+| CLI `bin/scopegrain.mjs` | 207 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio por defecto; mcp --http loopback opt-in) |
 | API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
-| Visor `viewer/` (`scopegrain view`) | 19 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
+| Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
 | Catálogo `resources/manifest.json` | 507 entradas + 37 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -108,7 +108,8 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | `memory add/list --log lessons\|outcomes\|progress` | Worklogs JSONL; rotación best-effort a `memory/archive/` por tamaño, ventana máxima de líneas o TTL de inactividad en logs episódicos; lectura por ventana de cola acotada con continuación archive-aware donde el consumidor lo pide |
 | `goal create/list/show/transition/update` | Goals vinculados a tareas, progreso agregado y actualizacion CAS de metricas de medicion |
 | `metrics` | Agregados de store + tasas de outcome por skill derivadas del log activo y archivado, con cobertura explícita |
-| `report save/list` | Reports persistidos |
+| `outcome create/show --owned` | Informe canónico: report V2 ligado a tarea formal |
+| `report save/list` | Alias legado deprecado: snapshots del doctor (canónico: `outcome create`) |
 | `activity record` | Actividad que enlaza tarea + progreso |
 
 ### 2.7 Catálogo, recursos, hosts, hooks
@@ -159,7 +160,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 |---|---|
 | `backup --to REL` | Bundle auto-descriptivo con hash por entrada; streaming, create-only |
 | `restore --from REL` | Restore con re-verificación TOCTOU y rollback por `createdAbs` |
-| `view` | Sirve API loopback read-only + visor estático |
+| `view` | Sirve API loopback (solo lectura por defecto; 4 PUT opt-in acotados) + visor estático |
 
 ### 2.10 Integración VantaDB (opcional, nunca autoritativa)
 
@@ -295,14 +296,18 @@ con `--allow-write` (`view --allow-write`); sin ese opt-in el PUT recibe 403
 método inexistente. La superficie estática del visor sigue siendo GET-only
 en todos los modos.
 
-## 5. Visor — <!-- GENERATED:viewer-count -->19<!-- /GENERATED:viewer-count --> vistas
+## 5. Visor — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> vistas
 
 <!-- GENERATED:viewer-list -->
 Resumen · Dominios · Tareas · Tablero · Planes · Metas · Gobierno · Sesiones ·
-Aprobaciones · GitHub · Diario · Artefactos · Propuestas · Memoria · Informes · Mapa ·
-Métricas · Catálogo · Sistema
+Aprobaciones · Diario · Artefactos · Propuestas · Memoria · Informes · Mapa · Métricas ·
+Catálogo · Sistema
 <!-- /GENERATED:viewer-list -->
 (Mapa = DAG de dependencias + funnel de lifecycle).
+
+La vista experimental **GitHub/Repo** (19.ª) queda oculta de la navegación por
+defecto y solo se habilita con `experimental.viewer.repo: true` en
+`.scopegrain/config.json`; `/api/repo` sigue disponible en solo lectura.
 
 Producto: Markdown renderizado (react-markdown+GFM), i18n EN/ES, `ErrorBoundary`
 por pestaña con retry y detalles colapsables, a11y (teclado en filas, `aria-*`,
@@ -368,7 +373,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 394 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
 82 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entradas** + 37 aliases.
-`manifest.json` v`0.2.5` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.2.6` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
@@ -423,3 +428,54 @@ mover nada en disco. `init` pregunta y persiste las catorce explicitamente.
     el paquete de piloto externo existe en `docs/pilots/`, pero no hay
     participantes externos ni métricas de campo. No existe evidencia de que
     Scopegrain mejore outputs, productividad o outcomes.
+
+## 12. Trazabilidad de requisitos
+
+Matriz estable de requisitos (`R##` en [contrato de producto](product-contract.md),
+`MVP-##` en [mvp](mvp.md)) y capacidades (`CAP-##`). `scripts/check-requirements.mjs`
+falla si un documento cita un ID inexistente, si un requisito queda huérfano
+(sin par ES/EN o sin fila) o si una capacidad declarada `presente` no tiene
+test o verificador asociado. Los IDs son estables: se añaden, no se renumeran.
+
+| ID | Requisito o capacidad | Estado | Test o verificador |
+| --- | --- | --- | --- |
+| R01 | Modificaciones solo dentro de Scopegrain | presente | `tests/bootstrap.test.mjs` |
+| R02 | No imponer el dominio de VantaDB | presente | `tests/core-boundary-eslint.test.mjs` |
+| R03 | Descubrimiento de cualquier proyecto | presente | `tests/discovery.test.mjs` |
+| R04 | Investigar antes de implementar | presente | `tests/semantic-discovery.test.mjs` |
+| R05 | Preguntar rutas de artefactos | presente | `tests/config.test.mjs` |
+| R06 | Confirmar antes de configurar | presente | `tests/bootstrap.test.mjs` |
+| R07 | No destruir configuracion ajena | presente | `tests/config-edit.test.mjs` |
+| R08 | Claude, Codex, OpenCode y Devin | presente | `tests/host-activation.test.mjs` |
+| R09 | Contratos y estado verificables | presente | `tests/tasks.test.mjs` |
+| R10 | Continuidad y personalizacion | presente | `tests/discovery.test.mjs` |
+| R11 | No ejecutar codigo por descubrirlo | presente | `tests/semantic-discovery.test.mjs` |
+| R12 | Estandarizacion honesta | presente | `tests/policy-audit.test.mjs` |
+| R13 | Preservar el material de origen | presente | `tests/task-system-equivalence.test.mjs` |
+| R14 | Verificacion manual salvo autorizacion expresa | presente | `tests/verify-commands.test.mjs` |
+| MVP-01 | Tareas | presente | `tests/tasks.test.mjs` |
+| MVP-02 | Planes | presente | `tests/plans.test.mjs` |
+| MVP-03 | Evidencia y revision | presente | `tests/evidence.test.mjs` |
+| MVP-04 | Contexto y continuidad | presente | `tests/sessions.test.mjs` |
+| MVP-05 | Registro y memoria | presente | `tests/captures.test.mjs` |
+| MVP-06 | Catalogo | presente | `tests/catalog.test.mjs` |
+| MVP-07 | Hosts soportados | presente | `tests/host-activation.test.mjs` |
+| MVP-08 | MCP | presente | `tests/mcp.test.mjs` |
+| MVP-09 | Visor local | presente | `tests/api-viewer-contract.test.mjs`, `tests/viewer-build.test.mjs` |
+| MVP-10 | Verificaciones | presente | `tests/verify-commands.test.mjs`, `scripts/check-exceptions.mjs` |
+| CAP-01 | CLI | presente | `tests/cli.test.mjs` |
+| CAP-02 | Servidor MCP | presente | `tests/mcp.test.mjs` |
+| CAP-03 | API local | presente | `tests/api-server.test.mjs` |
+| CAP-04 | Visor | presente | `tests/api-viewer-contract.test.mjs`, `tests/viewer-build.test.mjs` |
+| CAP-05 | Journal | presente | `tests/journal.test.mjs` |
+| CAP-06 | Tareas, planes y sesiones | presente | `tests/tasks.test.mjs`, `tests/plans.test.mjs`, `tests/sessions.test.mjs` |
+| CAP-07 | Registros owned | presente | `tests/owned-chain.test.mjs` |
+| CAP-08 | Memoria, goals y metricas | presente | `tests/outcome-telemetry.test.mjs` |
+| CAP-09 | Catalogo, recursos, hosts y hooks | presente | `tests/catalog.test.mjs`, `tests/host-activation.test.mjs` |
+| CAP-10 | Distribucion declarativa | presente | `tests/workflow-runner.test.mjs`, `tests/ecc-bundle-packs.test.mjs` |
+| CAP-11 | Verificacion acotada | presente | `tests/verify-commands.test.mjs` |
+| CAP-12 | Ciclo de vida de la instalacion | presente | `tests/lifecycle.test.mjs` |
+| CAP-13 | Integracion VantaDB | presente | `tests/vantadb-runtime.test.mjs` |
+| CAP-14 | Contrato de estados y metodologias | presente | `tests/methodology-gates.test.mjs` |
+| CAP-15 | Garantias estructurales | presente | `tests/core-hardening.test.mjs` |
+| CAP-16 | Documentacion y drift | presente | `tests/docs-cli-drift.test.mjs` |

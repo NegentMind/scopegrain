@@ -30,7 +30,10 @@ del camino de primera tarea; [primeros pasos](getting-started.md) y el
 - [MVP: el mínimo producto usable](mvp.md) - qué está soportado de verdad,
   qué es experimental y qué no promete Scopegrain.
 - [Posicionamiento](product-positioning.md) - capa host-neutral de contrato,
-  evidencia y continuidad; límites honestos y revisión de landscape.
+  evidencia y continuidad; local-first de operador único con export opt-in,
+  límites honestos y revisión de landscape fechada.
+- [Exportación opt-in de evidencia](evidence-export.md) - formato portable de
+  solo lectura para compartir evidencia sin sincronización multiusuario.
 - [Dogfood del flujo diario: métricas y hallazgos](dogfood-daily-flow.md) —
   uso real interno del 2026-12-11 al 2026-12-21 (445 tareas cerradas, tiempo
   hasta `CLOSE`, fricción y `estTok` del paquete de contexto); sin validación
@@ -45,8 +48,9 @@ tareas y recuperación cuando algo queda a medias.
   de punta a punta y el formato exacto de `--evidence`.
 - [Investigaciones](research.md) — registrar un tema, ejecutarlo y archivar el
   informe con procedencia.
-- [Revisión independiente e informes](review-and-reports.md) — la revisión de
-  contexto distinto y los informes reproducibles (`report save/list`).
+- [Revisión independiente e informes](review-and-reports.md) - la revisión de
+  contexto distinto y los informes: canónico `outcome create` (report V2),
+  alias deprecados `report save` / `artifact add report`.
 - [Triaje del backlog](backlog-triage.md) — la regla de tres condiciones, los
   cubos y el procedimiento repetible.
 - [Quickstart: de cero a primera tarea cerrada](quickstart.md) - objetivo
@@ -177,6 +181,11 @@ distribución, procedencia y publicación.
 - [ADR 0004: Native gates limited to edit-class tools; no shell mediation](adr/0004-edit-class-only-gate.md)
 - [ADR 0008: los gates nativos cubren clases edit+exec delegando en `task gate`](adr/0008-edit-exec-gate-coverage.md)
   — gates nativos limitados a herramientas de clase edición, sin mediación de shell.
+- [ADR 0010: simplificaciones de producto y política solo-máquina](adr/0010-product-simplifications.md)
+  — áreas opcionales, vista GitHub/Repo experimental oculta, informes
+  unificados en report V2 y `policy/workflow.json` sin prosa.
+- [ADR 0011: posicionamiento local-first y export opt-in de evidencia](adr/0011-local-first-and-evidence-export.md)
+  — operador único local-first; compartir evidencia es export de solo lectura.
 - [ADR 0005: Generate public-surface documentation and check it in CI](adr/0005-generated-surface-documentation.md)
   — generar la documentación de la superficie pública y comprobarla en CI.
 - [ADR 0006: Ed25519 journal checkpoint signing is opt-in](adr/0006-opt-in-checkpoint-signing.md)
@@ -201,6 +210,10 @@ adoptarlo o de retirar conclusiones de él.
   auditoría integral de 2026-11-24: fotografía histórica, no estado vigente.
 - [Verificacion](verification.md) — evidencia operativa local registrada con
   sus límites declarados; esas cifras no son un gate remoto.
+- [Scorecard de calidad y linea base reproducible](quality-scorecard.md) —
+  medicion local de doctor/contexto/help/listado/outbox/cobertura, brecha
+  frente a objetivos y tareas concretas de cierre; los datos crudos viven en
+  `quality-scorecard.baseline.json`.
 - [Afirmaciones públicas: matriz claim → evidencia](public-claims-evidence.md) —
   cada afirmación pública material del README/docs mapeada a evidencia en el
   repo o etiquetada como hipótesis/pendiente (697).

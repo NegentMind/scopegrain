@@ -101,6 +101,17 @@ export function resolveOwnedFlowRoute(options = {}) {
   });
 }
 
+// CLI/MCP convenience: build the four stores with the enrolled workspace's
+// area list as the local grant. It never creates or adopts a workspace: an
+// unenrolled project fails closed with WORKSPACE_NOT_FOUND and an empty or
+// malformed workspace fails closed through createOwnedFlowStores validation.
+export function createOwnedFlowForWorkspace(ctx) {
+  const workspace = getWorkspace(ctx);
+  return createOwnedFlowStores(ctx, {
+    areaIds: workspace.areas.map((area) => area.id),
+  });
+}
+
 // Build all four mutable stores under one validated area grant. Construction
 // validates the workspace enrollment and grant eagerly (the workspace store
 // binds first), so a consumer fails closed before any domain write.

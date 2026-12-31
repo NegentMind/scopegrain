@@ -22,6 +22,12 @@ Shell: cabecera con marca, buscador-filtro de navegación, selector de idioma (e
 
 Mapa vista→etiqueta: Workspace→Resumen, Tasks→Tareas, Board→Tablero, Plans→Planes, Goals→Metas, State→Gobierno, Sessions→Sesiones, Approvals→Aprobaciones, Domains→Dominios, Journal→Diario, Artifacts→Artefactos, Captures→Propuestas, Memory→Memoria, Reports→Informes, Graph→Mapa, Metrics→Métricas, Catalog→Catálogo, System→Sistema.
 
+**Vista experimental (fuera de la navegación por defecto):** GitHub/Repo
+(`nav.repo`, 19.ª vista) depende de `gh` y solo aparece si el proyecto
+configura `experimental.viewer.repo: true` en `.scopegrain/config.json`;
+muestra un aviso de experimental y nunca cuenta para las 18 vistas por
+defecto. Ver [ADR 0010](docs/adr/0010-product-simplifications.md).
+
 Nota: «Estado» queda reservado al estado del ciclo de vida de una tarea o plan (`common.state`); la vista que governa la sesión activa se llama «Gobierno».
 
 Móvil: navegación como pestañas inferiores o menú con las mismas etiquetas (nunca un `<select>` crudo como única navegación).

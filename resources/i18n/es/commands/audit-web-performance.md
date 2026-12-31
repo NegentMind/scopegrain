@@ -54,8 +54,8 @@ acordada; deep se expande a los escenarios representativos acordados.
 Delega en `performance-engineer` a través de la capacidad de delegación
 disponible (en caso contrario, ejecuta en línea e indícalo). Carga
 `performance-optimization`, `observability-and-instrumentation` y la
-capacidad de captura de navegador cuando una página en vivo esté
-autorizada. Pasa explícitamente:
+capacidad de captura de pantalla del navegador cuando una página en vivo
+esté autorizada. Pasa explícitamente:
 
 - Los archivos, componentes o diff bajo revisión.
 - Rutas de artefactos o JSON pegado (informe de laboratorio, datos de

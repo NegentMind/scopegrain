@@ -123,6 +123,24 @@ export function parseAgentShieldDiagnosticEvidence(text) {
     .slice(AGENTSHIELD_DIAGNOSTIC_PREFIX.length);
 }
 
+export const FORMAL_VERIFICATION_SCHEMA_2_REQUIRED =
+  'formal route requires verification.schemaVersion 2 with verifyRun bindings '
+  + 'for every check; legacy schemaVersion 1 evidence is refused. Safe '
+  + 'backfill: record a new verify run (`scopegrain verify run`) and submit '
+  + 'schemaVersion 2 evidence referencing its verifyRun; never synthesize a '
+  + 'binding.';
+
+// Formal-route evidence floor: legacy schemaVersion 1 (or version-less)
+// attestations remain readable/valid for light and manual records, but a
+// formal task must bind every check to a committed verify-run artifact.
+// Callers run validateVerification first; this only states the schema floor.
+export function assertFormalVerificationBound(verification) {
+  const schemaVersion = verification?.schemaVersion ?? 1;
+  if (schemaVersion !== 2) {
+    throw err('INVALID_EVIDENCE', FORMAL_VERIFICATION_SCHEMA_2_REQUIRED);
+  }
+}
+
 export function validateVerification(verification) {
   const acceptance = loadPolicy().acceptance;
   checkKeys(verification, VERIFICATION_KEYS, 'verification');

@@ -93,8 +93,11 @@ function guardBacklogAssignment(ctx, sub, positional, flags, listTasks) {
       && (set === null || typeof set !== 'object' || Array.isArray(set))) {
     return;
   }
-  const backlog = sub === 'meta' ? set.backlog : input.backlog;
-  const ref = sub === 'meta' ? set.source : input.source;
+  const createDoc = sub === 'create' && flags?.['--owned'] === true
+    && input?.task !== null && typeof input?.task === 'object'
+    && !Array.isArray(input.task) ? input.task : input;
+  const backlog = sub === 'meta' ? set.backlog : createDoc.backlog;
+  const ref = sub === 'meta' ? set.source : createDoc.source;
   if (backlog == null || backlog === 'default') return;
   if (typeof backlog !== 'string') return; // core validation owns it
   // Pre-operation snapshot: cmdTask has not written anything yet, so
@@ -102,7 +105,7 @@ function guardBacklogAssignment(ctx, sub, positional, flags, listTasks) {
   // store are ever consulted as their own justification.
   const { tasks } = listTasks(ctx);
   const self = new Set((sub === 'meta'
-    ? [positional?.[0], input.id] : [input.id, input.slug])
+    ? [positional?.[0], input.id] : [createDoc.id, createDoc.slug])
     .filter((v) => typeof v === 'string'));
   for (const seed of [...self]) {
     const selfTask = tasks.find((t) => t.id === seed || t.slug === seed);
@@ -135,10 +138,37 @@ export async function cmdTask(sub, positional, flags, io) {
     project: projectFlag(flags),
     config: flags['--config'],
   });
+  const owned = flags['--owned'] === true;
+  const ownedFlow = async () => {
+    const { createOwnedFlowForWorkspace } =
+      await import('../core/owned-flow.mjs');
+    return createOwnedFlowForWorkspace(ctx);
+  };
+  const ownedEnvelope = (result) => ({
+    ...result,
+    mode: result.mode,
+    applied: result.mode === 'applied',
+    task: result.record,
+  });
   guardBacklogAssignment(ctx, sub, positional, flags, listTasks);
   if (sub === 'create') {
     const legacyFlags = ['--title', '--contract', '--author', '--scope',
       '--spec', '--design', '--plan'];
+    if (owned) {
+      if (!Object.hasOwn(flags, '--input') && !Object.hasOwn(flags, '--data')) {
+        throw err('INVALID_ARGS',
+          'task create --owned requires --input FILE or --data JSON carrying '
+          + 'the explicit {areaIds, task} envelope');
+      }
+      if (legacyFlags.some((name) => Object.hasOwn(flags, name))) {
+        throw err('INVALID_ARGS',
+          '--input is mutually exclusive with legacy task create flags');
+      }
+      const input = readJsonInput(flags, 'owned task input');
+      const flow = await ownedFlow();
+      return ownedEnvelope(flags['--apply']
+        ? flow.task.create(input) : flow.task.prepare(input));
+    }
     if (Object.hasOwn(flags, '--input') || Object.hasOwn(flags, '--data')) {
       if (legacyFlags.some((name) => Object.hasOwn(flags, name))) {
         throw err('INVALID_ARGS',
@@ -183,7 +213,9 @@ export async function cmdTask(sub, positional, flags, io) {
     return await finishCreation(ctx, 'task', prepared.task, prepared.file, flags);
   }
   if (sub === 'list') {
-    const result = listTasks(ctx);
+    const includeArchived = flags['--include-archived'] === true;
+    const result = listTasks(ctx,
+      includeArchived ? { includeArchived: true } : undefined);
     if (flags['--backlog']) {
       const name = flags['--backlog'];
       result.tasks = result.tasks.filter(
@@ -216,6 +248,7 @@ export async function cmdTask(sub, positional, flags, io) {
     const shape = (list) => (summary ? list.map((t) => ({
       id: t.id, title: t.title, state: t.state,
       priority: t.priority ?? null, updatedAt: t.updatedAt,
+      ...(includeArchived ? { archived: t.archived === true } : {}),
     })) : list);
     const base = { ...result, ...(summary ? { summary: true } : {}) };
     // Pagination is opt-in: without --limit/--cursor the full (post-filter)
@@ -233,6 +266,28 @@ export async function cmdTask(sub, positional, flags, io) {
     });
     return { ...base, tasks: shape(page), total: result.tasks.length,
       returned: page.length, nextCursor };
+  }
+  if (sub === 'archive') {
+    const { archiveTasks } = await import('../core/archive.mjs');
+    return archiveTasks(ctx, {
+      states: flags['--state'],
+      ids: flags['--id'],
+      apply: flags['--apply'] === true,
+    });
+  }
+  if (sub === 'restore') {
+    const { restoreTasks } = await import('../core/archive.mjs');
+    const ids = [];
+    if (flags['--id'] !== undefined) {
+      ids.push(...String(flags['--id']).split(',')
+        .map((s) => s.trim()).filter(Boolean));
+    }
+    for (const value of positional) ids.push(value);
+    return restoreTasks(ctx, {
+      ids: ids.length > 0 ? ids : undefined,
+      all: flags['--all'] === true,
+      apply: flags['--apply'] === true,
+    });
   }
   // Meta mutations share updateTaskMeta; without --apply the same pure
   // evaluation (CAS revision check included) previews the record the
@@ -423,9 +478,32 @@ export async function cmdTask(sub, positional, flags, io) {
     if (positional.length !== 1) {
       throw err('INVALID_ARGS', 'task show requires exactly one ID');
     }
+    if (owned) {
+      const flow = await ownedFlow();
+      return flow.task.get(positional[0]);
+    }
     const { resolveTaskRef } = await import('../core/active.mjs');
     const { taskNextSteps } = await import('../core/next-steps.mjs');
-    const task = resolveTaskRef(ctx, positional[0]);
+    let task;
+    let archived = false;
+    let archivedAt = null;
+    try {
+      task = resolveTaskRef(ctx, positional[0]);
+    } catch (e) {
+      if (!e || (e.code !== 'NOT_FOUND' && e.code !== 'TASK_NOT_FOUND')) {
+        throw e;
+      }
+      const { resolveArchivedTaskRef } =
+        await import('../core/archive.mjs');
+      const found = resolveArchivedTaskRef(ctx, positional[0]);
+      if (!found) throw e;
+      task = found.task;
+      archived = true;
+      archivedAt = found.entry?.archivedAt ?? null;
+    }
+    if (archived) {
+      return { ...task, archived: true, archivedAt, nextSteps: null };
+    }
     return { ...task, nextSteps: taskNextSteps(ctx, task) };
   }
   if (sub === 'activate') {
@@ -541,13 +619,13 @@ export async function cmdTask(sub, positional, flags, io) {
     if (!flags['--apply']) {
       // Render and diff in memory: same renderer, same target path and the
       // same NOT_FOUND gate as writeTaskDoc, without the write.
-      const { renderTaskDoc, taskDocPath } =
+      const { taskDocContentFor, taskDocPath } =
         await import('../core/taskdoc.mjs');
       const task = getTask(ctx, positional[0]);
       const abs = taskDocPath(ctx, task.id);
-      const content = renderTaskDoc(task, ctx.config?.locale);
       let prior = null;
       try { prior = fs.readFileSync(abs, 'utf8'); } catch { /* absent */ }
+      const content = taskDocContentFor(task, ctx.config?.locale, prior);
       return {
         mode: 'dry-run', applied: false,
         plan: { verb: 'task doc', taskId: task.id, path: abs,
@@ -573,16 +651,34 @@ export async function cmdTask(sub, positional, flags, io) {
       expectedRevision,
       ...evidence,
     };
-    if (!flags['--apply']) {
-      // Same input gate and policy evaluation as the write path (pure
-      // evaluateTaskTransition): the preview is the exact record --apply
-      // would store, methodology gates included.
-      validateTransitionInput(transitionInput);
-      const evaluated = evaluateTaskTransition(
-        ctx, getTask(ctx, transitionInput.id), transitionInput);
-      return { mode: 'dry-run', applied: false, task: evaluated.next };
+    let next;
+    let ownedResult = null;
+    if (owned) {
+      const flow = await ownedFlow();
+      const proof = flow.task.get(transitionInput.id);
+      if (!flags['--apply']) {
+        validateTransitionInput(transitionInput);
+        const evaluated = evaluateTaskTransition(
+          ctx, proof.record, transitionInput);
+        return { mode: 'dry-run', applied: false, task: evaluated.next };
+      }
+      ownedResult = flow.task.transition({
+        areaIds: [...proof.ownership.scope.areaIds],
+        transition: transitionInput,
+      });
+      next = ownedResult.record;
+    } else {
+      if (!flags['--apply']) {
+        // Same input gate and policy evaluation as the write path (pure
+        // evaluateTaskTransition): the preview is the exact record --apply
+        // would store, methodology gates included.
+        validateTransitionInput(transitionInput);
+        const evaluated = evaluateTaskTransition(
+          ctx, getTask(ctx, transitionInput.id), transitionInput);
+        return { mode: 'dry-run', applied: false, task: evaluated.next };
+      }
+      next = transitionTask(ctx, transitionInput);
     }
-    const next = transitionTask(ctx, transitionInput);
     // Starting work (entering ACT) makes the task the session's active task
     // so the native edit/exec gate has a concrete scope. Leaving to a
     // terminal state clears the pointer when it still names this task.
@@ -616,17 +712,18 @@ export async function cmdTask(sub, positional, flags, io) {
       // reported without undoing a committed CLOSE.
       try {
         const doc = writeTaskDoc(ctx, next.id);
-        return { mode: 'applied', applied: true, task: next,
-          activeTask: null,
+        return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+          task: next, activeTask: null,
           document: { path: doc.path, changed: doc.changed } };
       } catch (e) {
-        return { mode: 'applied', applied: true, task: next,
-          activeTask: null,
+        return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+          task: next, activeTask: null,
           document: { error: { code: e.code ?? 'INTERNAL',
             message: String(e.message ?? e) } } };
       }
     }
-    return { mode: 'applied', applied: true, task: next,
+    return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+      task: next,
       ...(next.state === 'ACT' ? { activeTask: next.id } : {}) };
   }
   if (sub === 'check-action') {

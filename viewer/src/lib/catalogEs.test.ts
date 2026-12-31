@@ -49,7 +49,7 @@ describe('catalog ES doc variants', () => {
   it('has a Spanish variant for every curated manifest entry path', () => {
     const missing = manifest.entries
       .map((e) => e.path)
-      .filter((p): p is string => typeof p === 'string' && p.endsWith('.md'))
+      .filter((p): p is string => typeof p === 'string')
       .filter((p) => !importedPaths.has(p))
       .map((p) => p.replace(/^resources\//, '')
         .replace(/^(?:core|advanced|experimental)\//, ''))
@@ -90,6 +90,26 @@ describe('catalog ES description parity with i18n frontmatter', () => {
       const key = `${e.kind}:${e.id}`;
       if (CATALOG_DESC_ES[key] !== desc) {
         mismatches.push(`${key}\n  overlay: ${CATALOG_DESC_ES[key]}\n  es:      ${desc}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('matches every translated JSON profile description exactly', () => {
+    const mismatches: string[] = [];
+    for (const e of manifest.entries) {
+      if (e.kind !== 'profile' || typeof e.path !== 'string') continue;
+      const flat = e.path.replace(/^resources\//, '')
+        .replace(/^(?:core|advanced|experimental)\//, '');
+      const file = resolve(__dirname, '../../../resources/i18n/es', flat);
+      if (!existsSync(file)) continue;
+      const doc = JSON.parse(readFileSync(file, 'utf8')) as {
+        description?: unknown;
+      };
+      if (typeof doc.description !== 'string') continue;
+      const key = `${e.kind}:${e.id}`;
+      if (CATALOG_DESC_ES[key] !== doc.description) {
+        mismatches.push(`${key}\n  overlay: ${CATALOG_DESC_ES[key]}\n  es:      ${doc.description}`);
       }
     }
     expect(mismatches).toEqual([]);

@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { makeTempDir, cleanup } from './helpers.mjs';
 
 const SRC = 'src/core';
-const FIXTURE_FILES = ['policy.mjs', 'errors.mjs', 'fsx.mjs'];
+const FIXTURE_FILES = ['policy.mjs', 'errors.mjs', 'error-codes.mjs', 'fsx.mjs'];
 const POLICY_SRC = 'policy/workflow.json';
 
 function makeFixture() {

@@ -178,7 +178,7 @@ manifests (it never runs them without approval).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Local web dashboard (19 views, EN/ES) on loopback: tasks, DAG plans,
+Local web dashboard (18 default views, EN/ES; the 19th GitHub/Repo view is experimental opt-in via `experimental.viewer.repo: true`) on loopback: tasks, DAG plans,
 sessions, approvals, journal and system health. It is read-only by
 default; its governed opt-in editors (project config, global user config
 and project data) live in the System view and every write is previewed

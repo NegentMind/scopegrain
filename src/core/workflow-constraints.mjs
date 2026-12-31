@@ -19,11 +19,19 @@ export const STALL_PROGRESS_TARGETS = new Set([
 // reads them here and pins them to the authored values: a missing or
 // divergent block fails closed with POLICY_INVALID instead of silently
 // weakening a gate.
+const CONSTRAINT_KEYS = [
+  'terminalDispositions', 'terminalDispositionTarget',
+  'methodologyRevalidatedTargets', 'consecutiveStallThreshold',
+  'specLockFromState', 'specLockToState', 'specLockRequiredSections',
+];
+
 export function workflowConstraints() {
   const c = loadPolicy().constraints;
   const exact = (v, want) => Array.isArray(v) && v.length === want.length
     && v.every((x) => want.includes(x));
   if (c === null || typeof c !== 'object' || Array.isArray(c)
+      || Object.keys(c).length !== CONSTRAINT_KEYS.length
+      || !CONSTRAINT_KEYS.every((key) => Object.hasOwn(c, key))
       || !exact(c.terminalDispositions, ['discarded', 'cancelled'])
       || c.terminalDispositionTarget !== 'ABANDON'
       || !exact(c.methodologyRevalidatedTargets, ['ACT', 'ACCEPT', 'CLOSE'])

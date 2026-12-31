@@ -31,7 +31,8 @@ import {
   prepareTask, taskFilePath, validateTaskShape, normalizeV3Input,
   V3_DEFAULTS,
 } from './tasks.mjs';
-import { validateReview, validateVerification } from './evidence.mjs';
+import { validateReview, validateVerification, assertFormalVerificationBound } from './evidence.mjs';
+import { refreshTaskDocIfPresent, writeTaskDoc } from './taskdoc.mjs';
 import { validateVerificationRunBindings } from './verify-runs.mjs';
 import { validateRegisteredReviewContexts } from './review-independence.mjs';
 import { checklistFindings } from './checklists.mjs';
@@ -281,6 +282,9 @@ export function evaluateTaskTransition(ctx, task, input,
     // requires every check to pass and the verdict to be approval.
     verification = validateVerification(verification);
     review = validateReview(review, task);
+    if (typeof task.specId === 'string' && typeof task.designId === 'string') {
+      assertFormalVerificationBound(verification);
+    }
     if (verification.schemaVersion === 2) {
       validateVerificationRunBindings(ctx, verification);
     }
@@ -356,6 +360,9 @@ export function evaluateTaskTransition(ctx, task, input,
   // an accepted task must not close on a reference whose journaled artifact
   // or registered review context disappeared after ACCEPT.
   if (to === 'CLOSE') {
+    if (typeof task.specId === 'string' && typeof task.designId === 'string') {
+      assertFormalVerificationBound(verification);
+    }
     if (verification?.schemaVersion === 2) {
       validateVerificationRunBindings(ctx, verification);
     }
@@ -486,7 +493,15 @@ export function transitionTask(ctx, input) {
     }
   }
   if (failure) throw failure;
+  refreshTaskDocBestEffort(ctx, next.id);
   return next;
+}
+
+// The JSON record stays authoritative: refreshing an existing derived task
+// document is best-effort and a rendering/IO failure never fails a committed
+// mutation or creates a document that did not exist.
+function refreshTaskDocBestEffort(ctx, id) {
+  try { refreshTaskDocIfPresent(ctx, id); } catch { /* derived projection */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -793,6 +808,7 @@ export function updateTaskMeta(ctx, input) {
     }
   }
   if (failure) throw failure;
+  refreshTaskDocBestEffort(ctx, next.id);
   return next;
 }
 
@@ -944,6 +960,7 @@ export function repairTaskEvidence(ctx, input) {
     }
   }
   if (failure) throw failure;
+  refreshTaskDocBestEffort(ctx, next.id);
   return next;
 }
 // --- Authorize: the legal post-creation path for records wedged by
@@ -1047,6 +1064,7 @@ export function authorizeTask(ctx, input) {
     }
   }
   if (failure) throw failure;
+  refreshTaskDocBestEffort(ctx, next.id);
   return next;
 }
 
@@ -1173,6 +1191,7 @@ export function reassessTask(ctx, input) {
     }
   }
   if (failure) throw failure;
+  refreshTaskDocBestEffort(ctx, next.id);
   return next;
 }
 
@@ -1442,6 +1461,9 @@ export function createOwnedTaskStore(ctx, options) {
       }
     }
     if (failure) throw failure;
+    if (result?.record?.id) {
+      try { writeTaskDoc(privateCtx, result.record.id); } catch { /* derived */ }
+    }
     return result;
   }
 
@@ -1570,6 +1592,7 @@ export function createOwnedTaskStore(ctx, options) {
       }
     }
     if (failure) throw failure;
+    if (built) refreshTaskDocBestEffort(privateCtx, built.next.id);
     return {
       mode: 'applied', record: built ? built.next : null,
       sourceRel: sourceRelFor(recordId),

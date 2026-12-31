@@ -161,20 +161,22 @@ se mueven o eliminan archivos existentes por un cambio de defaults.
 
 El `spec` generico V1 no satisface una referencia formal. Las operaciones
 tipadas distinguen especificacion estructurada, design ligado a su digest
-e informe `report` ligado a una revision REVIEW. Un outcome no es un nuevo
+e informe `report` ligado a una revision REVIEW; `outcome create` con report
+V2 es el camino canonico y `artifact add report` / `report save` quedan como
+alias compatibles deprecados (ADR 0010). Un outcome no es un nuevo
 tipo de carpeta ni una certificacion de los archivos citados.
 
 ## Aprobaciones y acciones
 
-La suite cuenta actualmente 1540 pruebas (conteo verificado en la
-auditoria del 2026-11-24; la ultima integral registrada, del
-2026-11-23, reporto 1440 pruebas: 1435 pass y 5 fail). El piloto de
-Devin Local quedo validado en una sesion real (self-run); el piloto
-nativo de Antigravity App/CLI quedo validado en una sesion real
-(self-run) el 2026-11-19; el piloto nativo de OpenCode V2 quedo validado
-en una sesion real (self-run) el 2026-11-23; los demas hosts y
-superficies proyectadas siguen pendientes. Ver los resultados y limites
-en [verificacion](verification.md).
+Las cifras de la suite cambian con cada corrida y no se fijan aqui: el ultimo
+registro completo local (2026-12-29, post 0.2.1) y su alcance estan en
+[verificacion](verification.md) (3603 tests reportados, 3600 pass, 1 fallo en
+un fixture corregido despues y 2 skips de plataforma; la cifra historica de
+1540/1440 es del 2026-11-24). Los pilotos nativos self-run registrados son
+Devin Local (2026-11-17), Antigravity App/CLI (2026-11-19) y OpenCode V2
+(2026-11-23, revalidado 2026-12-29 con `opencode v2.6.7`); el resto de hosts y
+superficies proyectadas siguen en legado experimental sin soporte prometido.
+Ver los resultados y limites en [verificacion](verification.md).
 
 Las operaciones `approval target/create/show/answer` separan identificacion
 del contenido, pregunta, lectura y respuesta. Previsualizar una respuesta

@@ -217,9 +217,10 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
   verb's help). Structurally broken argv — missing or empty value,
   `--yes`/`--force` — does fail at once: help never masks a malformed
   command line.
-- `<verb> --help` (or `-h`) prints that command's entry (usage,
-  flags, description); an unknown command with `--help` falls back to
-  the global table.
+- `<verb|family> --help` (or `-h`) prints bounded brief help by default;
+  `--full` shows the enriched payload and `--brief` is the explicit
+  default (see "CLI help: brief by default and `--full`"). An unknown
+  command with `--help` falls back to the global table.
 - An operator-supplied input document resolving outside the resolved
   project root — `--input`, `--baseline`, `--answers`, `--evidence` or
   `--assessment` on a project-bound verb, or the positional `FILE` of
@@ -246,7 +247,7 @@ Common conventions (source: dispatcher `src/cli.mjs` and canonical table `src/cl
 - `MALFORMED_JSON` reports structured `line`, `column` and `position` (plus the message); `REVISION_MISMATCH` reports `expectedRevision` and `actualRevision`. `task show` and `scopegrain context` expose `nextSteps` (state, revision, permitted actions, next states and missing ACCEPT evidence), derived from the same predicate as `task check-action`.
 - Task mutations (`meta`, `note`, `step`, `link`/`unlink`, `disposition`, `authorize`, `reassess`, `repair`, `transition`) return the same envelope in preview and apply: `{mode:'dry-run'|'applied',applied:boolean,task}` (CLI and MCP); CLOSE adds `document` and `activeTask:null`.
 - `task list --summary` is opt-in: it requests summary rows `{id,title,state,priority,updatedAt}`; without the flag the listing returns full records. `--limit`/`--cursor` paginate stably and always declare `total`/`returned`/`nextCursor`.
-- The CLI `scopegrain context` fallback includes `mcpParity` (effective profile resolved from `SCOPEGRAIN_MCP_TOOLS` or `full`), same as the MCP tool `scopegrain_context`.
+- The CLI `scopegrain context` fallback includes `mcpParity` (effective profile resolved from `SCOPEGRAIN_MCP_TOOLS` or `full`), same as the MCP tool `scopegrain_context`, and `hostGates.opencode` (`configured`, `installed`, `status`, `files`, `missing`, `installCommand`) with the read-only state of the optional OpenCode gate that doctor reports in the `opencode-gate` check.
 - The catalog alias for `report-status` is `workflow-status`; the former `status` was renamed to avoid colliding with the MCP name `scopegrain_status` (doctor). The catalog/adapter test fails if an alias collides with a top-level CLI verb or a `scopegrain_*` name.
 - `verify run --evidence FILE` is an explicit preview/apply exception: after an approved journaled run it writes (or extends, including `mkdir`) the derived v2 evidence file without requiring `--apply`; every other mutation keeps the dry-run default.
 
@@ -286,6 +287,26 @@ scopegrain doctor or restart the host`. It carries no absolute paths
 or stack. The generated gate bridge propagates that detail as `gate
 exited 1: ...` and stays fail-closed (deny/block), distinguishable from
 a normal denial.
+
+## CLI help: brief by default and `--full`
+
+`scopegrain <verb> --help` and `scopegrain <family> --help` answer in
+**brief** mode by default; `--brief` is the explicit default and `--full`
+shows the enriched help. `--brief` and `--full` are mutually exclusive
+(`INVALID_ARGS`). Token budgets use the shared deterministic heuristic
+(`utf8-bytes/4` over the pretty-printed JSON) and every payload declares
+its `budget` (`mode`, `maxEstimatedTokens`, `estimator`):
+
+| Payload | Maximum budget (estimated tokens) | Content |
+|---|---|---|
+| `scopegrain <verb> --help` (brief) | 300 | `command`, `mode`, `usage`, `description`, `flags`, `required`, `advanced`, `budget`, `hint` |
+| `scopegrain <verb> --help --full` | 1500 | All of the above plus `requiredFlags`, `flagDetails`, `inputSchema`, `example`, `exitCodes`, `output` and `notes` |
+| `scopegrain <family> --help` (brief) | 300 | `family`, `mode`, `usage`, `description`, `count`, `subcommandNames`, `budget`, `hint` |
+| `scopegrain <family> --help --full` | 4000 | All of the above plus `subcommands`/`commands` with the family's enriched entries |
+
+The global `scopegrain --help` keeps the complete verb table and guide
+sections; it is not bounded by these budgets. Tests pin the size and
+that the ES/EN documentation declares the same limits.
 
 ## Lifecycle
 
@@ -1286,6 +1307,26 @@ malformed files are listed with file and typed error, sorted by
 filename — a blocked operator never sees an empty list hiding the
 cause. Findings order is likewise sorted-filename order, so the gate's
 `first:` is deterministic.
+
+### task archive / task restore
+
+```text
+scopegrain task archive --project PATH [--state CLOSE,ABANDON] [--id UUID[,UUID]] [--apply]
+scopegrain task restore --project PATH (ID | --id UUID[,UUID] | --all) [--apply]
+```
+
+`task archive` moves terminal task `.json`/`.md` pairs to
+`<archive>/tasks/` (default `.scopegrain/archive/tasks/`, sibling of
+`paths.tasks`) with an `<archive>/manifest.json` manifest (state, source,
+size and `sha256`) and a verified backup under `<archive>/backups/<runId>/`.
+Preview by default; `--apply` persists. Only terminal states are accepted;
+destination conflicts fail with `ARCHIVE_CONFLICT`, invalid manifests with
+`ARCHIVE_MALFORMED`. `task restore` requires id/`--id`/`--all`, verifies
+manifest hashes (`ARCHIVE_INTEGRITY`), rejects live collisions
+(`RESTORE_CONFLICT`) and previews by default. Base readers exclude archived
+tasks; use `task list --include-archived`, `metrics --include-archived`,
+`task show` or the detail API to audit them. See
+[task workflow and evidence](task-workflow.md#native-archiving-of-terminal-tasks).
 
 ### task doc
 

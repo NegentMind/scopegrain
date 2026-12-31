@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scopegrain:workflow:v1",
+  "title": "Scopegrain canonical workflow policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "initial", "transitions", "actions", "constraints",
+    "acceptance", "execution"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "initial": {"const": "PLAN"},
+    "transitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PLAN", "ACT", "VERIFY", "COLLATERAL", "RESEARCH", "EVALUATE",
+        "REVIEW", "ACCEPT", "CLOSE", "STALL", "ABANDON"
+      ],
+      "properties": {
+        "PLAN": {"const": ["ACT", "RESEARCH", "STALL", "ABANDON"]},
+        "ACT": {"const": ["VERIFY", "STALL", "ABANDON"]},
+        "VERIFY": {"const": ["COLLATERAL", "EVALUATE", "ACT", "STALL", "ABANDON"]},
+        "COLLATERAL": {"const": ["RESEARCH", "ACT", "EVALUATE", "STALL", "ABANDON"]},
+        "RESEARCH": {"const": ["PLAN", "ACT", "STALL", "ABANDON"]},
+        "EVALUATE": {"const": ["REVIEW", "ACT", "STALL", "ABANDON"]},
+        "REVIEW": {"const": ["ACCEPT", "ACT", "STALL", "ABANDON"]},
+        "ACCEPT": {"const": ["CLOSE", "ACT", "STALL", "ABANDON"]},
+        "CLOSE": {"const": []},
+        "STALL": {"const": ["PLAN", "ABANDON"]},
+        "ABANDON": {"const": []}
+      }
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PLAN", "ACT", "VERIFY", "COLLATERAL", "RESEARCH", "EVALUATE",
+        "REVIEW", "ACCEPT", "CLOSE", "STALL", "ABANDON"
+      ],
+      "properties": {
+        "PLAN": {"const": ["read", "research", "propose"]},
+        "ACT": {"const": ["read", "edit", "propose"]},
+        "VERIFY": {"const": ["read", "verify", "propose"]},
+        "COLLATERAL": {"const": ["read", "research", "propose"]},
+        "RESEARCH": {"const": ["read", "research", "propose"]},
+        "EVALUATE": {"const": ["read", "evaluate"]},
+        "REVIEW": {"const": ["read", "review"]},
+        "ACCEPT": {"const": ["read"]},
+        "CLOSE": {"const": ["read"]},
+        "STALL": {"const": ["read"]},
+        "ABANDON": {"const": ["read"]}
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "terminalDispositions", "terminalDispositionTarget",
+        "methodologyRevalidatedTargets", "consecutiveStallThreshold",
+        "specLockFromState", "specLockToState", "specLockRequiredSections"
+      ],
+      "properties": {
+        "terminalDispositions": {"const": ["discarded", "cancelled"]},
+        "terminalDispositionTarget": {"const": "ABANDON"},
+        "methodologyRevalidatedTargets": {"const": ["ACT", "ACCEPT", "CLOSE"]},
+        "consecutiveStallThreshold": {"const": 2},
+        "specLockFromState": {"const": "PLAN"},
+        "specLockToState": {"const": "ACT"},
+        "specLockRequiredSections": {
+          "const": [
+            "purpose", "scope", "acceptanceCriteria", "risksDependencies",
+            "verification"
+          ]
+        }
+      }
+    },
+    "acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verificationStatuses", "recordableVerificationStatuses",
+        "recordableReviewVerdicts", "reviewVerdict", "freshContextsMustDiffer",
+        "waiverRequiredFields"
+      ],
+      "properties": {
+        "verificationStatuses": {"const": ["pass"]},
+        "recordableVerificationStatuses": {"const": ["pass", "fail", "error"]},
+        "recordableReviewVerdicts": {
+          "const": ["approve", "reject", "changes-requested"]
+        },
+        "reviewVerdict": {"const": "approve"},
+        "freshContextsMustDiffer": {"const": true},
+        "waiverRequiredFields": {"const": ["owner", "reference", "reason"]}
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shell", "network", "gitPush", "globalInterception", "hookRuntime"
+      ],
+      "properties": {
+        "shell": {"const": "manual"},
+        "network": {"const": "ask"},
+        "gitPush": {"const": "ask"},
+        "globalInterception": {"const": false},
+        "hookRuntime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "coverage", "reads", "gateActions", "supportedTierHosts"
+          ],
+          "properties": {
+            "coverage": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"enum": ["edit", "exec"]}
+            },
+            "reads": {"const": "ungated-by-design"},
+            "gateActions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["edit", "exec"],
+              "properties": {
+                "edit": {"const": ["edit"]},
+                "exec": {"const": ["edit", "verify"]}
+              }
+            },
+            "supportedTierHosts": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/host"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "host": {"enum": ["devin", "opencode", "antigravity"]}
+  },
+  "description": "Canonical policy/workflow.json contract. The runtime pins transitions, actions, acceptance and initial by order-insensitive equality against AUTHORED in src/core/policy.mjs and validates constraints in transition.mjs; this schema pins the same authored values plus the declared execution/hookRuntime shape."
+}

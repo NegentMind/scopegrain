@@ -1154,12 +1154,15 @@ durable artifact stores stdout/stderr digests and byte counts, not their
 contents.
 
 Versioning and grandfathering: verification without `schemaVersion`, or with
-`schemaVersion:1`, remains the historical attestation. `doctor` reports it in
-`verification-evidence` as a warning (`legacyUnbound`) instead of rewriting or
-rejecting old records. Invalid `schemaVersion:2` payloads are strict failures.
-This evidence proves that the harness executed that approved argv and
-journaled the bounded observation; it does not authenticate identity, intent,
-semantic coverage or anything outside the supervised flow.
+`schemaVersion:1`, remains the historical attestation for the light and
+manual routes. `doctor` reports it in `verification-evidence` as a warning
+(`legacyUnbound`) instead of rewriting old records. Formal tasks (`specId` +
+`designId`) are stricter: ACCEPT/CLOSE and the methodology ACCEPT gate refuse
+legacy verification with `INVALID_EVIDENCE` and require `schemaVersion:2`
+with `verifyRun` bindings. Invalid `schemaVersion:2` payloads are strict
+failures. This evidence proves that the harness executed that approved argv
+and journaled the bounded observation; it does not authenticate identity,
+intent, semantic coverage or anything outside the supervised flow.
 
 ### Registered review independence (review schemaVersion 2)
 
@@ -1223,7 +1226,7 @@ always read-only and never draining or mutating anything on their own:
   not warn.
 - **Derived task docs:** `doctor` emits `task-docs` as a warning when a
   derived task `.md` no longer matches the authoritative JSON
-  (`state`/revision or another field); `context` emits the count and one
+  (`snapshotState`/`sourceRevision` or another field); `context` emits the count and one
   sample id. Regeneration stays explicit with `scopegrain task doc --project
   . <id> --apply`.
 
@@ -1233,35 +1236,46 @@ always read-only and never draining or mutating anything on their own:
 `designId`) separately: `verification-evidence` exposes
 `legacyUnboundFormal`, `formalLegacyTasks`, `checks`, `bound` and
 `boundOfChecks`, and its detail names how many legacy attestations belong to
-the formal route. It remains a grandfathered warning (daily operation is not
-blocked) and its fix states the only safe backfill: re-execute the approved
-check with `scopegrain verify run <id>` in an enrolled workspace and attach
+the formal route. The warning stays non-blocking for `doctor`, but the
+formal gate itself now enforces the floor: `evaluateMethodology`/ACCEPT
+(`src/core/methodology.mjs`), the ACCEPT/CLOSE transition gates
+(`src/core/transition.mjs`) and the shared helper in `src/core/evidence.mjs`
+refuse a formal task whose verification is not `schemaVersion: 2` with
+`verifyRun` bindings, returning `INVALID_EVIDENCE`. The only safe backfill is
+stated in the error and the doctor fix: re-execute the approved check with
+`scopegrain verify run <id>` in an enrolled workspace and attach
 `schemaVersion: 2` verification carrying the returned
 `runEvidence.reference`. A `verifyRun` binding is never synthesized or
 reconstructed from a legacy attestation; an invalid strict `schemaVersion: 2`
 payload stays a strict failure. The recurring B4 audit (`node
 eval/audit/evidence-audit.mjs --project .`) measures real binding coverage
-and tasks without verification/review. Declared limit: formal-route gates
-already validate bindings when the payload declares `schemaVersion: 2`;
-requiring `schemaVersion: 2` even for legacy evidence on a formal task in the
-gate itself requires changes to `src/core/methodology.mjs` /
-`src/core/transition.mjs` and is outside this doctor change.
+and tasks without verification/review.
 
-### Mutable owned stores: unified facade and pending wiring (task 395cd2c2)
+### Mutable owned stores: unified facade and CLI/MCP wiring (tasks 395cd2c2/4311e8ab)
 
 `src/core/owned-flow.mjs` defines the unified model for the four mutable
 owned domains (task, approval, session, workspace/areas):
 `MUTABLE_OWNED_DOMAINS` declares store and methods,
 `createOwnedFlowStores` builds all four stores under one validated `areaIds`
 grant (the workspace store binds first and fails closed when the workspace is
-not enrolled), `resolveOwnedFlowRoute` decides explicitly between `legacy`
-(default, never adopting legacy records implicitly) and `owned` (`owned:
-true`), and `ownedFlowAreas` exposes the enrolled areas or `null`. Declared
-limit: wiring CLI/MCP consumers (`src/cli/task.mjs`, `src/cli/session.mjs`,
-`src/mcp/server.mjs`) remains pending because those files are outside this
-change's ownership; stores stay opt-in and the legacy path is unchanged.
-`tests/wave-owned-flow.test.mjs` exercises create/get/update for all four
-domains through the facade.
+not enrolled), `createOwnedFlowForWorkspace` builds the four stores from the
+enrolled workspace areas and fails closed with `WORKSPACE_NOT_FOUND` when no
+descriptor exists, `resolveOwnedFlowRoute` decides explicitly between
+`legacy` (default, never adopting legacy records implicitly) and `owned`
+(`owned: true`), and `ownedFlowAreas` exposes the enrolled areas or `null`.
+The wiring is explicit opt-in only: CLI `task create|show|transition`,
+`approval create|show|answer`, `session create|show|record|resume`,
+`workspace show|init` accept `--owned`; MCP `task_create`, `task_transition`,
+`get_task`, `approval_create`, `approval_answer`, `approval_get`,
+`session_get`, `session_resume` accept `owned:true`. Session create/record and
+workspace operations remain CLI-only (no MCP tool exists; the 79-tool profile
+is unchanged). Without the flag the legacy path is unchanged; with it an
+unenrolled workspace or an unknown/out-of-grant area fails closed and legacy
+records are never adopted. `approval answer --owned` requires
+`--apply`/`apply:true` (no owned preview; batch stays legacy) and `workspace
+init --owned` updates areas of an enrolled descriptor. `tests/wave-owned-flow.test.mjs`
+exercises the facade and `tests/owned-verify-wave-flow.test.mjs` covers CLI,
+MCP, fail-closed and legacy-default parity.
 
 ### One-time discovery fingerprint migration (tasks 274/279, 2026-12-12)
 
@@ -1439,7 +1453,7 @@ longer only reports, it asserts a line floor.
   locally measured figure: the gate is born to not regress, not to
   pretend an unreachable target. The task-440 `audit` job and every
   other step stay intact.
-- **Exceptions:** none active. If one is ever needed, it must be
+- **Exceptions:** `policy/exceptions.json` and `scripts/check-exceptions.mjs` run in the CI lint job (and `npm run exceptions:check`): an exception requires id, scope, approvedBy, until and reason, and expired ones fail. There are no active exceptions today. If one is ever needed, it must be
   documented in the workflow comment before merging, with its id,
   reason, expiry date and removal condition; lowering the floor
   without a recorded re-measurement is not an exception.

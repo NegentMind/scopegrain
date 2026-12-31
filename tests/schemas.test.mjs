@@ -10,7 +10,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyPlan } from '../src/core/bootstrap.mjs';
+import { applyPlan, preflightPlan } from '../src/core/bootstrap.mjs';
+import { errorsFor, SUPPORTED_KEYWORDS } from '../src/core/schema-subset.mjs';
+import { validateSchemaValue } from '../src/core/schema-contracts.mjs';
+import { preparePlan } from '../src/core/plans.mjs';
 import { installBundle, mountBundle } from '../src/core/distribution.mjs';
 import { diagnoseEccInstallState } from '../src/hosts/ecc.mjs';
 import { diagnoseAgentShieldFiles } from '../src/core/doctor.mjs';
@@ -42,156 +45,6 @@ import { VALID_ANSWERS, bootstrappedCtx, cleanup, makeTempDir, readJson,
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 after(() => destroyLifecycleInstall());
-
-const IGNORED_KEYWORDS = new Set([
-  '$schema', '$id', '$defs', 'title', 'description',
-]);
-const SUPPORTED_KEYWORDS = new Set([
-  'type', 'const', 'enum', 'required', 'properties', 'additionalProperties',
-  'pattern', 'minLength', 'maxLength', 'minimum', 'maximum', 'minItems',
-  'maxItems', 'uniqueItems', 'items', 'prefixItems', 'oneOf', 'anyOf', 'allOf',
-  'if', 'then', 'else', '$ref', 'format',
-  ...IGNORED_KEYWORDS,
-]);
-
-function deepEqual(a, b) {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || a === null
-      || typeof b !== 'object' || b === null
-      || Array.isArray(a) !== Array.isArray(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length
-    && keys.every((k) => Object.hasOwn(b, k) && deepEqual(a[k], b[k]));
-}
-
-function isCanonicalTime(value) {
-  return typeof value === 'string' && Number.isFinite(Date.parse(value))
-    && new Date(Date.parse(value)).toISOString() === value;
-}
-
-function typeOk(type, value) {
-  switch (type) {
-    case 'object':
-      return value !== null && typeof value === 'object' && !Array.isArray(value);
-    case 'array': return Array.isArray(value);
-    case 'string': return typeof value === 'string';
-    case 'integer': return Number.isInteger(value);
-    case 'number': return typeof value === 'number';
-    case 'boolean': return typeof value === 'boolean';
-    case 'null': return value === null;
-    default: throw new Error(`unsupported type '${type}'`);
-  }
-}
-
-// Draft-2020-12 subset evaluator: returns a list of human-readable
-// violations; an empty list means conformance. Unsupported keywords throw.
-function errorsFor(schema, value, defs, at = '$') {
-  const errors = [];
-  const fail = (message) => errors.push(`${at}: ${message}`);
-  const nested = (sub, subValue, subAt) =>
-    errors.push(...errorsFor(sub, subValue, defs, subAt));
-  for (const key of Object.keys(schema)) {
-    if (!SUPPORTED_KEYWORDS.has(key)) {
-      throw new Error(`unsupported schema keyword '${key}' at ${at}`);
-    }
-  }
-  if (schema.$ref !== undefined) {
-    const name = schema.$ref.startsWith('#/$defs/')
-      ? schema.$ref.slice('#/$defs/'.length) : null;
-    if (name === null || !Object.hasOwn(defs, name)) {
-      throw new Error(`unsupported $ref '${schema.$ref}' at ${at}`);
-    }
-    nested(defs[name], value, at);
-  }
-  if (schema.const !== undefined && !deepEqual(value, schema.const)) {
-    fail(`must equal constant ${JSON.stringify(schema.const)}`);
-  }
-  if (schema.enum !== undefined
-      && !schema.enum.some((option) => deepEqual(option, value))) {
-    fail(`must be one of ${JSON.stringify(schema.enum)}`);
-  }
-  if (schema.type !== undefined && !typeOk(schema.type, value)) {
-    fail(`must be of type '${schema.type}'`);
-    return errors; // keyword families below assume the type held
-  }
-  if (schema.format === 'date-time' && !isCanonicalTime(value)) {
-    fail('must be a canonical ISO date-time');
-  }
-  if (typeof value === 'string') {
-    if (schema.pattern !== undefined && !new RegExp(schema.pattern).test(value)) {
-      fail(`must match pattern ${schema.pattern}`);
-    }
-    if (schema.minLength !== undefined && value.length < schema.minLength) {
-      fail(`must have length >= ${schema.minLength}`);
-    }
-    if (schema.maxLength !== undefined && value.length > schema.maxLength) {
-      fail(`must have length <= ${schema.maxLength}`);
-    }
-  }
-  if (typeof value === 'number') {
-    if (schema.minimum !== undefined && value < schema.minimum) {
-      fail(`must be >= ${schema.minimum}`);
-    }
-    if (schema.maximum !== undefined && value > schema.maximum) {
-      fail(`must be <= ${schema.maximum}`);
-    }
-  }
-  if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) {
-      fail(`must have >= ${schema.minItems} items`);
-    }
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) {
-      fail(`must have <= ${schema.maxItems} items`);
-    }
-    if (schema.uniqueItems === true
-        && new Set(value.map((item) => JSON.stringify(item))).size
-          !== value.length) {
-      fail('must have unique items');
-    }
-    const prefix = Array.isArray(schema.prefixItems) ? schema.prefixItems : [];
-    prefix.forEach((sub, i) => {
-      if (i < value.length) nested(sub, value[i], `${at}[${i}]`);
-    });
-    if (schema.items === false && value.length > prefix.length) {
-      fail(`must have <= ${prefix.length} items`);
-    } else if (schema.items !== undefined && schema.items !== false) {
-      for (let i = prefix.length; i < value.length; i += 1) {
-        nested(schema.items, value[i], `${at}[${i}]`);
-      }
-    }
-  }
-  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-    for (const key of schema.required ?? []) {
-      if (!Object.hasOwn(value, key)) fail(`is missing required '${key}'`);
-    }
-    const properties = schema.properties ?? {};
-    for (const [key, item] of Object.entries(value)) {
-      if (Object.hasOwn(properties, key)) {
-        nested(properties[key], item, `${at}.${key}`);
-      } else if (schema.additionalProperties === false) {
-        fail(`has unexpected property '${key}'`);
-      }
-    }
-  }
-  if (schema.allOf !== undefined) {
-    schema.allOf.forEach((sub) => nested(sub, value, at));
-  }
-  if (schema.anyOf !== undefined
-      && !schema.anyOf.some((sub) => errorsFor(sub, value, defs, at).length === 0)) {
-    fail('must match at least one anyOf option');
-  }
-  if (schema.oneOf !== undefined
-      && schema.oneOf.filter((sub) =>
-        errorsFor(sub, value, defs, at).length === 0).length !== 1) {
-    fail('must match exactly one oneOf option');
-  }
-  if (schema.if !== undefined) {
-    const branch = errorsFor(schema.if, value, defs, at).length === 0
-      ? schema.then : schema.else;
-    if (branch !== undefined) nested(branch, value, at);
-  }
-  return errors;
-}
 
 function schema(name) {
   return JSON.parse(fs.readFileSync(
@@ -712,4 +565,270 @@ test('AgentShield diagnostic conforms to its read-only projection (task 615)', (
     doc.$defs ?? {}).length, 0, 'executesEcc must stay false');
   assert.notEqual(errorsFor(doc, { ...diagnostic, extra: true },
     doc.$defs ?? {}).length, 0, 'schema must remain closed');
+});
+
+// ---------- central persisted formats (task 73711747 / da469239) ----------
+
+test('config schema accepts a generated project configuration and rejects drift', () => {
+  const dir = makeTempDir('schemas-config');
+  try {
+    const config = createConfig(dir, VALID_ANSWERS, {
+      fingerprint: 'f'.repeat(64), stacks: [], evidence: [],
+    });
+    conform('config', config, 'generated config.json');
+    assert.equal(validateSchemaValue('config', config).ok, true);
+    const doc = schema('config');
+    const defs = doc.$defs ?? {};
+    const bad = [
+      ['extra root key', { ...config, extra: true }],
+      ['wrong schemaVersion', { ...config, schemaVersion: 2 }],
+      ['unknown host', { ...config, hosts: ['nope'] }],
+      ['missing required path', (() => {
+        const c = structuredClone(config); delete c.paths.tasks; return c;
+      })()],
+      ['unknown methodology', { ...config, methodology: 'bogus' }],
+      ['bad intake mode', { ...config, intake: { mode: 'always' } }],
+      ['non-boolean versioning', {
+        ...config,
+        versioning: { ...config.versioning, tasks: 'yes' },
+      }],
+      ['bad verification mode', {
+        ...config,
+        verification: { mode: 'auto', commands: [] },
+      }],
+    ];
+    for (const [label, candidate] of bad) {
+      assert.notEqual(errorsFor(doc, candidate, defs).length, 0,
+        `config schema must reject ${label}`);
+    }
+  } finally { cleanup(dir); }
+});
+
+test('workflow schema accepts policy/workflow.json and rejects authored drift', () => {
+  const workflow = JSON.parse(fs.readFileSync(
+    path.join(ROOT, 'policy', 'workflow.json'), 'utf8'));
+  conform('workflow', workflow, 'policy/workflow.json');
+  assert.equal(validateSchemaValue('workflow', workflow).ok, true);
+  const doc = schema('workflow');
+  const defs = doc.$defs ?? {};
+  const bad = [
+    ['wrong schemaVersion', { ...workflow, schemaVersion: 2 }],
+    ['extra root key', { ...workflow, extra: true }],
+    ['changed transition', {
+      ...workflow,
+      transitions: { ...workflow.transitions, CLOSE: ['ACT'] },
+    }],
+    ['extra state in actions', {
+      ...workflow,
+      actions: { ...workflow.actions, EXTRA: ['read'] },
+    }],
+    ['changed acceptance verdict', {
+      ...workflow,
+      acceptance: { ...workflow.acceptance, reviewVerdict: 'reject' },
+    }],
+    ['non-manual shell execution', {
+      ...workflow,
+      execution: { ...workflow.execution, shell: 'auto' },
+    }],
+  ];
+  for (const [label, candidate] of bad) {
+    assert.notEqual(errorsFor(doc, candidate, defs).length, 0,
+      `workflow schema must reject ${label}`);
+  }
+});
+
+test('task schema accepts a persisted V3 record and rejects shape drift', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const applied = createTask(ctx, {
+      title: 'Schema task', contract: 'C', authorContext: 'fixture-author',
+      scope: ['src/x'], backlog: 'core', priority: 'p1', severity: 'high',
+      type: 'bug', effort: 'days', estimate: { turns: 2, appetite: 'days' },
+      source: 'FIND-1', relations: { see: ['ref-1'], blocks: ['ref-2'] },
+      dependsOn: [], goalIds: [],
+      analysis: { impact: 'x', invariants: 'y' },
+      steps: [{ name: 'step one' }], notes: ['note'], skills: ['skill-x'],
+      uncertainty: { uphill: 1, downhill: 2 },
+      allowedTools: ['shell.exec'], requiredCapabilities: ['cap'],
+      agentRole: 'reviewer',
+      expectedOutputs: [{ path: 'src/x', mustExist: true }],
+      sideEffects: 'reversible', executionType: 'atomic',
+      outputContract: 'contract', reviewRubric: 'rubric',
+      fallback: { onFail: 'stall', note: 'n' },
+      contextInheritance: 'summary', modelTier: 'standard',
+      directives: ['d'], sharedContext: { k: 'v' },
+      dataClassification: 'internal',
+      budget: { turns: 5, maxIterations: 3 },
+      tags: ['t1'],
+      blastRadius: {
+        summary: 's', affectedPaths: ['src/x'], riskNote: 'r',
+      },
+      methodology: assessment(),
+      createKey: 'schema-fixture-task',
+    });
+    const stored = readJson(dir,
+      `${ctx.config.paths.tasks}/${applied.id.toLowerCase()}.json`);
+    conform('task', stored, 'persisted V3 task record');
+    assert.equal(validateSchemaValue('task', stored).ok, true);
+    const doc = schema('task');
+    const defs = doc.$defs ?? {};
+    const bad = [
+      ['extra root key', { ...stored, extra: true }],
+      ['wrong schemaVersion', { ...stored, schemaVersion: 4 }],
+      ['unknown state', { ...stored, state: 'BOGUS' }],
+      ['negative revision', { ...stored, revision: -1 }],
+      ['invalid priority', { ...stored, priority: 'p9' }],
+      ['missing V3 key', (() => {
+        const t = structuredClone(stored); delete t.priority; return t;
+      })()],
+      ['non-canonical timestamp', { ...stored, createdAt: 'not-a-date' }],
+      ['empty history', { ...stored, history: [] }],
+      ['bad disposition key', {
+        ...stored, disposition: { kind: 'deferred', extra: true },
+      }],
+      ['negative estimate turns', {
+        ...stored, estimate: { turns: -1 },
+      }],
+      ['bad fallback action', {
+        ...stored, fallback: { onFail: 'other' },
+      }],
+      ['named risk without category', {
+        ...stored,
+        methodology: { ...stored.methodology, risk: 'named', riskCategories: [] },
+      }],
+    ];
+    for (const [label, candidate] of bad) {
+      assert.notEqual(errorsFor(doc, candidate, defs).length, 0,
+        `task schema must reject ${label}`);
+    }
+  } finally { cleanup(dir); }
+});
+
+test('plan schema accepts a persisted V3 plan and rejects shape drift', () => {
+  const { dir, ctx } = bootstrappedCtx();
+  try {
+    const prepared = preparePlan(ctx, {
+      key: 'rel-3', title: 'Release 3', authorContext: 'ctx',
+      appetite: 'weeks', cynefin: 'complex',
+      premortem: 'the API changed mid-implementation',
+      stopConditions: ['owner revokes approval', 'verify fails twice'],
+      budget: { turns: 40, notes: 'ceiling' },
+      riskRegister: [
+        { risk: 'scope creep', likelihood: 'medium', impact: 'high',
+          mitigation: 'weekly triage' },
+        { risk: 'data loss' },
+      ],
+      triage: {
+        base: { decision: 'do' },
+        docs: { decision: 'defer', reason: 'post-release' },
+      },
+      tasks: [
+        { key: 'base', title: 'Base', contract: 'c', scope: [],
+          dependsOn: [], priority: 'p0', backlog: 'core',
+          steps: [{ name: 'design' }] },
+        { key: 'api', title: 'API', contract: 'c', scope: [],
+          dependsOn: ['base'], type: 'feature' },
+        { key: 'docs', title: 'Docs', contract: 'c', scope: [],
+          dependsOn: ['api'], triage: 'defer', triageReason: 'post-release' },
+      ],
+    });
+    applyPlan(dir, preflightPlan(dir, prepared.files));
+    const stored = readJson(dir, `${ctx.config.paths.plans}/rel-3.json`);
+    conform('plan', stored, 'persisted V3 plan record');
+    assert.equal(validateSchemaValue('plan', stored).ok, true);
+    const doc = schema('plan');
+    const defs = doc.$defs ?? {};
+    const bad = [
+      ['extra root key', { ...stored, extra: true }],
+      ['wrong schemaVersion', { ...stored, schemaVersion: 2 }],
+      ['missing V3 key', (() => {
+        const p = structuredClone(stored); delete p.triage; return p;
+      })()],
+      ['empty tasks', { ...stored, tasks: [] }],
+      ['bad appetite', { ...stored, appetite: 'months' }],
+      ['bad inputDigest', { ...stored, inputDigest: 'not-a-digest' }],
+      ['bad createdAt', { ...stored, createdAt: 'not-a-date' }],
+      ['bad member triage', {
+        ...stored,
+        tasks: [{ ...stored.tasks[0], triage: 'maybe' }],
+      }],
+      ['bad risk likelihood', {
+        ...stored,
+        riskRegister: [{ risk: 'x', likelihood: 'extreme' }],
+      }],
+      ['negative budget turns', { ...stored, budget: { turns: -1 } }],
+    ];
+    for (const [label, candidate] of bad) {
+      assert.notEqual(errorsFor(doc, candidate, defs).length, 0,
+        `plan schema must reject ${label}`);
+    }
+  } finally { cleanup(dir); }
+});
+
+test('published schema files and the architecture tables stay aligned', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'schemas'))
+    .filter((f) => f.endsWith('.schema.json')).sort();
+  for (const rel of ['docs/architecture.md', 'docs/en/architecture.md']) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const marker = rel.includes('/en/')
+      ? '## Published schemas' : '## Esquemas publicados';
+    const start = text.indexOf(marker);
+    assert.ok(start >= 0, `${rel} is missing its schema section`);
+    const section = text.slice(start, text.indexOf('\n## ', start + marker.length) > 0
+      ? text.indexOf('\n## ', start + marker.length) : undefined);
+    const rows = [...section.matchAll(/^\|\s*`([a-z0-9-]+\.schema\.json)`\s*\|/gm)]
+      .map((m) => m[1]).sort();
+    assert.deepEqual(files, rows,
+      `${rel} schema table drifts from the schemas/ directory`);
+  }
+});
+
+test('bounded evaluator fails loudly on keywords outside its subset', () => {
+  assert.throws(() => errorsFor({ not: { type: 'null' } }, 1, {}),
+    /unsupported schema keyword 'not'/);
+  assert.throws(() => errorsFor({ $ref: '#/$defs/missing' }, 1, {}),
+    /unsupported \$ref/);
+});
+
+test('every published schema stays inside the evaluator subset and resolves refs', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'schemas'))
+    .filter((f) => f.endsWith('.schema.json')).sort();
+  for (const file of files) {
+    const doc = JSON.parse(fs.readFileSync(
+      path.join(ROOT, 'schemas', file), 'utf8'));
+    const defs = doc.$defs ?? {};
+    const walk = (node, at) => {
+      if (Array.isArray(node)) {
+        node.forEach((item, i) => walk(item, `${at}[${i}]`));
+        return;
+      }
+      if (node === null || typeof node !== 'object') return;
+      for (const key of Object.keys(node)) {
+        assert.ok(SUPPORTED_KEYWORDS.has(key),
+          `${file} ${at}: unsupported keyword '${key}'`);
+      }
+      if (typeof node.$ref === 'string' && node.$ref.startsWith('#/')) {
+        const name = node.$ref.startsWith('#/$defs/')
+          ? node.$ref.slice('#/$defs/'.length) : null;
+        assert.ok(name !== null && Object.hasOwn(defs, name),
+          `${file} ${at}: unresolved $ref '${node.$ref}'`);
+      }
+      for (const mapKey of ['properties', '$defs']) {
+        if (node[mapKey] && typeof node[mapKey] === 'object') {
+          for (const [key, sub] of Object.entries(node[mapKey])) {
+            walk(sub, `${at}.${mapKey}.${key}`);
+          }
+        }
+      }
+      for (const listKey of ['oneOf', 'anyOf', 'allOf', 'prefixItems']) {
+        if (Array.isArray(node[listKey])) walk(node[listKey], `${at}.${listKey}`);
+      }
+      for (const subKey of ['items', 'if', 'then', 'else', 'additionalProperties']) {
+        if (node[subKey] && typeof node[subKey] === 'object') {
+          walk(node[subKey], `${at}.${subKey}`);
+        }
+      }
+    };
+    walk(doc, '$');
+  }
 });

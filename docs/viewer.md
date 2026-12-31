@@ -271,7 +271,7 @@ rutas desconocidas
 | Endpoint | Payload |
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
-| `GET /api/workspace` | resumen del proyecto, descriptor de workspace (o `null` cuando no esta enrolado), conteos de stores, areas |
+| `GET /api/workspace` | resumen del proyecto (incluye `experimental.viewer.repo`, opt-in cerrado), descriptor de workspace (o `null` cuando no esta enrolado), conteos de stores, areas |
 | `GET /api/tasks?limit=&offset=&order=` | resumenes de tareas + `malformed[]` + `total` (registros validos paginables) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | registro de tarea completo (`contract`/`authorContext` truncados) |
 | `GET /api/tasks/link-suggest` | aristas candidatas no registradas (huecos del DAG de plan, títulos similares): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` - solo lectura, se aplican con `task link --apply`; la vista Mapa las lista |
@@ -280,7 +280,7 @@ rutas desconocidas
 | `GET /api/plan-docs` | listado de archivos de plan (`<paths.plans>/*.md`: nombre, bytes, updatedAt); paginación opt-in `?limit=&offset=` con `total`/`truncated` (has-next-page) y `scanTruncated` (cap de escaneo, 501) separados; sin params, lista completa escaneada |
 | `GET /api/plan-docs/:name` | contenido de un archivo de plan (slug `*.md` acotado al dir de planes) |
 | `GET /api/plans/:key` | documento de plan + preparación + olas (`waves`) + progreso persistido (`runState`); fallos derivados por sección en `readinessError`/`wavesError`/`runStateError` (el detalle abre igualmente) |
-| `GET /api/plans/:key/status` | estado derivado del ciclo de vida + `runState` (`runStateError` si el registro de corrida no se puede leer) |
+| `GET /api/plans/:key/status` | estado derivado del ciclo de vida + `runState` (`runStateError` si el registro de corrida no se puede leer); ruta solo-API sin consumidor en el visor (decisión `be411e22`; el detalle usa `/api/plans/:key`) |
 | `GET /api/graph/files?limit=&offset=` | grafo Meta→Plan→Tarea cruzado con el índice estructural: rutas declaradas (`scope`, `steps[].files`) y registradas (`files` en progress/activity) por tarea; `indexed:null`/`matched:null` marcan datos ausentes, `index.present:false` sin índice; `scanTruncated` siempre `false` (la lista de tareas no tiene cap de escaneo; paridad de shape con `plans`); un worklog con UTF-8 inválido responde 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | documentos `.md` sueltos por tipo (dirs canónicos + legacy `.scopegrain/<kind>/`): nombre, título, status, fecha, bytes; `truncated`/`total` cuando el escaneo por directorio supera 501 |
 | `GET /api/artifact-docs/:kind/:name?dir=` | contenido de un documento de artefacto (slug `*.md` acotado a los dirs del tipo); `dir` opcional (uno de los dirs del tipo, de la entrada del listado) desambigua nombres iguales en dirs canónico/legacy; sin `dir`, primera coincidencia |
@@ -297,7 +297,7 @@ rutas desconocidas
 | `GET /api/constitution` | constitución del proyecto (`{constitution}`: principios, complejidad e historial) o `{constitution: null}` si no está adoptada |
 | `GET /api/active-task` | puntero de tarea activa resuelto desde `SCOPEGRAIN_TASK` o el archivo persistido: `{task, source}` (`source`: `env`\|`file`\|`null`); si el puntero falla, `task: null` y `error` declarado |
 | `GET /api/goals` | metas del proyecto + tareas enlazadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leída cubre `goals.jsonl` |
-| `GET /api/goals/:id` | rollup de una meta (meta, tareas enlazadas, conteos, porcentaje, planes y salud) |
+| `GET /api/goals/:id` | rollup de una meta (meta, tareas enlazadas, conteos, porcentaje, planes y salud); ruta solo-API sin consumidor en el visor (decisión `be411e22`; la vista Metas usa `/api/goals`) |
 | `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposición y verificación; `outcomes` terminales (cobertura, reworks, duración, estTok, tokens reales), `verifyRuns` (duraciones de verify-runs por comando aprobado: p50/p95, muestras, cobertura declarada y desviación sobre `scripts/verify-timing-baseline.json`, solo lectura) y `sessionConsumption` declarado; cuando el proceso servidor recibió el catálogo de superficie de la CLI, añade `surfaceUsage` (el mismo informe de `metrics --usage`: ventana, cobertura, `cli`/`mcp`/`unknown` y límites) |
 | `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`, donde `<stamp>` es el instante ISO canonico con `:`/`.` → `-` de ancho fijo (`AAAA-MM-DDTHH-MM-SS-SSS-Z`); solo los stamps que son fechas reales son snapshots, así que el orden por nombre es cronologico por construccion. Otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupción real de un snapshot (`*-status.json` no regular, nombre que no es un stamp CLI valido — p. ej. `zzz-status.json` — o JSON ilegible) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudación) |
@@ -316,7 +316,7 @@ rutas desconocidas
 | `GET /api/verify` | comandos de verificación descubiertos y aprobados |
 | `GET /api/vantadb` | estado de enrolamiento VantaDB (sin spawnear binario) |
 | `GET /api/workflow` | maquina de estados canonica y transiciones permitidas |
-| `GET /api/repo?limit=` | estado de GitHub de solo lectura vía `gh`: PRs, issues y ejecuciones de workflows con sus agregados (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, último run) y `errors[]` declarados por comando; `limit` 1..100 (defecto 30) acota cada sección; `available:false` cuando `gh` no está instalado; sin `gh api`, sin escrituras y sin exponer tokens |
+| `GET /api/repo?limit=` | estado de GitHub de solo lectura vía `gh` para la vista experimental GitHub: PRs, issues y ejecuciones de workflows con sus agregados (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, último run) y `errors[]` declarados por comando; `limit` 1..100 (defecto 30) acota cada sección; `available:false` cuando `gh` no está instalado; sin `gh api`, sin escrituras y sin exponer tokens |
 
 `outcomes.estTok` (por tarea terminal) declara `estimatedTokens`, `estimator`
 (`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` y
@@ -458,9 +458,9 @@ de la validación UUID/slug.
 
 ## Capacidades de la interfaz (que puede y que no puede hacer el usuario)
 
-El visor es **de solo lectura por defecto** (loopback-only, sin autenticación): las únicas escrituras son los editores gobernados de la configuración del proyecto, de la configuración global del usuario (defaults de onboarding) y de datos del proyecto en la vista Sistema, y solo cuando la API arranca con `--allow-config-write`, `--allow-global-config-write` o `--allow-data-write`; la edición de recursos del catálogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (paridad 100%) y tema claro/oscuro/sistema.
+El visor es **de solo lectura por defecto** (loopback-only, sin autenticación): las únicas escrituras son los editores gobernados de la configuración del proyecto, de la configuración global del usuario (defaults de onboarding) y de datos del proyecto en la vista Sistema, y solo cuando la API arranca con `--allow-config-write`, `--allow-global-config-write` o `--allow-data-write`; la edición de recursos del catálogo se hace desde la CLI. Soporta cambio inmediato de idioma **Español / English** en la barra superior (paridad 100%) y tema claro/oscuro/sistema. La navegación por defecto agrupa 18 vistas; la vista experimental GitHub/Repo (19.ª) queda oculta salvo `experimental.viewer.repo: true` y el endpoint `/api/repo` sigue disponible en solo lectura.
 
-### Que SI puede hacer el usuario en las 19 vistas
+### Que SI puede hacer el usuario en las 18 vistas por defecto
 
 | Vista | Qué inspecciona y qué acciones ofrece |
 |---|---|
@@ -473,12 +473,12 @@ El visor es **de solo lectura por defecto** (loopback-only, sin autenticación):
 | **Gobierno (`Governance`)** | Tarea activa, constitucion del proyecto y checklists del revisor con el estado de cada item (icono + palabra, nunca solo color). |
 | **Sesiones (`Sessions`)** | Sesiones acotadas con presupuesto de operaciones, detalle con panel de contexto y reanudación (`resumeContext`: tarea vinculada, barra de uso/restante, referencias `plan`/`spec`/`design`, último evento y comando exacto de `session resume`). |
 | **Aprobaciones (`Approvals`)** | Cola HITL de aprobaciones por digest, estado, rutas acotadas e historial de respuestas/revocaciones. |
-| **GitHub (`Repo`)** | Estado del repositorio leido con `gh` en solo lectura: PRs (número, título, estado, autor, rama y enlace), issues (estado, etiquetas, autor), ejecuciones de workflows (estado/conclusión, rama, evento, fecha) y agregados; errores por sección declarados en lugar de silenciados. Sin escrituras, sin `gh api` y sin tokens. |
+| **GitHub (`Repo`)** | **Experimental y oculta por defecto**: solo aparece con `experimental.viewer.repo: true` en `.scopegrain/config.json` (19.ª vista). Depende de `gh` externo; muestra aviso de experimental y lee estado del repositorio en solo lectura: PRs, issues, ejecuciones de workflows y agregados; errores por sección declarados. Sin escrituras, sin `gh api` y sin tokens. |
 | **Diario (`Journal`)** | Operaciones del journal (`committed`/`prepared`/`abandoned`), eventos, hashes y recibos de recuperacion. |
 | **Artefactos (`Artifacts`)** | Pestañas por tipo (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`), tanto registros JSON con bindings como documentos Markdown renderizados. |
 | **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas: en `progress` cada fila muestra la tarea, el outcome archivado al CLOSE (`approve` u otro veredicto) y el resumen, y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
-| **Informes (`Reports`)** | Snapshots historicos guardados con `report save`. |
+| **Informes (`Reports`)** | Snapshots históricos guardados con `report save` (alias legado; el informe canónico es `outcome create` / report V2). |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
 | **Métricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposición, tasas de cierre/verificación y uso de superficie (solo lectura) cuando la API lo entrega. |
 | **Catálogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
@@ -502,7 +502,7 @@ Capturas de pantalla verificadas en navegador real (Chromium 1440×900, 0 errore
 
 > **Pendiente de recaptura:** estas imágenes de `docs/assets` (y el
 > recorrido en vídeo) son anteriores al rediseño del viewer del
-> 2026-12-16 y no muestran el sistema visual «grano» ni las 19 vistas
+> 2026-12-16 y no muestran el sistema visual «grano» ni las vistas actuales (18 por defecto más la experimental GitHub/Repo opt-in)
 > actuales. Se conservan como referencia histórica hasta recapturarlas en
 > navegador; no se han borrado.
 
@@ -517,7 +517,7 @@ Capturas de pantalla verificadas en navegador real (Chromium 1440×900, 0 errore
 
 Lista de comprobación resumida de la auditoría del viewer (G23). Las
 afirmaciones son sobre lo que cubren los tests y el código; no sustituyen
-una auditoría manual con lector de pantalla ni cubren todas las vistas:
+una auditoría manual con lector de pantalla:
 
 | Criterio | Estado y evidencia |
 | --- | --- |
@@ -528,8 +528,8 @@ una auditoría manual con lector de pantalla ni cubren todas las vistas:
 | Objetivo ≥24 px (2.5.8) | Controles interactivos de la interfaz usan alturas mínimas de 24 px (botones/inputs `h-*` de la escala). |
 | Movimiento reducido (2.3.3) | Guard global `@media (prefers-reduced-motion: reduce)` que neutraliza animaciones y transiciones. |
 | Reflujo a 200% (1.4.10) | Cabecera y vistas con `flex-wrap`/grid adaptable; el reflujo a 320 px y el zoom 200% se verifican manualmente en navegador (pendiente de recaptura visual). |
-| Errores e i18n (3.3.1) | `ErrorBox`/`ErrorBoundary` con acción de reintento; diccionarios ES/EN con paridad de claves y términos del glosario (`i18n.test.ts`). |
-| Prueba automatizada | `axe.test.tsx` (harness base) y `A11ySmoke.test.tsx` (una vista por grupo: Tablero, Propuestas, Métricas); sin violaciones críticas/graves en jsdom. |
+| Errores e i18n (3.3.1) | `ErrorBox`/`ErrorBoundary` con acción de reintento; diccionarios ES/EN con paridad de claves y términos del glosario (`i18n.test.ts`); recursos ES curados completos, incluidos `profiles/*.json` y `mcps/*.json`, con paridad de overlay (`catalogEs.test.ts`) y anclas de hash (`cli-mcp-wave-i18n.test.mjs`). |
+| Prueba automatizada | `axe.test.tsx` (harness base) y `A11ySmoke.test.tsx` (smoke axe de las 18 vistas por defecto (más la experimental GitHub/Repo) con fixtures representativos: Resumen, Dominios, Tareas, Tablero, Planes, Metas, Gobierno, Sesiones, Aprobaciones, GitHub, Diario, Artefactos, Propuestas, Memoria, Informes, Mapa, Métricas, Catálogo y Sistema); cero violaciones críticas/graves en jsdom (también cero en impactos menores con los fixtures actuales). |
 
 ## Estructura del visor
 
@@ -543,8 +543,9 @@ viewer/
                        ProjectConfigEditor (editor opt-in de configuración),
                        GlobalConfigEditor (editor opt-in de configuración global),
                        ProjectDataEditor (editor opt-in de datos)
-  src/views/           19 vistas (Resumen, Dominios, Tareas, Tablero, Planes,
-                       Metas, Gobierno, Sesiones, Aprobaciones, GitHub,
-                       Diario, Artefactos, Propuestas, Memoria, Informes, Mapa,
-                       Métricas, Catálogo, Sistema)
+  src/views/           18 vistas por defecto (Resumen, Dominios, Tareas,
+                       Tablero, Planes, Metas, Gobierno, Sesiones,
+                       Aprobaciones, Diario, Artefactos, Propuestas, Memoria,
+                       Informes, Mapa, Métricas, Catálogo, Sistema) + vista
+                       experimental GitHub/Repo opt-in (19.ª)
 ```

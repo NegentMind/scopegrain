@@ -104,7 +104,14 @@ Cover these areas; each gets a stable identifier:
 6. **Non-goals** — explicit exclusions. Half of misalignment is silent
    disagreement about what is not being built.
 7. **Success criteria** — falsifiable, testable conditions.
-8. **Open questions** — anything unresolved; these block approval.
+8. **Open questions** - anything unresolved; these block approval.
+9. **Time-dependent requirements** - declare the authoritative clock (event
+   time, server receipt or local processing), decide whether the exact
+   instant is included, and specify the edge scenarios your boundaries
+   require: late delivery, duplicates, reordering and bursts after
+   reconnection (see the `testing-patterns` reference). In Scopegrain,
+   exception `until` dates, `verifyRun` records and session/budget windows
+   carry a clock and must declare it.
 
 ### Spec template
 

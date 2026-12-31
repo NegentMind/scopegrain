@@ -4,7 +4,9 @@
 > contracted work with scope, state, evidence, review and continuity for
 > coding agents, across hosts.
 
-Scopegrain is a Node.js ESM package (Node >=22) under the Apache-2.0 license.
+Scopegrain is a local-first, single-operator engineering harness for coding
+agents; evidence sharing is an opt-in read-only export, not multi-user sync.
+It is a Node.js ESM package (Node >=22) under the Apache-2.0 license.
 The canonical documentation is Spanish under `docs/` and `README.md`;
 `docs/en/` and `README.en.md` keep the English translation as the secondary
 version, and Spanish prevails if they diverge. The bilingual parity gate
@@ -31,8 +33,10 @@ hand-edit those blocks.
 - [Free core and Pro (ES)](docs/core-vs-pro.md): Spanish translation of the boundary document (user core).
 - [MVP (EN)](docs/en/mvp.md): canonical MVP definition.
 - [MVP (ES)](docs/mvp.md): Spanish translation of the MVP definition (user core).
-- [Positioning (EN)](docs/en/product-positioning.md): host-neutral contract, evidence and continuity layer; honest limits and document-only landscape review.
+- [Positioning (EN)](docs/en/product-positioning.md): host-neutral contract, evidence and continuity layer; local-first single-operator with opt-in export, honest limits and dated document-only landscape review.
 - [Positioning (ES)](docs/product-positioning.md): Spanish source of the positioning note.
+- [Opt-in evidence export (EN)](docs/en/evidence-export.md): read-only portable evidence bundle format without multi-user sync (ADR 0011).
+- [Opt-in evidence export (ES)](docs/evidence-export.md): Spanish source of the evidence export format.
 
 ## Operator documentation
 
@@ -75,6 +79,8 @@ hand-edit those blocks.
 - [ADR 0003: Dependency-free core with optional MCP dependencies isolated](docs/adr/0003-core-dependency-boundary.md)
 - [ADR 0004: Native gates limited to edit-class tools; no shell mediation](docs/adr/0004-edit-class-only-gate.md)
 - [ADR 0008: los gates nativos cubren clases edit+exec delegando en `task gate`](docs/adr/0008-edit-exec-gate-coverage.md)
+- [ADR 0010: simplificaciones de producto y política solo-máquina](docs/adr/0010-product-simplifications.md)
+- [ADR 0011: posicionamiento local-first y export opt-in de evidencia](docs/adr/0011-local-first-and-evidence-export.md)
 - [ADR 0005: Generate public-surface documentation and check it in CI](docs/adr/0005-generated-surface-documentation.md)
 - [ADR 0006: Ed25519 journal checkpoint signing is opt-in](docs/adr/0006-opt-in-checkpoint-signing.md)
 - [ADR 0007: Atomic create-only writes with bounded Windows rename retries](docs/adr/0007-atomic-writes-platform-retry.md)

@@ -19,6 +19,10 @@ Pro will be **Team and audit** (decision 698, 2026-12-16):
 - organization policies.
 
 It will be implemented when there is validated demand. Today **none of this exists** and nothing is for sale.
+The 2026-12-31 product decision (ADR 0011) confirms that the current product
+is local-first and single-operator, and that sharing evidence is only an
+[opt-in read-only export](evidence-export.md); no multi-user synchronization
+is promised in the core or in Pro.
 
 ## What is not promised
 

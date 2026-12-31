@@ -1,0 +1,526 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scopegrain:plan:v3",
+  "title": "Scopegrain plan record (schemaVersion 3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "key", "title", "authorContext", "inputDigest", "tasks",
+    "createdAt", "specId", "designId", "triage", "appetite", "cynefin",
+    "riskRegister", "premortem", "stopConditions", "budget"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 3},
+    "key": {"$ref": "#/$defs/key"},
+    "title": {"$ref": "#/$defs/nonEmptyText"},
+    "authorContext": {"$ref": "#/$defs/nonEmptyText"},
+    "inputDigest": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "specId": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/uuid"}]},
+    "designId": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/uuid"}]},
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "id", "dependsOn", "triage", "triageReason"],
+        "properties": {
+          "key": {"$ref": "#/$defs/key"},
+          "id": {"$ref": "#/$defs/uuid"},
+          "dependsOn": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/key"}
+          },
+          "triage": {
+            "oneOf": [
+              {"type": "null"},
+              {"enum": ["do", "defer", "skip", "blocked"]}
+            ]
+          },
+          "triageReason": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+          "rationale": {
+            "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+          },
+          "parameterOverrides": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "description": "Map of scalar string/number/boolean values; runtime checks scalar values."
+              }
+            ]
+          },
+          "instructionPatches": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "array",
+                "items": {"$ref": "#/$defs/nonEmptyText"}
+              }
+            ]
+          },
+          "premortem": {
+            "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+          },
+          "stopConditions": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "array",
+                "items": {"$ref": "#/$defs/nonEmptyText"}
+              }
+            ]
+          },
+          "cynefin": {
+            "oneOf": [
+              {"type": "null"},
+              {"enum": ["clear", "complicated", "complex", "chaotic", "confused"]}
+            ]
+          },
+          "riskRegister": {"$ref": "#/$defs/nullableRiskRegister"},
+          "gateJustification": {
+            "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+          },
+          "verifiedEvidence": {
+            "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+          },
+          "isItNow": {
+            "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+          },
+          "wave": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/waveLabel"}]},
+          "lane": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/waveLabel"}]},
+          "origin": {"$ref": "#/$defs/nullableOrigin"},
+          "blocking": {"$ref": "#/$defs/nullableBlocking"}
+        }
+      },
+      "description": "Runtime also enforces unique keys/ids, the dependency DAG (unknown refs, self-deps, cycles) and declared wave ordering."
+    },
+    "triage": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "description": "Map task key -> {decision: do|defer|skip|blocked, reason?: string|null}; runtime requires every key to exist in tasks."
+        }
+      ]
+    },
+    "appetite": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["hours", "day", "days", "weeks"]}
+      ]
+    },
+    "cynefin": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["clear", "complicated", "complex", "chaotic", "confused"]}
+      ]
+    },
+    "riskRegister": {"$ref": "#/$defs/nullableRiskRegister"},
+    "premortem": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+    "stopConditions": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "items": {"type": "string"}}
+      ]
+    },
+    "budget": {"$ref": "#/$defs/nullableBudget"},
+    "request": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "planType": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["static", "dynamic", "hybrid"]}
+      ]
+    },
+    "trigger": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {"enum": ["manual", "scheduled", "event", "derived"]},
+            "ref": {"oneOf": [{"type": "null"}, {"type": "string"}]}
+          }
+        }
+      ]
+    },
+    "acceptanceCriteria": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "items": {"$ref": "#/$defs/nonEmptyText"}}
+      ]
+    },
+    "deliverables": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {"$ref": "#/$defs/nonEmptyText"},
+              "mustExist": {"type": "boolean"},
+              "mustBeNonEmpty": {"type": "boolean"}
+            }
+          }
+        }
+      ]
+    },
+    "synthesisStrategy": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["last-task", "aggregate", "summarizer", "manual"]}
+      ]
+    },
+    "replanPolicy": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "enum": [
+            "strict-abort", "insert-remediation", "prune-branch", "manual"
+          ]
+        }
+      ]
+    },
+    "executiveSummary": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "autonomyPolicy": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["full-auto", "approve-first", "gate-on-critical"]}
+      ]
+    },
+    "concurrencyPolicy": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["allow-parallel", "queue", "cancel-replace"]}
+      ]
+    },
+    "ttlSeconds": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+      ]
+    },
+    "supersedes": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/key"}]
+    },
+    "version": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      ]
+    },
+    "createKey": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "ioBindings": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["to", "input", "from", "output"],
+            "properties": {
+              "to": {"$ref": "#/$defs/nonEmptyText"},
+              "input": {"$ref": "#/$defs/nonEmptyText"},
+              "from": {"$ref": "#/$defs/nonEmptyText"},
+              "output": {"$ref": "#/$defs/nonEmptyText"}
+            }
+          }
+        }
+      ]
+    },
+    "directives": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "items": {"$ref": "#/$defs/nonEmptyText"}}
+      ]
+    },
+    "sharedContext": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "description": "String-to-string map bounded by runtime to 32 keys and 1024 UTF-8 bytes per value."
+        }
+      ]
+    },
+    "dataClassification": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["public", "internal", "confidential", "pii"]}
+      ]
+    },
+    "waveOrder": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/waveLabel"}
+        }
+      ]
+    },
+    "aggregateRisk": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level", "rationale"],
+          "properties": {
+            "level": {"enum": ["low", "medium", "high"]},
+            "rationale": {"$ref": "#/$defs/nonEmptyText"},
+            "assessedAt": {"$ref": "#/$defs/nullablePlanDate"},
+            "assessedBy": {
+              "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+            }
+          }
+        }
+      ]
+    },
+    "closeContract": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "appliesTo": {"const": "all-members"},
+            "verification": {
+              "oneOf": [{"type": "null"}, {"enum": ["required", "optional"]}]
+            },
+            "review": {
+              "oneOf": [
+                {"type": "null"},
+                {"enum": ["independent-required", "owner-waiver-allowed"]}
+              ]
+            },
+            "outcome": {
+              "oneOf": [{"type": "null"}, {"enum": ["required", "optional"]}]
+            },
+            "requirements": {
+              "oneOf": [
+                {"type": "null"},
+                {"type": "array", "items": {"$ref": "#/$defs/nonEmptyText"}}
+              ]
+            },
+            "notes": {
+              "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+            }
+          },
+          "description": "Runtime also requires at least one declared posture/requirement."
+        }
+      ]
+    },
+    "standingAuthorizations": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "actor", "reference", "issuedAt"],
+            "properties": {
+              "id": {"$ref": "#/$defs/key"},
+              "actor": {"$ref": "#/$defs/nonEmptyText"},
+              "reference": {"$ref": "#/$defs/nonEmptyText"},
+              "approvalId": {
+                "oneOf": [
+                  {"type": "null"},
+                  {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}
+                ]
+              },
+              "scope": {"const": "plan"},
+              "issuedAt": {"$ref": "#/$defs/planDate"},
+              "expiresAt": {"$ref": "#/$defs/nullablePlanDate"},
+              "note": {
+                "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["specId"],
+        "properties": {"specId": {"type": "null"}}
+      },
+      "then": {"properties": {"designId": {"type": "null"}}}
+    },
+    {
+      "if": {
+        "required": ["specId"],
+        "properties": {"specId": {"$ref": "#/$defs/uuid"}}
+      },
+      "then": {"properties": {"designId": {"$ref": "#/$defs/uuid"}}}
+    }
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "nonEmptyText": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "waveLabel": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "planDate": {
+      "oneOf": [
+        {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        {"type": "string", "format": "date-time"}
+      ]
+    },
+    "nullablePlanDate": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/planDate"}]
+    },
+    "riskEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk"],
+      "properties": {
+        "risk": {"$ref": "#/$defs/nonEmptyText"},
+        "likelihood": {
+          "oneOf": [{"type": "null"}, {"enum": ["low", "medium", "high"]}]
+        },
+        "impact": {
+          "oneOf": [{"type": "null"}, {"enum": ["low", "medium", "high"]}]
+        },
+        "mitigation": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+        "trigger": {"oneOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "nullableRiskRegister": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "items": {"$ref": "#/$defs/riskEntry"}}
+      ]
+    },
+    "nullableBudget": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {
+              "type": "integer", "minimum": 0, "maximum": 9007199254740991
+            },
+            "notes": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+            "maxIterations": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxRecordedOperations": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxSubAgentDispatches": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxConsecutiveFails": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxDurationMinutes": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            }
+          }
+        }
+      ]
+    },
+    "nullableOrigin": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {"enum": ["original", "residual"]},
+            "cause": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]},
+            "discoveredAt": {"$ref": "#/$defs/nullablePlanDate"}
+          },
+          "allOf": [
+            {
+              "if": {"required": ["kind"], "properties": {"kind": {"const": "original"}}},
+              "then": {
+                "properties": {
+                  "cause": {"type": "null"},
+                  "discoveredAt": {"type": "null"}
+                }
+              }
+            },
+            {
+              "if": {"required": ["kind"], "properties": {"kind": {"const": "residual"}}},
+              "then": {
+                "required": ["cause", "discoveredAt"],
+                "properties": {
+                  "cause": {"$ref": "#/$defs/nonEmptyText"},
+                  "discoveredAt": {"$ref": "#/$defs/planDate"}
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nullableBlocking": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["class", "reason"],
+          "properties": {
+            "class": {"const": "owner-decision"},
+            "reason": {"$ref": "#/$defs/nonEmptyText"},
+            "since": {"$ref": "#/$defs/nullablePlanDate"},
+            "decisionRef": {
+              "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+            },
+            "status": {"enum": ["pending", "resolved"]},
+            "resolution": {
+              "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+            }
+          },
+          "allOf": [
+            {
+              "if": {"required": ["status"], "properties": {"status": {"const": "resolved"}}},
+              "then": {
+                "required": ["resolution"],
+                "properties": {"resolution": {"$ref": "#/$defs/nonEmptyText"}}
+              }
+            },
+            {
+              "if": {"required": ["status"], "properties": {"status": {"const": "pending"}}},
+              "then": {"properties": {"resolution": {"type": "null"}}}
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "description": "Persisted plan record written by Scopegrain at schemaVersion 3. Runtime validatePlanShape/normalizePlanV3 remain authoritative for cross-field rules this subset cannot express (unique keys/ids, DAG cycles, triage key membership, wave consistency, closeContract meaningfulness, standingAuthorization expiry order, version-specific exclusions) and for legacy V1/V2 read-only plan shapes, which are intentionally outside this V3 schema."
+}

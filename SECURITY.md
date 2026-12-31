@@ -17,7 +17,7 @@ harness.
 The project is pre-1.0. Security fixes land on the development branch
 (`develop`) and ship in the next release; there is no separate
 backport or support-window guarantee. The current release line is the
-`0.1.x` series declared in `package.json` (see `CHANGELOG.md`).
+`0.2.x` series declared in `package.json` (see `CHANGELOG.md`).
 
 ## Reporting a vulnerability
 

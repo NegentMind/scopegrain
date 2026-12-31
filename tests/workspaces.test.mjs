@@ -19,6 +19,10 @@ import {
 const TWO_AREAS = {
   areas: [{ key: 'alpha', name: 'Alpha' }, { key: 'beta', name: 'Beta' }],
 };
+// Legacy single-area enrollment used by binding/scope tests that address
+// one area; default enrollment itself is area-less (two-area tests pass
+// TWO_AREAS explicitly).
+const ONE_AREA = { areas: [{ key: 'project', name: 'fixture-project' }] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function fixture({ state = '.scopegrain/state', configRel = '.scopegrain/config.json' } = {}) {
@@ -28,7 +32,7 @@ function fixture({ state = '.scopegrain/state', configRel = '.scopegrain/config.
   return { dir, ctx: resolveContext({ project: dir, config: configRel }), configRel };
 }
 
-function create(ctx, input = {}) {
+function create(ctx, input = ONE_AREA) {
   const prepared = prepareWorkspace(ctx, input);
   applyPlan(ctx.projectRoot, [prepared.file]);
   return prepared.workspace;
@@ -72,11 +76,12 @@ test('read and preview are read-only; default creation persists distinct stable 
     assert.throws(() => getWorkspace(ctx), (e) => e.code === 'WORKSPACE_NOT_FOUND');
     const preview = prepareWorkspace(ctx);
     assert.deepEqual(snapshot(dir), before);
-    assert.equal(preview.workspace.areas[0].key, 'project');
-    assert.equal(preview.workspace.areas[0].name, ctx.config.project.name);
+    // Areas are opt-in (owner decision 2026-12-31): enrollment no longer
+    // invents a default project area.
+    assert.deepEqual(preview.workspace.areas, []);
     assert.equal(preview.workspace.revision, 0);
     const ids = [preview.workspace.workspaceId, preview.workspace.projectId,
-      preview.workspace.repositoryId, preview.workspace.areas[0].id];
+      preview.workspace.repositoryId];
     assert.ok(ids.every((id) => UUID.test(id)));
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(preview.workspace.createdAt, preview.workspace.updatedAt);
@@ -124,21 +129,28 @@ test('custom state, matching sets and default no-op preserve exact bytes from on
   } finally { cleanup(dir); }
 });
 
-test('explicit default area and multiple areas create once; differing enrollment conflicts', () => {
+test('explicit areas are opt-in; empty and multiple areas create once and conflicts reject', () => {
   for (const input of [
+    { areas: [] },
     { areas: [{ key: 'project', name: 'fixture-project' }] }, TWO_AREAS,
   ]) {
     const { dir, ctx } = fixture();
     try {
       const doc = create(ctx, input);
-      assert.deepEqual(doc.areas.map(({ key, name }) => ({ key, name })), input.areas);
+      // Order is preserved as supplied (empty included).
+      assert.deepEqual(doc.areas.map(({ key, name }) => ({ key, name })),
+        input.areas);
       const before = snapshot(dir);
-      assert.throws(() => prepareWorkspace(ctx,
-        { areas: [{ key: 'other', name: 'Other' }] }),
-      (e) => e.code === 'WORKSPACE_CONFLICT');
-      assert.throws(() => prepareWorkspace(ctx,
-        { areas: input.areas.map((a) => ({ ...a, name: `${a.name}!` })) }),
-      (e) => e.code === 'WORKSPACE_CONFLICT');
+      if (input.areas.length === 0) {
+        assert.deepEqual(prepareWorkspace(ctx, { areas: [] }).workspace, doc);
+      } else {
+        assert.throws(() => prepareWorkspace(ctx,
+          { areas: [{ key: 'other', name: 'Other' }] }),
+        (e) => e.code === 'WORKSPACE_CONFLICT');
+        assert.throws(() => prepareWorkspace(ctx,
+          { areas: input.areas.map((a) => ({ ...a, name: `${a.name}!` })) }),
+        (e) => e.code === 'WORKSPACE_CONFLICT');
+      }
       assert.deepEqual(snapshot(dir), before);
     } finally { cleanup(dir); }
   }
@@ -148,7 +160,7 @@ test('input shape is closed, plain and requires valid unique areas', () => {
   const { dir, ctx } = fixture();
   try {
     const invalid = [
-      null, [], 'input', 1, { areas: null }, { areas: [] },
+      null, [], 'input', 1, { areas: null },
       { areas: [{}] }, { areas: [{ key: 'A', name: 'A' }] },
       { areas: [{ key: '', name: 'A' }] }, { areas: [{ key: 'a', name: ' ' }] },
       { areas: [{ key: 'a'.repeat(65), name: 'A' }] },
@@ -167,6 +179,7 @@ test('input shape is closed, plain and requires valid unique areas', () => {
     ]) {
       assert.throws(() => prepareWorkspace(ctx, input), (e) => e.code === 'UNKNOWN_KEY');
     }
+    assert.deepEqual(prepareWorkspace(ctx, { areas: [] }).workspace.areas, []);
     const area = Object.assign(Object.create(null), { key: 'a', name: 'A' });
     const input = Object.assign(Object.create(null), { areas: [area] });
     assert.equal(prepareWorkspace(ctx, input).workspace.areas[0].key, 'a');
@@ -187,7 +200,7 @@ test('stored workspace validation rejects malformed fields, duplicates and inher
       { ...valid, revision: Number.MAX_SAFE_INTEGER + 1 },
       { ...valid, revision: 1.5 }, { ...valid, createdAt: '2026-01-01' },
       { ...valid, updatedAt: '2020-01-01T00:00:00.000Z' },
-      { ...valid, areas: [] }, { ...valid, areas: null },
+      { ...valid, areas: null },
       { ...valid, areas: [{ ...valid.areas[0], id: valid.repositoryId }] },
       { ...valid, areas: [valid.areas[0], { ...valid.areas[1], key: 'alpha' }] },
       { ...valid, areas: [{ ...valid.areas[0], name: ' ' }] },
@@ -209,6 +222,9 @@ test('stored workspace validation rejects malformed fields, duplicates and inher
     const nullProto = Object.assign(Object.create(null), copy());
     nullProto.areas = nullProto.areas.map((a) => Object.assign(Object.create(null), a));
     assert.equal(validateWorkspace(nullProto), nullProto);
+    // Zero areas is valid stored metadata (optional areas).
+    const emptyAreas = { ...copy(), areas: [] };
+    assert.equal(validateWorkspace(emptyAreas), emptyAreas);
   } finally { cleanup(dir); }
 });
 
@@ -666,9 +682,10 @@ test('CLI and binding use the configured state without creating default paths', 
       '--config', configRel]);
     assert.equal(shown.code, 0);
     assert.deepEqual(shown.body, applied.body.workspace);
-    const bound = bindWorkspace(ctx, { areaIds: [shown.body.areas[0].id] });
-    assert.deepEqual(authorizeScope(bound, scope(shown.body)).areaIds,
-      [shown.body.areas[0].id]);
+    // Default enrollment carries zero areas and still binds a zero-area scope.
+    assert.deepEqual(shown.body.areas, []);
+    const bound = bindWorkspace(ctx, { areaIds: [] });
+    assert.deepEqual(authorizeScope(bound, scope(shown.body)).areaIds, []);
     assert.equal(resolveWorkspaceRepository(bound, shown.body.repositoryId), ctx.projectRoot);
     assert.equal(workspaceFileRel(ctx), 'custom/state/workspace.json');
     assert.equal(fs.existsSync(path.join(dir, '.scopegrain')), false);

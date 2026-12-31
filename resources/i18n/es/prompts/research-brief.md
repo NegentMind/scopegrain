@@ -158,8 +158,8 @@ Mismo esqueleto con estas sustituciones:
 - Objeto: páginas/rutas, componentes, flujos de usuario, sistema de
   diseño, i18n, rendimiento, empaquetado (si hay), tests. Límite: no
   auditar el núcleo.
-- Evidencia visual permitida y recomendada: capturas vía la herramienta de
-  navegador disponible contra un dev server local
+- Evidencia visual permitida y recomendada: capturas de pantalla vía la
+  herramienta de navegador disponible contra un dev server local
   (open/screenshot/console).
 - §1 → FLUJOS críticos de usuario: paso a paso esperado, dónde se rompe
   hoy, fricciones (copy confuso, estados vacíos/cargando sin diseño,

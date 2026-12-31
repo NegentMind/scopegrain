@@ -48,6 +48,7 @@ export interface WorkspaceSummary {
     locale: string;
     hosts: string[];
     paths: Record<string, string>;
+    experimental?: { viewer?: { repo?: boolean } };
   };
   workspace: {
     workspaceId: string;
@@ -473,19 +474,8 @@ export interface PlanMemberTask extends PlanMemberBriefFields {
 
 export type PlanStatus = 'empty' | 'pending' | 'in_progress' | 'completed';
 
-export interface PlanStatusDetail {
-  plan: string;
-  status: PlanDerivedStatus;
-  percent: number | null;
-  done: number;
-  total: number;
-  counts: Record<string, number>;
-  activeTasks: { key: string; id: string; state: string }[];
-  members: { key: string; id: string; state: string | null;
-    disposition: unknown; error: string | null }[];
-  runState?: PlanRunState | null;
-  runStateError?: { code: string; message: string } | null;
-}
+// GET /api/plans/:key/status is API-only: the viewer detail consumes
+// /api/plans/:key directly, so no typed client method exists here.
 export type PlanDerivedStatus =
   'empty' | 'draft' | 'active' | 'blocked' | 'partial' | 'completed'
   | 'failed';
@@ -1054,18 +1044,8 @@ export interface GoalList {
   tail?: number;
 }
 
-export interface GoalRollup {
-  goal: Goal;
-  tasks: { id: string; title: string | null; state: string;
-    disposition: unknown; planKey: string | null }[];
-  taskCount: number;
-  counts: Record<string, number>;
-  percent: number | null;
-  plans: { key: string; status: PlanDerivedStatus | null;
-    percent?: number | null; error?: string }[];
-  successMetrics: unknown[];
-  health: 'on-track' | 'at-risk' | null;
-}
+// GET /api/goals/:id is API-only: the Goals view renders the goal list
+// payload directly, so no typed client method exists here.
 
 export type ChecklistItemStatus = 'pending' | 'pass' | 'fail' | 'na';
 
@@ -1386,11 +1366,6 @@ export const api = {
     request<PlanDoc>(`/api/plan-docs/${encodeURIComponent(name)}`),
   plan: (key: string) =>
     request<PlanDetail>(`/api/plans/${encodeURIComponent(key)}`),
-  // Route parity with /api/plans/:key/status (api-viewer-contract); no view
-  // consumes this typed endpoint today.
-  planStatus: (key: string) =>
-    request<PlanStatusDetail>(
-      `/api/plans/${encodeURIComponent(key)}/status`),
   artifactDocs: (kind: ArtifactKind) =>
     request<{
       kind: ArtifactKind;
@@ -1442,10 +1417,6 @@ export const api = {
       `/api/memory?log=${encodeURIComponent(log)}&tail=${encodeURIComponent(tail)}` +
       (archives ? `&archives=1` : '')),
   goals: () => request<GoalList>('/api/goals'),
-  // Route parity with /api/goals/:id (api-viewer-contract); no view consumes
-  // this typed endpoint today.
-  goal: (id: string) =>
-    request<GoalRollup>(`/api/goals/${encodeURIComponent(id)}`),
   checklists: (limit = 200, offset = 0, order?: ListOrder) =>
     request<ChecklistList>(
       `/api/checklists?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}` +

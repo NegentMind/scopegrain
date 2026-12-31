@@ -65,6 +65,9 @@ describe('RepoView', () => {
     renderRepo();
 
     expect(await screen.findByText('NegentMind/scopegrain')).toBeInTheDocument();
+    // Experimental view declares its status and config opt-in.
+    expect(screen.getByRole('note')).toHaveTextContent(/Experimental view/);
+    expect(screen.getByRole('note')).toHaveTextContent(/experimental\.viewer\.repo/);
     expect(screen.getByText(/default branch/)).toHaveTextContent('develop');
     // Aggregate tiles (labels) and the loaded-window declaration.
     expect(screen.getByText('open PRs')).toBeInTheDocument();

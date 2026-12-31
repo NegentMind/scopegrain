@@ -12,12 +12,13 @@
 
 ## Inventario de códigos vivos
 
-Extraído de los literales `err('CODE', ...)` de `src/`: **337 códigos distintos** en **2799 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
+Extraído de los literales `err('CODE', ...)` de `src/`: **344 códigos distintos** en **2885 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
 
 | Familia | n | Significado | Códigos |
 |---|---|---|---|
 | `ACCEPT_` | 3 | Aceptación de tarea bloqueada por checklist abierto, evidencia o revisión pendientes. | `ACCEPT_CHECKLIST_OPEN`, `ACCEPT_REQUIRES_EVIDENCE`, `ACCEPT_REQUIRES_REVIEW` |
 | `APPROVAL_` | 6 | Aprobaciones: objetivo obsoleto o divergente, registro ausente o malformado, reloj regresivo o recurso bloqueado por otro escritor. | `APPROVAL_CLOCK_REGRESSION`, `APPROVAL_INVALID`, `APPROVAL_MALFORMED`, `APPROVAL_NOT_FOUND`, `APPROVAL_OPEN_QUESTIONS`, `APPROVAL_STALE_TARGET` |
+| `ARCHIVE_` | 6 | Códigos emitidos por este dominio. | `ARCHIVE_BACKUP_FAILED`, `ARCHIVE_CONFLICT`, `ARCHIVE_INTEGRITY`, `ARCHIVE_MALFORMED`, `ARCHIVE_NOT_FOUND`, `ARCHIVE_SOURCE_CHANGED` |
 | `ARTIFACT_` | 4 | Artefactos: documento o registro no encontrado, malformado o con deriva respecto a su fuente. | `ARTIFACT_DOC_NOT_FOUND`, `ARTIFACT_DRIFT`, `ARTIFACT_MALFORMED`, `ARTIFACT_NOT_FOUND` |
 | `BACKLOG_` | 1 | Códigos emitidos por este dominio. | `BACKLOG_CREATION_FROZEN` |
 | `BACKUP_` | 6 | Copias de seguridad: artefacto malformado o alterado, clave o destinatario inválidos, capacidad superada o destino solapado, alteración detectada. | `BACKUP_ARTIFACT_MALFORMED`, `BACKUP_CAPACITY`, `BACKUP_DESTINATION_OVERLAP`, `BACKUP_KEY_INVALID`, `BACKUP_RECIPIENT_MISMATCH`, `BACKUP_TAMPERED` |
@@ -60,8 +61,8 @@ Extraído de los literales `err('CODE', ...)` de `src/`: **337 códigos distinto
 | `METHODOLOGY_` | 2 | Gate de metodología: bloqueado o requiere la evaluación/metadatos de metodología aplicables. | `METHODOLOGY_BLOCKED`, `METHODOLOGY_REQUIRED` |
 | `MIGRATION_` | 11 | Migración a registros owned/formales: deriva de binding, linaje inválido, tarea no pristina, aprobación o metodología requeridas, pertenencia al plan inválida o desconocida, o alcance fuera de la spec. | `MIGRATION_APPROVAL_REQUIRED`, `MIGRATION_BINDING_DRIFT`, `MIGRATION_COMMITTED_RACE`, `MIGRATION_DATA_INCONSISTENT`, `MIGRATION_DATA_MALFORMED`, `MIGRATION_METHODOLOGY_REQUIRED`, `MIGRATION_OWNED_TASK_UNSUPPORTED`, `MIGRATION_PLAN_MEMBERSHIP`, `MIGRATION_PLAN_MEMBERSHIP_UNKNOWN`, `MIGRATION_SCOPE_OUTSIDE_SPEC`, `MIGRATION_TASK_DRIFT` |
 | `NATIVE_` | 1 | Códigos emitidos por este dominio. | `NATIVE_UNSAFE_LITERAL` |
-| `NOTE_` | 1 | Códigos emitidos por este dominio. | `NOTE_MALFORMED` |
 | `NOT_` | 2 | Ausencia genérica: no encontrado o no es un repositorio git. | `NOT_A_GIT_REPO`, `NOT_FOUND` |
+| `NOTE_` | 1 | Códigos emitidos por este dominio. | `NOTE_MALFORMED` |
 | `OTROS_` | 4 | Códigos emitidos por este dominio. | `CONFLICT`, `EADDRINUSE`, `INTERNAL`, `MALFORMED` |
 | `OUTCOME_` | 2 | Outcomes/evaluaciones: datos malformados o inválidos. | `OUTCOME_DATA_MALFORMED`, `OUTCOME_INVALID` |
 | `OUTSIDE_` | 1 | Códigos emitidos por este dominio. | `OUTSIDE_ROOT` |
@@ -83,7 +84,7 @@ Extraído de los literales `err('CODE', ...)` de `src/`: **337 códigos distinto
 | `RESEARCH_` | 1 | Códigos emitidos por este dominio. | `RESEARCH_INVALID_RECORD` |
 | `RESERVED_` | 1 | Códigos emitidos por este dominio. | `RESERVED_PATH` |
 | `RESOURCE_` | 4 | Recursos del catálogo: integridad no coincidente, restauración en conflicto, sin pin fijado o versión no disponible. | `RESOURCE_INTEGRITY_MISMATCH`, `RESOURCE_RESTORE_CONFLICT`, `RESOURCE_UNPINNED`, `RESOURCE_VERSION_UNAVAILABLE` |
-| `RESTORE_` | 5 | Restauración desde bundle: bundle ausente o no directorio, manifiesto ausente o malformado, o entrada inválida. | `RESTORE_BUNDLE_MISSING`, `RESTORE_BUNDLE_NOT_DIR`, `RESTORE_ENTRY_INVALID`, `RESTORE_MANIFEST_MALFORMED`, `RESTORE_MANIFEST_MISSING` |
+| `RESTORE_` | 6 | Restauración desde bundle: bundle ausente o no directorio, manifiesto ausente o malformado, o entrada inválida. | `RESTORE_BUNDLE_MISSING`, `RESTORE_BUNDLE_NOT_DIR`, `RESTORE_CONFLICT`, `RESTORE_ENTRY_INVALID`, `RESTORE_MANIFEST_MALFORMED`, `RESTORE_MANIFEST_MISSING` |
 | `REVISION_` | 1 | Códigos emitidos por este dominio. | `REVISION_MISMATCH` |
 | `RISK_` | 5 | Risk holds: no mantenido, expirado, malformado o bloqueado; credencial no separada del canal de riesgo. | `RISK_HOLD_CREDENTIAL_NOT_SEPARATE`, `RISK_HOLD_EXPIRED`, `RISK_HOLD_MALFORMED`, `RISK_HOLD_NOT_FOUND`, `RISK_HOLD_NOT_HELD` |
 | `RULE_` | 5 | Reglas: ya existe, meta malformada, no encontrada, o conflicto de revisión/estado. | `RULE_ALREADY_EXISTS`, `RULE_META_MALFORMED`, `RULE_NOT_FOUND`, `RULE_REVISION_CONFLICT`, `RULE_STATUS_CONFLICT` |
@@ -97,8 +98,8 @@ Extraído de los literales `err('CODE', ...)` de `src/`: **337 códigos distinto
 | `SYMLINK_` | 1 | Códigos emitidos por este dominio. | `SYMLINK_REJECTED` |
 | `TASK_` | 3 | Tareas: conflicto, malformada, no encontrada o bloqueada por otro escritor. | `TASK_CONFLICT`, `TASK_MALFORMED`, `TASK_NOT_FOUND` |
 | `TEMPLATE_` | 4 | Plantillas: malformadas, ausentes, demasiado grandes o con placeholders sin resolver. | `TEMPLATE_MALFORMED`, `TEMPLATE_MISSING`, `TEMPLATE_TOO_LARGE`, `TEMPLATE_UNRESOLVED` |
-| `TOOLS_` | 1 | Códigos emitidos por este dominio. | `TOOLS_STORE_MALFORMED` |
 | `TOOL_` | 6 | Códigos emitidos por este dominio. | `TOOL_ENTRY_NOT_FOUND`, `TOOL_ENTRY_REJECTED`, `TOOL_ENTRY_TOO_LARGE`, `TOOL_EXISTS`, `TOOL_LIMIT`, `TOOL_NOT_FOUND` |
+| `TOOLS_` | 1 | Códigos emitidos por este dominio. | `TOOLS_STORE_MALFORMED` |
 | `UNKNOWN_` | 2 | Clave u host desconocido en una estructura cerrada. | `UNKNOWN_HOST`, `UNKNOWN_KEY` |
 | `UNRESOLVED_` | 1 | Códigos emitidos por este dominio. | `UNRESOLVED_PLACEHOLDER` |
 | `USER_CONFIG_` | 3 | Configuración de usuario: deshabilitada, inválida o malformada. | `USER_CONFIG_DISABLED`, `USER_CONFIG_INVALID`, `USER_CONFIG_MALFORMED` |

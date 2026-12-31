@@ -69,8 +69,9 @@ test('cli: context on a freshly initialized project declares the missing '
     const enrolled = lastJson(io2);
     assert.equal(enrolled.workspace.enrolled, undefined);
     assert.equal(enrolled.workspace.revision, 0);
-    assert.equal(enrolled.workspace.areas, 1);
-    assert.deepEqual(enrolled.workspace.areaKeys, ['project']);
+    // Enrollment does not require or invent areas (owner decision 2026-12-31).
+    assert.equal(enrolled.workspace.areas, 0);
+    assert.deepEqual(enrolled.workspace.areaKeys, []);
     assert.equal(enrolled.pendingJournalError, null);
 
     // Corruption is not absence: context keeps failing with its code.

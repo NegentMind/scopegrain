@@ -589,7 +589,7 @@ test('parity matrix: every required gate maps to an MCP tool or a documented CLI
       'migration list',
       'structure scan/status/show/refresh',
       'vantadb setup/sync/list/reinforce/distill/sync-memory/sync-persona',
-      'task activate/active/deactivate/doc/gate/analyze/converge',
+      'task activate/active/deactivate/doc/gate/analyze/converge/archive/restore',
       'investigate/assess',
     ];
     const contextTool = tools.get('scopegrain_context');

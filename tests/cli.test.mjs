@@ -635,12 +635,12 @@ test('task create and CLOSE emit the readable task document', async () => {
     const task = created.task ?? created;
     assert.equal(created.document.changed, true);
     assert.ok(fs.existsSync(created.document.path));
-    assert.match(fs.readFileSync(created.document.path, 'utf8'), /state: PLAN/);
+    assert.match(fs.readFileSync(created.document.path, 'utf8'), /snapshotState: PLAN/);
     // Dry-run transitions never touch the derived document.
     const ioDry = fakeIO();
     await run(['task', 'transition', '--project', dir, task.id, 'ACT',
       '--revision', '0'], ioDry);
-    assert.match(fs.readFileSync(created.document.path, 'utf8'), /state: PLAN/);
+    assert.match(fs.readFileSync(created.document.path, 'utf8'), /snapshotState: PLAN/);
     for (const [to, rev, extra] of [
       ['ACT', 0, []],
       ['VERIFY', 1, ['--evidence', evidenceFile]],
@@ -658,8 +658,10 @@ test('task create and CLOSE emit the readable task document', async () => {
     const closed = lastJson(ioClose);
     assert.equal(closed.mode, 'applied');
     assert.equal(closed.task.state, 'CLOSE');
-    assert.equal(closed.document.changed, true);
-    assert.match(fs.readFileSync(closed.document.path, 'utf8'), /state: CLOSE/);
+    // Every applied transition refreshed the existing snapshot already, so
+    // the CLOSE-time explicit regeneration is an idempotent no-op.
+    assert.equal(closed.document.changed, false);
+    assert.match(fs.readFileSync(closed.document.path, 'utf8'), /snapshotState: CLOSE/);
     // The CLOSE archive carries the minimum measurement frame: one outcome
     // plus the verify-run ids backing it (none for legacy v1 evidence).
     const progress = fs.readFileSync(

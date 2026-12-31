@@ -4,6 +4,17 @@ import { resolveContext } from '../core/context.mjs';
 import { projectFlag, readJsonInput } from './args.mjs';
 import { finishCreation } from './creation.mjs';
 
+// `artifact add report` stays compatible but is a deprecated alias
+// (owner decision 2026-12-31): typed report V2 produced by `outcome create`
+// is canonical. The CLI result declares the deprecation; no schema changes.
+const ARTIFACT_REPORT_DEPRECATION = Object.freeze({
+  deprecated: true,
+  alias: 'artifact add report',
+  canonical: 'outcome create',
+  message: 'artifact add report writes a legacy free-form report; use '
+    + '`outcome create` (typed report V2 bound to a formal task) as canonical.',
+});
+
 export async function cmdArtifact(sub, positional, flags) {
   const { applyPlan, preflightPlan } = await import('../core/bootstrap.mjs');
   const { getArtifact, listArtifacts, prepareArtifact } = await import('../core/artifacts.mjs');
@@ -14,16 +25,20 @@ export async function cmdArtifact(sub, positional, flags) {
   if (sub === 'add') {
     const input = readJsonInput(flags, 'artifact input');
     const prepared = prepareArtifact(ctx, positional[0], input);
+    const deprecation = positional[0] === 'report'
+      ? { deprecation: ARTIFACT_REPORT_DEPRECATION } : {};
     const planned = preflightPlan(ctx.projectRoot, [prepared.file]);
     if (!flags['--apply']) {
       return {
         mode: 'dry-run', applied: false, artifact: prepared.artifact,
         files: planned.map((f) => ({ path: f.rel, action: f.action })),
+        ...deprecation,
       };
     }
     const result = applyPlan(ctx.projectRoot, planned);
     return {
       mode: 'applied', applied: true, artifact: prepared.artifact, ...result,
+      ...deprecation,
     };
   }
   if (sub === 'list') return listArtifacts(ctx, positional[0]);
@@ -130,10 +145,25 @@ export async function cmdApproval(sub, positional, flags) {
   const ctx = resolveContext({
     project: projectFlag(flags), config: flags['--config'],
   });
-  if (sub === 'show') return getApproval(ctx, positional[0]);
+  const owned = flags['--owned'] === true;
+  if (sub === 'show') {
+    if (owned) {
+      const { createOwnedFlowForWorkspace } =
+        await import('../core/owned-flow.mjs');
+      return createOwnedFlowForWorkspace(ctx).approval.get(positional[0]);
+    }
+    return getApproval(ctx, positional[0]);
+  }
   const input = readJsonInput(flags, 'approval input');
   if (sub === 'target') return describeApprovalTarget(ctx, input);
   if (sub === 'create') {
+    if (owned) {
+      const { createOwnedFlowForWorkspace } =
+        await import('../core/owned-flow.mjs');
+      const flow = createOwnedFlowForWorkspace(ctx);
+      return flags['--apply']
+        ? flow.approval.create(input) : flow.approval.prepare(input);
+    }
     const prepared = prepareApproval(ctx, input);
     return await finishCreation(ctx, 'approval', prepared.approval, prepared.file, flags);
   }
@@ -148,6 +178,21 @@ export async function cmdApproval(sub, positional, flags) {
     const isBatch = input !== null && typeof input === 'object'
       && !Array.isArray(input)
       && (input.match !== undefined || input.ids !== undefined);
+    if (owned) {
+      if (isBatch) {
+        throw err('INVALID_ARGS',
+          'approval answer --owned supports one single answer only; '
+          + 'batch answering stays on the legacy policy path without --owned');
+      }
+      if (!flags['--apply']) {
+        throw err('INVALID_ARGS',
+          'approval answer --owned requires --apply: the owned store has no '
+          + 'non-writing preview; dry-run stays on the legacy path');
+      }
+      const { createOwnedFlowForWorkspace } =
+        await import('../core/owned-flow.mjs');
+      return createOwnedFlowForWorkspace(ctx).approval.answer(input);
+    }
     if (isBatch) {
       if (flags['--apply']) {
         const result = answerApprovalBatch(ctx, input);

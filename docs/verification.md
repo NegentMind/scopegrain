@@ -1170,12 +1170,15 @@ reutilizada falla cerrado con `INVALID_EVIDENCE`. El artefacto durable guarda
 digests y conteos de stdout/stderr, no copia su contenido.
 
 Versionado y grandfathering: una verificacion sin `schemaVersion` o con
-`schemaVersion:1` sigue siendo la attestation historica. `doctor` la reporta
-en `verification-evidence` como warning (`legacyUnbound`) en vez de reescribir
-o rechazar registros antiguos. Los payloads `schemaVersion:2` invalidos son
-fallos estrictos. Esta evidencia prueba que el harness ejecuto ese argv
-aprobado y journalo la observacion acotada; no autentica identidad, intencion,
-cobertura semantica ni lo que ocurrio fuera del flujo supervisado.
+`schemaVersion:1` sigue siendo la attestation historica para las rutas light
+y manual. `doctor` la reporta en `verification-evidence` como warning
+(`legacyUnbound`) en vez de reescribir registros antiguos. Las tareas formales
+(`specId` + `designId`) son mas estrictas: ACCEPT/CLOSE y el gate metodologico
+de ACCEPT rechazan la verificacion legacy con `INVALID_EVIDENCE` y exigen
+`schemaVersion:2` con bindings `verifyRun`. Los payloads `schemaVersion:2`
+invalidos son fallos estrictos. Esta evidencia prueba que el harness ejecuto
+ese argv aprobado y journalo la observacion acotada; no autentica identidad,
+intencion, cobertura semantica ni lo que ocurrio fuera del flujo supervisado.
 
 ### Independencia registrada de review (review schemaVersion 2)
 
@@ -1241,7 +1244,7 @@ propia:
   es cache opcional y no genera warning.
 - **Task docs derivados:** `doctor` publica `task-docs` como warning cuando
   un `.md` derivado de tarea ya no coincide con el JSON autoritativo
-  (`state`/revision u otro campo); `context` emite el conteo y un id de
+  (`snapshotState`/`sourceRevision` u otro campo); `context` emite el conteo y un id de
   ejemplo. La regeneracion es explicita con `scopegrain task doc --project .
   <id> --apply`.
 
@@ -1251,35 +1254,47 @@ propia:
 formal (`specId` + `designId`) por separado: `verification-evidence` expone
 `legacyUnboundFormal`, `formalLegacyTasks`, `checks`, `bound` y
 `boundOfChecks`, y su detail nombra cuantas de las attestations legacy
-pertenecen a ruta formal. Sigue siendo un warning grandfathered (no bloquea
-la operacion diaria) y el fix indica el unico backfill seguro: ejecutar de
-nuevo el chequeo aprobado con `scopegrain verify run <id>` en un workspace
-enrolado y adjuntar verification `schemaVersion: 2` con el
-`runEvidence.reference` devuelto. Nunca se sintetiza ni se reconstruye un
-`verifyRun` desde una attestation legacy; un binding `schemaVersion: 2`
-invalido sigue siendo failure estricto. La auditoria B4 recurrente
+pertenecen a ruta formal. El warning sigue siendo no bloqueante en `doctor`,
+pero el gate formal ya exige el piso: `evaluateMethodology`/ACCEPT
+(`src/core/methodology.mjs`), los gates de transicion ACCEPT/CLOSE
+(`src/core/transition.mjs`) y el helper compartido de `src/core/evidence.mjs`
+rechazan una tarea formal cuya verificacion no sea `schemaVersion: 2` con
+bindings `verifyRun`, devolviendo `INVALID_EVIDENCE`. El unico backfill seguro
+esta declarado en el error y en el fix de `doctor`: ejecutar de nuevo el
+chequeo aprobado con `scopegrain verify run <id>` en un workspace enrolado y
+adjuntar verification `schemaVersion: 2` con el `runEvidence.reference`
+devuelto. Nunca se sintetiza ni se reconstruye un `verifyRun` desde una
+attestation legacy; un binding `schemaVersion: 2` invalido sigue siendo
+failure estricto. La auditoria B4 recurrente
 (`node eval/audit/evidence-audit.mjs --project .`) mide la cobertura real de
-bindings y el pairing tareas sin verificacion/review. Limite declarado: los
-gates de ruta formal ya validan el binding cuando el payload declara
-`schemaVersion: 2`; exigir `schemaVersion: 2` tambien a la evidencia legacy
-de una tarea formal en el gate requiere tocar `src/core/methodology.mjs` /
-`src/core/transition.mjs` y queda fuera de este cambio de `doctor`.
+bindings y el pairing tareas sin verificacion/review.
 
-### Stores owned mutables: facade unico y cableado pendiente (tarea 395cd2c2)
+### Stores owned mutables: facade unico y cableado CLI/MCP (tareas 395cd2c2/4311e8ab)
 
 `src/core/owned-flow.mjs` define el modelo unico para los cuatro dominios
 mutables owned (tarea, aprobacion, sesion, workspace/areas):
 `MUTABLE_OWNED_DOMAINS` declara tienda y metodos, `createOwnedFlowStores`
 construye las cuatro tiendas bajo un unico grant validado de `areaIds` (el
 store de workspace enlaza primero y falla cerrado si el workspace no esta
-enrolado), `resolveOwnedFlowRoute` decide explicitamente entre `legacy`
-(por defecto, sin adopcion implicita de registros legacy) y `owned`
-(`owned: true`), y `ownedFlowAreas` expone las areas enroladas o `null`.
-Limite declarado: el cableado de consumidores CLI/MCP (`src/cli/task.mjs`,
-`src/cli/session.mjs`, `src/mcp/server.mjs`) queda pendiente porque esta
-fuera de la propiedad de este cambio; los stores siguen siendo opt-in y la
-ruta legacy queda intacta. Los tests `tests/wave-owned-flow.test.mjs`
-ejercitan create/get/update de los cuatro dominios a traves del facade.
+enrolado), `createOwnedFlowForWorkspace` construye las cuatro tiendas desde
+las areas del workspace enrolado y falla cerrado con `WORKSPACE_NOT_FOUND` si
+no hay descriptor, `resolveOwnedFlowRoute` decide explicitamente entre
+`legacy` (por defecto, sin adopcion implicita de registros legacy) y `owned`
+(`owned: true`), y `ownedFlowAreas` expone las areas enroladas o `null`. El
+cableado es solo opt-in explicito: la CLI `task create|show|transition`,
+`approval create|show|answer`, `session create|show|record|resume` y
+`workspace show|init` aceptan `--owned`; MCP `task_create`,
+`task_transition`, `get_task`, `approval_create`, `approval_answer`,
+`approval_get`, `session_get`, `session_resume` aceptan `owned:true`. Session
+create/record y las operaciones de workspace siguen siendo solo CLI (no existe
+tool MCP; el perfil de 79 tools no cambia). Sin el flag la ruta legacy queda
+intacta; con el, un workspace no enrolado o un area desconocida/fuera del
+grant falla cerrado y los registros legacy nunca se adoptan.
+`approval answer --owned` exige `--apply`/`apply:true` (sin preview owned; el
+batch sigue en legacy) y `workspace init --owned` actualiza areas de un
+descriptor enrolado. `tests/wave-owned-flow.test.mjs` ejercita el facade y
+`tests/owned-verify-wave-flow.test.mjs` cubre paridad CLI, MCP, fail-closed y
+defecto legacy.
 
 ### Migracion de una sola vez del fingerprint de descubrimiento (tareas 274/279, 2026-12-12)
 
@@ -1456,7 +1471,7 @@ cobertura del job `test` ya no solo reporta, afirma un suelo de lineas.
   a lo medido localmente: el gate nace para no retroceder, no para
   fingir un objetivo inalcanzable. El job `audit` de la tarea 440 y el
   resto de pasos quedan intactos.
-- **Excepciones:** ninguna activa. Si alguna vez hiciera falta una,
+- **Excepciones:** `policy/exceptions.json` y `scripts/check-exceptions.mjs` se ejecutan en el job lint de CI (y en `npm run exceptions:check`): una excepción necesita id, scope, approvedBy, until y reason, y las vencidas bloquean. Hoy no hay excepciones activas. Si alguna vez hiciera falta una,
   debe documentarse en el comentario del workflow antes de fusionar,
   con id, motivo, fecha de expiracion y condicion de retirada;
   bajar el suelo sin una remedicion registrada no es una excepcion.

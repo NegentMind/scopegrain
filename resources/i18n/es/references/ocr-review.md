@@ -5,7 +5,7 @@ defectos de layout, los errores de contenido y los artefactos de
 extracción/OCR. Registra qué superficies, tamaños, estados e idiomas se
 ejercitaron. Una superficie visual inaccesible es un vacío de evidencia, no
 un aprobado implícito. No inferzas el comportamiento del lector de pantalla
-a partir de una sola captura.
+a partir de una sola captura de pantalla.
 
 ## Checklist de revisión visual
 
@@ -18,10 +18,10 @@ a partir de una sola captura.
       interacción e idiomas se ejercitaron. Un estado no ejercitado es "no
       revisado", no "aprobado".
 - [ ] Cuando la superficie visual es inaccesible para el revisor (headless,
-      sin canal de captura), reporta un vacío de evidencia — nunca marques
+      sin canal de captura de pantalla), reporta un vacío de evidencia — nunca marques
       el criterio en verde por defecto.
-- [ ] Una captura por sí sola no establece el orden de teclado ni el
-      comportamiento del lector de pantalla; esos necesitan su propio
+- [ ] Una captura de pantalla por sí sola no establece el orden de teclado ni
+      el comportamiento del lector de pantalla; esos necesitan su propio
       ejercicio (ver `accessibility-checklist.md`).
 
 ---

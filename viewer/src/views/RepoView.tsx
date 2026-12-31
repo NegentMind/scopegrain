@@ -478,9 +478,19 @@ export function RepoView() {
   }
   if (!data) return null;
 
+  const notice = (
+    <div
+      role="note"
+      className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn"
+    >
+      {t('repo.experimentalNotice')}
+    </div>
+  );
+
   if (!data.available) {
     return (
       <div>
+        {notice}
         {toolbar}
         <EmptyBox
           title={t('repo.ghUnavailable')}
@@ -498,6 +508,7 @@ export function RepoView() {
 
   return (
     <div className="space-y-4">
+      {notice}
       {toolbar}
       <SummaryCard data={data} />
       <PullRequestsCard items={data.pullRequests} />

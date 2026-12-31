@@ -22,16 +22,29 @@ Request template: `resources/core/prompts/review-request.md`. A real full review
 
 ## The reports
 
-A report is a dated snapshot of state, stored under the `reports` path (`.scopegrain/reports/` by default):
+The canonical report path is **`outcome create` (report V2)**: a typed
+`kind: report` artifact with `schemaVersion: 2`, digest-bound to the formal
+task, spec, design, plan and verification (see `docs/workflows.md` and
+`docs/outcome-data.schema.json`). The other two formats stay available as
+**compatible deprecated aliases** (owner decision 2026-12-31; ADR 0010) and
+declare `deprecation` in their JSON result without changing behavior:
 
 ```powershell
+# Canonical: report V2 bound to a formal task in REVIEW
+scopegrain outcome create --project . --input outcome.json --apply
+# Legacy alias: doctor snapshot (status ok/warnings/failures)
 scopegrain report save --project . --apply
 scopegrain report list --project . --tail 3
+# Legacy alias: free-form V1 report under reports/
+scopegrain artifact add report --project . --input report.json --apply
 ```
 
-`report save` writes `<timestamp>-status.json` with the doctor state (status and ok/warnings/failures summary). `report list --tail N` lists the folder's `.json` files in reverse name order: since the folder co-hosts other UUID-named artifacts (e.g. `f4-transition-verify.json`), filter `*-status.json` to see only the status reports.
+`report save` writes `<timestamp>-status.json` with the doctor state;
+`report list --tail N` lists the folder's `.json` files in reverse name order
+(filter `*-status.json` to see only doctor snapshots). `artifact add report`
+writes a free-form V1 artifact without a task binding.
 
-- They are local state (`.scopegrain/` is git-ignored): they do not travel with a clone.
+- They are local state (`.scopegrain/` is git-ignored): they do not travel with a clone; sharing evidence is an [opt-in read-only export](evidence-export.md).
 - They are evidence of a concrete run, **not a gate**: a report blocks nothing.
 - Research and audit reports live separately in `.scopegrain/research/` with their own convention (`docs/research.md`).
 - A task's result report is linked from its verification evidence (`verify run` and the transition), not pasted into the record by hand.

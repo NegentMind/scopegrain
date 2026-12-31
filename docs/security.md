@@ -430,6 +430,12 @@ son decisiones del owner.
 - **El archivo legacy no es seguro por omission.** `legacy/opencode/` puede
   contener secretos historicos; esta fuera del circuito activo y de Git,
   pendiente de auditoria antes de cualquier distribucion.
+- **Telemetria de aprobaciones agregada, no vigilancia.**
+  `approvalTelemetry` (`src/core/approval-telemetry.mjs`) solo lee el libro
+  de aprobaciones y devuelve volumen y latencia agregados; excluye actores,
+  comentarios y contenido de objetivos, no escribe telemetria nueva y no
+  construye lineas temporales por persona. Los limites del libro (actores
+  declarados, sin firmas humanas) siguen aplicando.
 
 ## Recomendaciones de despliegue
 

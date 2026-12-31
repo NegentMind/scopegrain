@@ -5,7 +5,7 @@ dependencias y estado. El backlog del owner puede usar una representación
 distinta. Los planes de Scopegrain usan claves de tarea estables mapeadas a
 registros de tarea UUID. La preparación se deriva de las dependencias
 actuales; CLOSE no se infiere de un resumen en prosa. La prioridad y la
-disponibilidad por dependencias son cosas distintas.
+preparación por dependencias son cosas distintas.
 
 ## Capa semántica de tareas (schemaVersion 3)
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Task e6fd1d54: family --help lists the family's subcommands (bounded),
-// and per-verb help carries required flags, input schema, example, exit
-// codes and output envelope.
+// Task e6fd1d54 + 4f9bdead: family --help lists the family's subcommands
+// (bounded), per-verb --help is brief by default and --full carries required
+// flags, input schema, example, exit codes and output envelope.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { run } from '../src/cli.mjs';
@@ -19,16 +19,22 @@ test('task --help lists task subcommands instead of the global table', async () 
     .filter((key) => key.startsWith('task '))
     .map((key) => key.slice('task '.length));
   assert.equal(help.family, 'task');
+  assert.equal(help.mode, 'brief');
   assert.deepEqual(help.subcommandNames, expected);
-  assert.ok(help.subcommands.some((s) => s.command === 'task list'));
-  assert.ok(help.subcommands.some((s) => s.command === 'task create'));
-  assert.ok(!help.subcommands.some((s) => s.command.startsWith('journal ')));
-  assert.ok(Buffer.byteLength(io.out.stdout.at(-1), 'utf8') < 20000,
-    'family help must stay bounded, not the 64KB global table');
+  assert.ok(Buffer.byteLength(io.out.stdout.at(-1), 'utf8') < 10000,
+    'brief family help must stay bounded, not the 64KB global table');
+  // --full carries the enriched subcommand entries.
+  const fullIo = fakeIO();
+  assert.equal(await run(['task', '--help', '--full'], fullIo), 0);
+  const full = lastJson(fullIo);
+  assert.equal(full.mode, 'full');
+  assert.ok(full.subcommands.some((s) => s.command === 'task list'));
+  assert.ok(full.subcommands.some((s) => s.command === 'task create'));
+  assert.ok(!full.subcommands.some((s) => s.command.startsWith('journal ')));
   // Other families resolve the same way.
   for (const family of ['journal', 'dist', 'eval']) {
     const f = fakeIO();
-    assert.equal(await run([family, '--help'], f), 0, family);
+    assert.equal(await run([family, '--help', '--full'], f), 0, family);
     const payload = lastJson(f);
     assert.equal(payload.family, family);
     assert.ok(payload.subcommands.length > 0, family);
@@ -39,9 +45,10 @@ test('task --help lists task subcommands instead of the global table', async () 
 
 test('task create --help documents required flags, input schema, example and output', async () => {
   const io = fakeIO();
-  assert.equal(await run(['task', 'create', '--help'], io), 0);
+  assert.equal(await run(['task', 'create', '--help', '--full'], io), 0);
   const help = lastJson(io);
   assert.equal(help.command, 'task create');
+  assert.equal(help.mode, 'full');
   assert.ok(help.required.includes('--project'));
   assert.ok(help.required.includes('--input'));
   assert.deepEqual(help.requiredFlags, help.required);
@@ -65,7 +72,7 @@ test('task create --help documents required flags, input schema, example and out
 
 test('task list --help exposes filters, summary and pagination metadata', async () => {
   const io = fakeIO();
-  assert.equal(await run(['task', 'list', '--help'], io), 0);
+  assert.equal(await run(['task', 'list', '--help', '--full'], io), 0);
   const help = lastJson(io);
   assert.equal(help.command, 'task list');
   for (const flag of ['--state', '--priority', '--backlog', '--limit',
@@ -80,12 +87,30 @@ test('task list --help exposes filters, summary and pagination metadata', async 
   assert.ok(Array.isArray(help.notes) && help.notes.length > 0);
 });
 
-test('every canonical verb has bounded enriched help metadata', async () => {
+test('every canonical verb has bounded brief help by default', async () => {
   for (const key of Object.keys(COMMAND_SPECS)) {
     const io = fakeIO();
     assert.equal(await run([...key.split(' '), '--help'], io), 0, key);
     const help = lastJson(io);
     assert.equal(help.command, key, key);
+    assert.equal(help.mode, 'brief', key);
+    assert.ok(Array.isArray(help.required), key);
+    assert.ok(help.required.every((f) => help.flags.includes(f)), key);
+    assert.equal(help.inputSchema, undefined, key);
+    assert.equal(help.flagDetails, undefined, key);
+    assert.equal(typeof help.description, 'string', key);
+    assert.ok(Buffer.byteLength(io.out.stdout.at(-1), 'utf8') < 20000,
+      `${key} help exceeded 20KB`);
+  }
+});
+
+test('every canonical verb has bounded enriched help metadata under --full', async () => {
+  for (const key of Object.keys(COMMAND_SPECS)) {
+    const io = fakeIO();
+    assert.equal(await run([...key.split(' '), '--help', '--full'], io), 0, key);
+    const help = lastJson(io);
+    assert.equal(help.command, key, key);
+    assert.equal(help.mode, 'full', key);
     assert.ok(Array.isArray(help.required), key);
     assert.ok(help.required.every((f) => help.flags.includes(f)), key);
     assert.ok(help.inputSchema === null

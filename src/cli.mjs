@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-// CLI command surface. All results go to stdout as JSON; failures go to
-// stderr as {error:{code,message}} with a non-zero exit code.
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import { err, toErrorPayload } from './core/errors.mjs';
@@ -14,10 +12,6 @@ import { COMMAND_SPECS, WORKFLOW_ALIAS_FLAGS, helpResult, familyHelpResult,
 import { projectFlag, readInputFile, readJsonInput, warnInputOutsideProject,
   withAncestorProjectRoot }
   from './cli/args.mjs';
-// Command families load on demand: a one-shot invocation only pays for the
-// module it actually dispatches to. Every call site is `await cmdX(...)`, so
-// the wrappers are transparent. Dynamic import() is cached by the runtime, so
-// sharing a module across its exports costs nothing after the first load.
 async function importCliModule(spec) {
   try {
     return await import(spec);
@@ -26,58 +20,19 @@ async function importCliModule(spec) {
   }
 }
 const lazyCmd = (spec, name) => async (...args) => (await importCliModule(spec))[name](...args);
-const cmdInit = lazyCmd('./cli/init.mjs', 'cmdInit');
-const cmdTask = lazyCmd('./cli/task.mjs', 'cmdTask');
-const cmdCatalog = lazyCmd('./cli/catalog.mjs', 'cmdCatalog');
-const cmdSkills = lazyCmd('./cli/skills.mjs', 'cmdSkills');
-const cmdResource = lazyCmd('./cli/resource.mjs', 'cmdResource');
-const cmdDist = lazyCmd('./cli/dist.mjs', 'cmdDist');
-const cmdWorkflow = lazyCmd('./cli/workflow.mjs', 'cmdWorkflow');
-const cmdPlan = lazyCmd('./cli/plan.mjs', 'cmdPlan');
-const cmdArtifact = lazyCmd('./cli/artifact.mjs', 'cmdArtifact');
-const cmdOwnedSpecification = lazyCmd('./cli/artifact.mjs', 'cmdOwnedSpecification');
-const cmdOwnedFormalArtifact = lazyCmd('./cli/artifact.mjs', 'cmdOwnedFormalArtifact');
-const cmdTypedArtifact = lazyCmd('./cli/artifact.mjs', 'cmdTypedArtifact');
-const cmdConstitution = lazyCmd('./cli/artifact.mjs', 'cmdConstitution');
-const cmdApproval = lazyCmd('./cli/artifact.mjs', 'cmdApproval');
-const cmdContext = lazyCmd('./cli/context.mjs', 'cmdContext');
-const cmdStructure = lazyCmd('./cli/structure.mjs', 'cmdStructure');
-const cmdUserConfig = lazyCmd('./cli/config.mjs', 'cmdUserConfig');
-const cmdWorkspace = lazyCmd('./cli/workspace.mjs', 'cmdWorkspace');
-const cmdCapture = lazyCmd('./cli/capture.mjs', 'cmdCapture');
-const cmdNote = lazyCmd('./cli/note.mjs', 'cmdNote');
-const cmdReport = lazyCmd('./cli/report.mjs', 'cmdReport');
-const cmdMemory = lazyCmd('./cli/memory.mjs', 'cmdMemory');
-const cmdMetrics = lazyCmd('./cli/metrics.mjs', 'cmdMetrics');
-const cmdActivity = lazyCmd('./cli/activity.mjs', 'cmdActivity');
-const cmdHooks = lazyCmd('./cli/hooks.mjs', 'cmdHooks');
-const cmdGoal = lazyCmd('./cli/goal.mjs', 'cmdGoal');
-const cmdJournal = lazyCmd('./cli/journal.mjs', 'cmdJournal');
-const cmdMigration = lazyCmd('./cli/migrations.mjs', 'cmdMigration');
-const cmdVantaDB = lazyCmd('./cli/vantadb.mjs', 'cmdVantaDB');
-const cmdMethodology = lazyCmd('./cli/methodology.mjs', 'cmdMethodology');
-const cmdSession = lazyCmd('./cli/session.mjs', 'cmdSession');
-const cmdSavepoint = lazyCmd('./cli/savepoint.mjs', 'cmdSavepoint');
-const cmdAdopt = lazyCmd('./cli/lifecycle.mjs', 'cmdAdopt');
-const cmdUpdate = lazyCmd('./cli/lifecycle.mjs', 'cmdUpdate');
-const cmdBackup = lazyCmd('./cli/lifecycle.mjs', 'cmdBackup');
-const cmdRestore = lazyCmd('./cli/lifecycle.mjs', 'cmdRestore');
-const cmdUninstall = lazyCmd('./cli/lifecycle.mjs', 'cmdUninstall');
-const cmdHelper = lazyCmd('./cli/lifecycle.mjs', 'cmdHelper');
-const cmdTools = lazyCmd('./cli/tools.mjs', 'cmdTools');
-const cmdHost = lazyCmd('./cli/lifecycle.mjs', 'cmdHost');
-const cmdAssess = lazyCmd('./cli/assess.mjs', 'cmdAssess');
-const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate');
-const cmdVerify = lazyCmd('./cli/verify.mjs', 'cmdVerify');
-const cmdRule = lazyCmd('./cli/rule.mjs', 'cmdRule');
-const cmdView = lazyCmd('./cli/view.mjs', 'cmdView');
-const cmdWorktree = lazyCmd('./cli/worktree.mjs', 'cmdWorktree');
-
+const cmdInit = lazyCmd('./cli/init.mjs', 'cmdInit'); const cmdTask = lazyCmd('./cli/task.mjs', 'cmdTask'); const cmdCatalog = lazyCmd('./cli/catalog.mjs', 'cmdCatalog'); const cmdSkills = lazyCmd('./cli/skills.mjs', 'cmdSkills');
+const cmdResource = lazyCmd('./cli/resource.mjs', 'cmdResource'); const cmdDist = lazyCmd('./cli/dist.mjs', 'cmdDist'); const cmdWorkflow = lazyCmd('./cli/workflow.mjs', 'cmdWorkflow'); const cmdPlan = lazyCmd('./cli/plan.mjs', 'cmdPlan');
+const cmdArtifact = lazyCmd('./cli/artifact.mjs', 'cmdArtifact'); const cmdOwnedSpecification = lazyCmd('./cli/artifact.mjs', 'cmdOwnedSpecification'); const cmdOwnedFormalArtifact = lazyCmd('./cli/artifact.mjs', 'cmdOwnedFormalArtifact'); const cmdTypedArtifact = lazyCmd('./cli/artifact.mjs', 'cmdTypedArtifact');
+const cmdConstitution = lazyCmd('./cli/artifact.mjs', 'cmdConstitution'); const cmdApproval = lazyCmd('./cli/artifact.mjs', 'cmdApproval'); const cmdContext = lazyCmd('./cli/context.mjs', 'cmdContext'); const cmdStructure = lazyCmd('./cli/structure.mjs', 'cmdStructure');
+const cmdUserConfig = lazyCmd('./cli/config.mjs', 'cmdUserConfig'); const cmdWorkspace = lazyCmd('./cli/workspace.mjs', 'cmdWorkspace'); const cmdCapture = lazyCmd('./cli/capture.mjs', 'cmdCapture'); const cmdNote = lazyCmd('./cli/note.mjs', 'cmdNote');
+const cmdReport = lazyCmd('./cli/report.mjs', 'cmdReport'); const cmdMemory = lazyCmd('./cli/memory.mjs', 'cmdMemory'); const cmdMetrics = lazyCmd('./cli/metrics.mjs', 'cmdMetrics'); const cmdActivity = lazyCmd('./cli/activity.mjs', 'cmdActivity');
+const cmdHooks = lazyCmd('./cli/hooks.mjs', 'cmdHooks'); const cmdGoal = lazyCmd('./cli/goal.mjs', 'cmdGoal'); const cmdJournal = lazyCmd('./cli/journal.mjs', 'cmdJournal'); const cmdMigration = lazyCmd('./cli/migrations.mjs', 'cmdMigration');
+const cmdVantaDB = lazyCmd('./cli/vantadb.mjs', 'cmdVantaDB'); const cmdMethodology = lazyCmd('./cli/methodology.mjs', 'cmdMethodology'); const cmdSession = lazyCmd('./cli/session.mjs', 'cmdSession'); const cmdSavepoint = lazyCmd('./cli/savepoint.mjs', 'cmdSavepoint');
+const cmdAdopt = lazyCmd('./cli/lifecycle.mjs', 'cmdAdopt'); const cmdUpdate = lazyCmd('./cli/lifecycle.mjs', 'cmdUpdate'); const cmdBackup = lazyCmd('./cli/lifecycle.mjs', 'cmdBackup'); const cmdRestore = lazyCmd('./cli/lifecycle.mjs', 'cmdRestore');
+const cmdUninstall = lazyCmd('./cli/lifecycle.mjs', 'cmdUninstall'); const cmdHelper = lazyCmd('./cli/lifecycle.mjs', 'cmdHelper'); const cmdTools = lazyCmd('./cli/tools.mjs', 'cmdTools'); const cmdHost = lazyCmd('./cli/lifecycle.mjs', 'cmdHost');
+const cmdAssess = lazyCmd('./cli/assess.mjs', 'cmdAssess'); const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate'); const cmdVerify = lazyCmd('./cli/verify.mjs', 'cmdVerify'); const cmdRule = lazyCmd('./cli/rule.mjs', 'cmdRule');
+const cmdView = lazyCmd('./cli/view.mjs', 'cmdView'); const cmdWorktree = lazyCmd('./cli/worktree.mjs', 'cmdWorktree');
 // Documented-surface anchor only: docs-cli-drift parses this literal
-// (extractCliVerbs) and tests/cli-modularization asserts it stays in parity
-// with COMMAND_SPECS. Dispatch below reads COMMAND_SPECS directly, so a new
-// canonical verb is reachable without a hand copy here. Exported so the
-// anchor is a real module binding instead of dead code.
 export const COMMANDS = {
   inspect: COMMAND_SPECS['inspect'],
   init: COMMAND_SPECS['init'],
@@ -130,6 +85,8 @@ export const COMMANDS = {
   'note search': COMMAND_SPECS['note search'],
   'task create': COMMAND_SPECS['task create'],
   'task list': COMMAND_SPECS['task list'],
+  'task archive': COMMAND_SPECS['task archive'],
+  'task restore': COMMAND_SPECS['task restore'],
   'task meta': COMMAND_SPECS['task meta'],
   'task repair': COMMAND_SPECS['task repair'],
   'task authorize': COMMAND_SPECS['task authorize'],
@@ -284,7 +241,6 @@ export const COMMANDS = {
   'worktree remove': COMMAND_SPECS['worktree remove'],
   'worktree sync': COMMAND_SPECS['worktree sync'],
 };
-
 const VALUE_FLAGS = new Set([
   '--project', '--config', '--answers', '--evidence',
   '--title', '--contract', '--author', '--scope', '--revision',
@@ -310,24 +266,17 @@ const BOOL_FLAGS = new Set([
   '--reconcile', '--defaults', '--probe', '--diff', '--no-vantadb',
   '--record', '--keep-files', '--no-resume', '--lazy', '--full', '--no-structure', '--repin', '--retire-pending',
   '--all', '--all-hosts', '--allow-write', '--allow-config-write', '--allow-data-write', '--allow-global-config-write', '--compact', '--skip-chain-scan', '--explain', '--gate', '--partial', '--report', '--no-reload', '--gate-only',
-  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--personal', '--usage', '--summary',
-  '--print-template',
+  '--install-hooks', '--waves', '--http', '--pr', '--encrypt', '--programmed', '--guided', '--personal', '--usage', '--summary', '--include-archived',
+  '--print-template', '--brief',
 ]);
 const REJECTED_FLAGS = new Set(['--yes', '--force']);
 const VERSION_FLAGS = new Set(['--version', '-v', '-V']);
-
 function parseArgs(argv) {
   const flags = {};
   const positional = [];
-  // Unknown-flag errors are deferred so an explicit --help still wins:
-  // `cmd --help --typo` prints that verb's help instead of failing.
-  // Structurally broken argv (missing/empty value, --yes/--force) still
-  // throws immediately — help never masks a malformed command line.
   const unknownFlags = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    // GNU separator: everything after a bare `--` is positional, even
-    // strings that look like flags.
     if (a === '--') {
       positional.push(...argv.slice(i + 1));
       break;
@@ -349,8 +298,6 @@ function parseArgs(argv) {
       }
       flags[a] = argv[++i];
     } else if (typeof a !== 'string') {
-      // Programmatic callers (tests, embedders) may pass non-string argv
-      // elements; reject structurally instead of crashing on .startsWith.
       throw err('INVALID_ARGS',
         `argv[${i}] must be a string; got ${a === null ? 'null' : typeof a}`);
     } else if (a.startsWith('--')) {
@@ -373,11 +320,6 @@ function parseArgs(argv) {
       }
       flags[name] = a.slice(eq + 1);
     } else if (a.startsWith('-') && a !== '-') {
-      // A single-dash token is a flag, never a positional: `task show -x`
-      // must fail as an unknown flag instead of resolving "-x" as an ID.
-      // A bare `-` stays positional: it is the documented "active task"
-      // sentinel (`task gate - <action>`). A bare `--` remains the escape
-      // hatch for any other leading-dash positional.
       unknownFlags.push(err('INVALID_ARGS', `unknown flag ${a}`));
     } else {
       positional.push(a);
@@ -385,9 +327,6 @@ function parseArgs(argv) {
   }
   return { flags, positional, unknownFlags };
 }
-
-// Family -> subcommand names, derived from the canonical spec table so both
-// dispatch and the "missing subcommand" error stay free of a hand copy.
 const FAMILIES = new Map();
 for (const key of Object.keys(COMMAND_SPECS)) {
   const space = key.indexOf(' ');
@@ -396,11 +335,9 @@ for (const key of Object.keys(COMMAND_SPECS)) {
   if (!FAMILIES.has(family)) FAMILIES.set(family, []);
   FAMILIES.get(family).push(key.slice(space + 1));
 }
-
 export async function run(argv, io) {
   try {
     if (VERSION_FLAGS.has(argv[0])) {
-      // `--version junk` fails instead of silently falling back to help.
       if (argv.length > 1) {
         throw err('INVALID_ARGS',
           `--version takes no arguments; got '${argv[1]}'`);
@@ -418,16 +355,15 @@ export async function run(argv, io) {
       io.stdout(JSON.stringify(helpResult(), null, 2));
       return 0;
     }
-
     const { flags, positional, unknownFlags } = parseArgs(argv);
+    if (flags['--brief'] === true && flags['--full'] === true) {
+      throw err('INVALID_ARGS', '--brief and --full are mutually exclusive');
+    }
     if (positional.length === 0 || positional[0] === 'help') {
-      // A bare flag is not a command (`scopegrain -x` fails, not helps); `help [words...]` is the intention guide, not a surface verb.
       if (unknownFlags.length > 0 && positional[0] !== 'help') throw unknownFlags[0];
       io.stdout(JSON.stringify(positional[0] === 'help' ? intentionHelpResult(positional.slice(1)) : helpResult(), null, 2));
       return 0;
     }
-    // An empty --project is malformed argv: reject it before resolution or
-    // any catalog/context work, and never let --help mask it.
     if (flags['--project'] === '') {
       throw err('INVALID_ARGS', '--project requires a non-empty path');
     }
@@ -437,8 +373,6 @@ export async function run(argv, io) {
     const threeKey = positional.length >= 3
       ? positional.slice(0, 3).join(' ') : null;
     if (threeKey !== null && Object.hasOwn(COMMAND_SPECS, threeKey)) {
-      // Longest match wins: three-token verbs (journal legal-hold place)
-      // bind before the two-token family reading of the same prefix.
       cmdKey = threeKey;
       spec = COMMAND_SPECS[cmdKey];
     } else if (FAMILIES.has(positional[0])) {
@@ -448,14 +382,8 @@ export async function run(argv, io) {
       cmdKey = positional[0];
       spec = COMMAND_SPECS[cmdKey];
     } else {
-      // Aliases derive from canonical catalog command ids; catalog is only
-      // loaded on this path so inspect/init stay independent of it. With
-      // --project the alias set comes from the workspace snapshot.
       const { loadCatalog, loadWorkspaceCatalog } =
         await importCliModule('./core/catalog.mjs');
-      // A detected ancestor project also binds the workspace snapshot;
-      // a broken detected config falls back to the installation
-      // catalog and the real error surfaces at context resolution.
       const aliasProject = flags['--project']
         ?? detectProjectRoot(process.cwd());
       let cat = null;
@@ -482,7 +410,8 @@ export async function run(argv, io) {
     if (!spec) {
       if (flags['--help']) {
         io.stdout(JSON.stringify(FAMILIES.has(positional[0])
-          ? familyHelpResult(positional[0]) : helpResult(), null, 2));
+          ? familyHelpResult(positional[0], { full: flags['--full'] === true })
+          : helpResult(), null, 2));
         return 0;
       }
       const family = FAMILIES.get(positional[0]);
@@ -495,14 +424,13 @@ export async function run(argv, io) {
         `unknown command '${positional.slice(0, 2).join(' ')}'; run scopegrain --help`);
     }
     if (flags['--help']) {
-      const help = commandHelpResult(cmdKey);
+      const help = commandHelpResult(cmdKey, { full: flags['--full'] === true });
       if (aliasCommand !== null) {
         help.description = 'catalog command alias resolved to a workflow packet';
       }
       io.stdout(JSON.stringify(help, null, 2));
       return 0;
     }
-    // Unknown and inapplicable flags fail only after --help had its chance.
     if (unknownFlags.length > 0) throw unknownFlags[0];
     for (const name of Object.keys(flags)) {
       if (!spec.flags.includes(name)) {
@@ -516,8 +444,6 @@ export async function run(argv, io) {
       throw err('INVALID_ARGS',
         `wrong argument count for ${cmdKey}: ${spec.usage}`);
     }
-    // --print-template: print the verb's input template/schema guide and
-    // exit without reading input or writing anything.
     if (flags['--print-template'] === true) {
       if (Object.hasOwn(flags, '--input') || Object.hasOwn(flags, '--data')) {
         throw err('INVALID_ARGS',
@@ -536,7 +462,7 @@ export async function run(argv, io) {
         });
         templateResult = taskCreateTemplate(ctx);
       } else {
-        const help = commandHelpResult(cmdKey);
+        const help = commandHelpResult(cmdKey, { full: true });
         templateResult = {
           command: cmdKey,
           template: 'input-schema-guide',
@@ -552,20 +478,13 @@ export async function run(argv, io) {
       io.stdout(JSON.stringify(templateResult, null, 2));
       return 0;
     }
-    // SEC-06: capture the ancestor-detected root before dispatch so a
-    // mutating verb that bound its project implicitly can disclose it.
     const ancestorProjectRoot = flags['--project'] === undefined
       ? detectProjectRoot(process.cwd()) : null;
-    // SEC-04: warn before dispatch (argv already validated, so --help and
-    // usage errors stay warning-free) — a dispatch failure can no longer
-    // swallow the outside-project notice.
     warnInputOutsideProject(io, cmdKey, spec, flags, rest);
     let result;
     if (cmdKey === 'inspect') {
       const project = projectFlag(flags);
       if (flags['--save'] === true) {
-        // Persistence reuses the existing repin machinery: preview by
-        // default, --apply writes config.discovery + discovery.json.
         const { repinDiscovery } = await importCliModule('./core/bootstrap.mjs');
         result = repinDiscovery({
           projectRoot: project,
@@ -647,9 +566,6 @@ export async function run(argv, io) {
       result = await cmdArtifact(cmdKey.slice(9), rest, flags);
     } else if (['specification', 'design', 'outcome'].includes(positional[0])
         && flags['--owned']) {
-      // One routing rule for all three families: --owned explicitly selects
-      // the journal-backed owned store; without it the typed artifact store
-      // is read (specification/design/outcome show).
       result = positional[0] === 'specification'
         ? await cmdOwnedSpecification(positional[1], rest, flags)
         : await cmdOwnedFormalArtifact(positional[0], positional[1], rest, flags);
@@ -718,12 +634,9 @@ export async function run(argv, io) {
     } else {
       throw err('INVALID_ARGS', `unknown command '${cmdKey}'`);
     }
-    // SEC-06: disclose the ancestor-bound root on mutating results.
     if (ancestorProjectRoot !== null && isMutatingCommand(cmdKey, flags)) {
       result = withAncestorProjectRoot(result, ancestorProjectRoot);
     }
-    // --fields CSV: top-level key projection for large packets
-    // (context/workflow whitelist the flag; other verbs reject it).
     if (flags['--fields'] !== undefined && result !== null
         && typeof result === 'object' && !Array.isArray(result)) {
       const keep = flags['--fields'].split(',')
@@ -733,34 +646,18 @@ export async function run(argv, io) {
           .map((k) => [k, result[k]]));
     }
     io.stdout(JSON.stringify(result, null, flags['--compact'] || result?.summary === true ? 0 : 2));
-    // Commands may request a specific success-path exit code through
-    // io.exitCode (verify run --fail-on-error); absent means 0.
     return Number.isInteger(io.exitCode) ? io.exitCode : 0;
   } catch (e) {
-
-    // A module that failed to load (for example a concurrent edit leaves
-    // a syntax error in a command dependency) arrives here as a raw Node
-    // error. Convert it into a safe, actionable envelope naming the module
-    // instead of the opaque `internal error`, preserving fail-closed exit 1.
     const failure = isModuleLoadFailure(e) ? moduleLoadError(e) : e;
     const payload = toErrorPayload(failure);
     if (failure.conflicts) payload.conflicts = failure.conflicts;
     io.stderr(JSON.stringify({ error: payload }, null, 2));
-    // Usage errors exit 2 (the common CLI convention); every other
-    // failure keeps exit 1. task gate's documented contract reserves
-    // 2 for deny on the success path — a usage-error 2 is equally
-    // fail-closed for a host hook.
     return failure && failure.code === 'INVALID_ARGS' ? 2 : 1;
   } finally {
     if (typeof io.close === 'function') io.close();
   }
 }
-
-// Default IO bound to real stdio; the interactive ask uses readline.
 export function defaultIO() {
-  // A consumer that truncates the stream (`| head`, `| Select -First`)
-  // raises EPIPE on the next write — exit cleanly instead of crashing
-  // with an unhandled 'error' event. Other stream errors still throw.
   process.stdout.on('error', (e) => {
     if (e && e.code === 'EPIPE') process.exit(0);
     throw e;
@@ -776,8 +673,6 @@ export function defaultIO() {
     stderr: (s) => process.stderr.write(s + '\n'),
     ask: async (label, def) => {
       rl = rl || readline.createInterface({
-        // Two-stream rule: prompts are UI noise and belong to stderr so
-        // stdout never carries anything but the result JSON.
         input: process.stdin, output: process.stderr,
       });
       const suffix = def ? ` [${def}]` : '';

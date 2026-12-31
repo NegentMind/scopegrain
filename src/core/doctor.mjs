@@ -36,13 +36,14 @@ import {
   OUTBOX_DEFAULT_MAX_AGE_DAYS, inspectStructureStatus, outboxAgeExceeded,
   outboxWarningThreshold,
 } from './context-packet.mjs';
-import { renderTaskDoc } from './taskdoc.mjs';
+import { taskDocMatches } from './taskdoc.mjs';
 import { validateVerification, validateReview } from './evidence.mjs';
 import { inspectIntegrityKeyAcl } from './integrity/checkpoints.mjs';
 import { inspectReviewIndependence } from './review-independence.mjs';
 import { validateTaskShape } from './tasks.mjs';
 import { gitHooksDir } from './hooks.mjs';
 import { detectHostClis } from './host-cli.mjs';
+import { inspectOpencodeGate } from './host-gates.mjs';
 import { prepareActivation } from '../hosts/activation.mjs';
 import { loadNativeVariants } from '../hosts/native.mjs';
 import {
@@ -99,6 +100,10 @@ const CHECK_FIX = {
     + 'with `scopegrain host activate --project . --host opencode --apply`; '
     + 'the applied read-only agent frontmatter is stale against the policy '
     + 'readOnlyMcpDeny list',
+  'opencode-gate': 'install the optional OpenCode gate with '
+    + '`scopegrain host activate --project . --host opencode --gate-only '
+    + '--apply` (or reconcile a partial install with '
+    + '`scopegrain update --project . --reconcile --apply`)',
   'integrity-key': 'owner action only (doctor is read-only and never '
     + 'changes ACLs): restrict the key to the current user, e.g. '
     + '`icacls "<key>" /inheritance:r /grant:r "<DOMAIN\\user>:(F)"` '
@@ -156,6 +161,9 @@ const CHECK_FIX = {
   'mcp-deps': 'run `npm install` inside the harness install root',
   'viewer-build': 'run `npm run build` inside `viewer/` of the install '
     + 'root',
+  'experimental-modules': 'record each module under src/experimental/ in an '
+    + 'ADR under docs/adr/ and remove any production import of it; '
+    + 'src/experimental is not a supported product surface (ADR 0009)',
   'user-artifacts': 'quarantine or restore the named JSON records '
     + '(fail-closed by design)',
   'user-config': 'fix or delete the malformed global user config at '
@@ -322,6 +330,95 @@ function checkDomainPackages(installRoot) {
       ? 'plans, journal and queries expose public index.mjs packages; legacy shims are re-export only'
       : `${violations.length} domain-boundary violation(s): ${violations.slice(0, 3).join(' | ')}`,
     violations,
+  };
+}
+
+// Experimental module discipline (ADR 0009, task 79c53287): modules under
+// src/experimental/ are not a supported product surface and must not be
+// imported by production src trees. Each module must also be named by a
+// recorded ADR under docs/adr/ so its experimental disposition is explicit
+// (never an undocumented orphan). Read-only and bounded to the install
+// tree; a missing src/experimental directory is simply "none".
+export function inspectExperimentalModules(installRoot) {
+  const expAbs = path.join(installRoot, 'src', 'experimental');
+  const expStat = lstatOrNull(expAbs);
+  if (!expStat || expStat.isSymbolicLink() || !expStat.isDirectory()) {
+    return { ok: true, modules: [], missingAdr: [], productionImporters: [],
+      detail: 'no experimental modules' };
+  }
+  const modules = [];
+  for (const entry of fs.readdirSync(expAbs, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.mjs')) continue;
+    modules.push(`src/experimental/${entry.name}`);
+  }
+  modules.sort();
+  if (modules.length === 0) {
+    return { ok: true, modules: [], missingAdr: [], productionImporters: [],
+      detail: 'no experimental modules' };
+  }
+  const adrDir = path.join(installRoot, 'docs', 'adr');
+  let adrText = '';
+  const adrStat = lstatOrNull(adrDir);
+  if (adrStat && !adrStat.isSymbolicLink() && adrStat.isDirectory()) {
+    for (const entry of fs.readdirSync(adrDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      try {
+        adrText += `\n${fs.readFileSync(path.join(adrDir, entry.name), 'utf8')}`;
+      } catch { /* unreadable ADR counts as absent; fail closed below */ }
+    }
+  }
+  const missingAdr = modules.filter((rel) => !adrText.includes(rel));
+  const importers = new Set();
+  const walk = (dirAbs, relDir) => {
+    let entries;
+    try { entries = fs.readdirSync(dirAbs, { withFileTypes: true }); }
+    catch { return; }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const rel = `${relDir}/${entry.name}`;
+      const abs = path.join(dirAbs, entry.name);
+      if (entry.isDirectory()) {
+        if (rel === 'src/experimental' || entry.name === 'node_modules'
+            || entry.name.startsWith('.')) continue;
+        walk(abs, rel);
+        continue;
+      }
+      if (!entry.isFile() || !/\.(?:mjs|js)$/.test(entry.name)) continue;
+      let text;
+      try { text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+      for (const m of text.matchAll(
+        /(?:from\s+|import\s*\(\s*)['"]([^'"]+)['"]/g)) {
+        const spec = m[1];
+        if (!spec.startsWith('.')) continue;
+        const target = path.resolve(path.dirname(abs), spec);
+        const targetRel = path.relative(installRoot, target)
+          .split(path.sep).join('/');
+        if (modules.includes(targetRel)) importers.add(`${rel} -> ${targetRel}`);
+      }
+    }
+  };
+  const srcRoot = path.join(installRoot, 'src');
+  const srcStat = lstatOrNull(srcRoot);
+  if (srcStat && !srcStat.isSymbolicLink() && srcStat.isDirectory()) {
+    walk(srcRoot, 'src');
+  }
+  const productionImporters = [...importers].sort();
+  const ok = missingAdr.length === 0 && productionImporters.length === 0;
+  const reasons = [];
+  if (missingAdr.length > 0) {
+    reasons.push(`missing ADR record for: ${missingAdr.join(', ')}`);
+  }
+  if (productionImporters.length > 0) {
+    reasons.push(`production importers: ${productionImporters.join(', ')}`);
+  }
+  return {
+    ok,
+    modules,
+    missingAdr,
+    productionImporters,
+    detail: ok
+      ? `${modules.length} experimental module(s) documented and unwired: ${modules.join(', ')}`
+      : reasons.join('; '),
   };
 }
 
@@ -950,7 +1047,7 @@ function inspectDerivedTaskDocs(ctx) {
       continue;
     }
     out.checked += 1;
-    if (docText !== renderTaskDoc(task, locale)) out.stale.push(task.id);
+    if (!taskDocMatches(docText, task, locale)) out.stale.push(task.id);
   }
   return out;
 }
@@ -2192,7 +2289,7 @@ export function runDoctor(ctx, opts = {}) {
       const first = docs.stale[0];
       push('task-docs', false,
         `${docs.stale.length} of ${docs.checked} derived task doc(s) stale`
-        + ' (state/revision drift); regenerate with `scopegrain task doc'
+        + ' (snapshot drift); regenerate with `scopegrain task doc'
         + ' --project . <id> --apply` (first: ' + first + ')',
         { severity: 'warning',
           checked: docs.checked,
@@ -2947,6 +3044,46 @@ export function runDoctor(ctx, opts = {}) {
     }
   }
 
+  // OpenCode gate installation state (task df04f293): the optional
+  // project-local plugin + bridge are surfaced explicitly so "gate
+  // installed" is a doctor fact instead of a guess. Not installed is
+  // informational (ok: true) because the gate is opt-in; a half-installed
+  // pair is a non-blocking warning.
+  {
+    const gate = inspectOpencodeGate(projectRoot);
+    const configured = Array.isArray(config.hosts)
+      && config.hosts.includes('opencode');
+    const extra = {
+      host: 'opencode',
+      configured,
+      installed: gate.installed,
+      status: gate.status,
+      plugin: gate.plugin,
+      bridge: gate.bridge,
+      files: gate.files,
+      missing: gate.missing,
+      installCommand: gate.installCommand,
+    };
+    if (gate.status === 'installed') {
+      push('opencode-gate', true,
+        'OpenCode gate installed: plugin and bridge present '
+        + `(${gate.plugin}, ${gate.bridge})`, extra);
+    } else if (gate.status === 'partial') {
+      push('opencode-gate', false,
+        `OpenCode gate partially installed: missing ${gate.missing.join(', ')}`
+        + ` — install with \`${gate.installCommand}\``,
+        { severity: 'warning', ...extra });
+    } else if (!configured) {
+      push('opencode-gate', true,
+        'OpenCode gate not installed; OpenCode is not in config.hosts',
+        extra);
+    } else {
+      push('opencode-gate', true,
+        'OpenCode gate not installed (optional): install with '
+        + `\`${gate.installCommand}\``, extra);
+    }
+  }
+
   // Manually-merged host config files (opencode.jsonc, .mcp.json,
   // .codex/config.toml, .devin/config.json): the declared merge targets
   // embed machine-local absolute paths generated for THIS machine.
@@ -3163,6 +3300,17 @@ export function runDoctor(ctx, opts = {}) {
         ? 'viewer/dist/index.html present'
         : 'viewer/dist not built (API-only; run npm run build in viewer/)',
       { built });
+  }
+
+  // Experimental module discipline (ADR 0009): documented, unwired modules
+  // only; never fails when the install tree carries no experimental code.
+  {
+    const exp = inspectExperimentalModules(installRoot);
+    push('experimental-modules', exp.ok, exp.detail, {
+      modules: exp.modules,
+      missingAdr: exp.missingAdr,
+      productionImporters: exp.productionImporters,
+    });
   }
 
   // AgentShield read-only diagnostic (task 615): pure pattern diagnosis

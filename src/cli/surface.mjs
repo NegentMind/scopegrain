@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { TOKEN_ESTIMATOR } from '../core/tokens.mjs';
+
 // Per-command flag whitelist and exact positional count (after 'task <sub>').
 export const COMMAND_SPECS = {
   inspect: {
@@ -22,12 +24,12 @@ export const COMMAND_SPECS = {
     usage: 'mcp --project PATH [--config REL] [--http] [--allow-write] [--tools core|full]',
   },
   'workspace show': {
-    flags: ['--project', '--config'], pos: 0,
-    usage: 'workspace show --project PATH [--config REL]',
+    flags: ['--project', '--config', '--owned'], pos: 0,
+    usage: 'workspace show --project PATH [--config REL] [--owned]',
   },
   'workspace init': {
-    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
-    usage: 'workspace init --project PATH [--config REL] [--input FILE] [--apply]',
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'workspace init --project PATH [--config REL] [--input FILE] [--owned] [--apply]',
   },
   'workspace register': {
     flags: ['--project', '--config', '--apply'], pos: 0,
@@ -217,14 +219,23 @@ export const COMMAND_SPECS = {
   },
   'task create': {
     flags: ['--project', '--config', '--title', '--contract', '--author', '--scope',
-      '--spec', '--design', '--plan', '--input', '--apply'],
+      '--spec', '--design', '--plan', '--input', '--apply', '--owned'],
     pos: 0,
-    usage: 'task create --project PATH --input FILE [--apply]',
+    usage: 'task create --project PATH --input FILE [--owned] [--apply]',
   },
   'task list': {
     flags: ['--project', '--config', '--backlog', '--state', '--priority',
-      '--limit', '--cursor', '--summary', '--fields'], pos: 0,
-    usage: 'task list --project PATH [--backlog NAME] [--state S] [--priority P] [--limit N] [--cursor C] [--summary] [--fields CSV]',
+      '--limit', '--cursor', '--summary', '--fields', '--include-archived'],
+    pos: 0,
+    usage: 'task list --project PATH [--backlog NAME] [--state S] [--priority P] [--limit N] [--cursor C] [--summary] [--fields CSV] [--include-archived]',
+  },
+  'task archive': {
+    flags: ['--project', '--config', '--state', '--id', '--apply'], pos: 0,
+    usage: 'task archive --project PATH [--state CLOSE,ABANDON] [--id UUID[,UUID]] [--apply]',
+  },
+  'task restore': {
+    flags: ['--project', '--config', '--id', '--all', '--apply'], pos: -1,
+    usage: 'task restore --project PATH (ID | --id UUID[,UUID] | --all) [--apply]',
   },
   'task meta': {
     flags: ['--project', '--config', '--revision', '--input', '--apply'],
@@ -276,8 +287,8 @@ export const COMMAND_SPECS = {
     usage: 'task step --project PATH ID --revision N --index N --status pending|done|skipped [--apply]',
   },
   'task show': {
-    flags: ['--project', '--config'], pos: 1,
-    usage: 'task show --project PATH ID|SLUG',
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'task show --project PATH ID|SLUG [--owned]',
   },
   'task activate': {
     flags: ['--project', '--config', '--apply'], pos: 1,
@@ -292,9 +303,9 @@ export const COMMAND_SPECS = {
     usage: 'task deactivate --project PATH [--apply]',
   },
   'task transition': {
-    flags: ['--project', '--config', '--revision', '--evidence', '--apply'],
+    flags: ['--project', '--config', '--revision', '--evidence', '--apply', '--owned'],
     pos: 2,
-    usage: 'task transition --project PATH ID STATE --revision N [--evidence FILE] [--apply]',
+    usage: 'task transition --project PATH ID STATE --revision N [--evidence FILE] [--owned] [--apply]',
   },
   'task doc': {
     flags: ['--project', '--config', '--apply'], pos: 1,
@@ -409,8 +420,9 @@ export const COMMAND_SPECS = {
     usage: 'goal update --project PATH ID --revision N --input FILE [--apply]',
   },
   metrics: {
-    flags: ['--project', '--config', '--usage', '--days', '--tail'], pos: 0,
-    usage: 'metrics --project PATH [--usage [--days N] [--tail N]]',
+    flags: ['--project', '--config', '--usage', '--days', '--tail',
+      '--include-archived'], pos: 0,
+    usage: 'metrics --project PATH [--usage [--days N] [--tail N]] [--include-archived]',
   },
   'report save': {
     flags: ['--project', '--config', '--apply'], pos: 0,
@@ -470,16 +482,16 @@ export const COMMAND_SPECS = {
     usage: 'approval target --project PATH --input FILE',
   },
   'approval create': {
-    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
-    usage: 'approval create --project PATH --input FILE [--apply]',
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'approval create --project PATH --input FILE [--owned] [--apply]',
   },
   'approval show': {
-    flags: ['--project', '--config'], pos: 1,
-    usage: 'approval show --project PATH DIGEST',
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'approval show --project PATH DIGEST [--owned]',
   },
   'approval answer': {
-    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
-    usage: 'approval answer --project PATH --input FILE [--apply]'
+    flags: ['--project', '--config', '--input', '--apply', '--owned'], pos: 0,
+    usage: 'approval answer --project PATH --input FILE [--owned] [--apply]'
       + '   # single {id,...} or batch {match|ids,...}',
   },
   'methodology check': {
@@ -695,19 +707,20 @@ export const COMMAND_SPECS = {
   },
   'session create': {
     flags: ['--project', '--config', '--task', '--limit', '--token-limit',
-      '--apply'], pos: 0,
-    usage: 'session create --task UUID --limit N [--token-limit N] [--apply]',
+      '--apply', '--owned'], pos: 0,
+    usage: 'session create --task UUID --limit N [--token-limit N] [--owned] [--apply]',
   },
   'session show': {
-    flags: ['--project', '--config'], pos: 1, usage: 'session show UUID',
+    flags: ['--project', '--config', '--owned'], pos: 1,
+    usage: 'session show UUID [--owned]',
   },
   'session record': {
-    flags: ['--project', '--config', '--revision', '--input', '--apply'], pos: 1,
-    usage: 'session record UUID --revision N --input FILE [--apply]',
+    flags: ['--project', '--config', '--revision', '--input', '--apply', '--owned'], pos: 1,
+    usage: 'session record UUID --revision N --input FILE [--owned] [--apply]',
   },
   'session resume': {
-    flags: ['--project', '--config', '--no-vantadb', '--timeout'], pos: 1,
-    usage: 'session resume UUID [--no-vantadb] [--timeout MS]',
+    flags: ['--project', '--config', '--no-vantadb', '--timeout', '--owned'], pos: 1,
+    usage: 'session resume UUID [--no-vantadb] [--timeout MS] [--owned]',
   },
   'savepoint save': {
     flags: ['--project', '--config', '--input', '--apply'], pos: 0,
@@ -1008,7 +1021,7 @@ export function describeCommand(name) {
 // project into the global state home.
 const EXACT_DESCRIPTIONS = {
   'workspace show': 'read the local workspace enrollment descriptor (<state>/workspace.json: workspace/project/repository ids and areas); writes nothing',
-  'workspace init': 'create the local workspace enrollment descriptor (<state>/workspace.json) with fresh workspace/project/repository ids and areas (--input {areas}, or the default project area); preview unless --apply',
+  'workspace init': 'create the local workspace enrollment descriptor (<state>/workspace.json) with fresh workspace/project/repository ids and optional areas (--input {areas}, or areas: []); preview unless --apply',
   'workspace register': 'enroll this project in the global state home (SCOPEGRAIN_HOME) and mirror its local state tree under it; preview unless --apply, fails closed when SCOPEGRAIN_HOME is unset',
 };
 
@@ -1194,6 +1207,7 @@ const VERB_FLAG_HELP = {
   },
   'task list': {
     '--summary': 'force summary rows {id,title,state,priority,updatedAt}; non-TTY defaults to summary',
+    '--include-archived': 'audit/history view: include archived terminal task records (tagged archived:true/false)',
     '--state': 'filter by task state (PLAN|ACT|VERIFY|COLLATERAL|RESEARCH|EVALUATE|REVIEW|ACCEPT|CLOSE|STALL|ABANDON)',
     '--priority': 'filter by priority (p0|p1|p2|p3|backlog)',
     '--backlog': 'filter by backlog name (null backlog matches default)',
@@ -1271,6 +1285,22 @@ const HELP_META = {
     inputSchema: TASK_META_INPUT_SCHEMA,
     example: 'scopegrain task meta --project . ID --revision 3 --input meta.json --apply',
     outputShape: '{mode:"dry-run"|"applied", applied:boolean, task:{...}}',
+  },
+  'task archive': {
+    example: 'scopegrain task archive --project . --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, selected, archived, backup?, manifest?, tasks:[...], counts}',
+    notes: [
+      'moves terminal (CLOSE/ABANDON, or --state) task .json/.md pairs into <tasks-parent>/archive/tasks with a hash manifest and a verified run backup; nothing is deleted',
+      'preview by default; --apply persists; --id narrows to specific UUID(s)',
+    ],
+  },
+  'task restore': {
+    example: 'scopegrain task restore --project . ID --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, selected, restored, tasks:[...], manifest?, counts}',
+    notes: [
+      'restores archived tasks after verifying manifest hashes; fails closed on hash mismatch or a conflicting live record',
+      'pass an ID positional, --id UUID[,UUID] or --all; preview by default',
+    ],
   },
   'task show': {
     example: 'scopegrain task show --project . 11111111-2222-4333-8444-555555555555',
@@ -1406,13 +1436,51 @@ function buildMinimalExample(cmdKey, spec) {
   return `scopegrain ${tokens.join(' ')}`;
 }
 
-export function commandHelpResult(cmdKey) {
+// Token budgets for `--help` (task 4f9bdead): brief help is the default so a
+// single help call stays small, and `--full` opts into the enriched payload.
+// Budgets are estimated with the shared deterministic heuristic (UTF-8 bytes
+// of the pretty-printed JSON divided by four) and pinned by tests; they are
+// reported in every help payload and documented in docs/cli-reference.md
+// (ES/EN) so a caller can rely on the bound without reading the source.
+export const HELP_BUDGETS = Object.freeze({
+  briefVerb: 300,
+  briefFamily: 300,
+  fullVerb: 1500,
+  fullFamily: 4000,
+});
+
+function helpBudget(mode, maxEstimatedTokens) {
+  return {
+    mode,
+    maxEstimatedTokens,
+    estimator: TOKEN_ESTIMATOR,
+  };
+}
+
+// Brief verb help: identity, usage, flags, required flags, description,
+// advanced mark and the pointer to --full. It never embeds flagDetails,
+// inputSchema, example, exitCodes or notes (those live in --full).
+export function commandHelpResult(cmdKey, opts = {}) {
   const spec = COMMAND_SPECS[cmdKey];
   if (!spec) {
     throw new Error(`unknown command '${cmdKey}'`);
   }
+  const full = opts?.full === true;
   const meta = HELP_META[cmdKey] ?? {};
   const required = requiredFlagsFor(cmdKey, spec);
+  if (!full) {
+    return {
+      command: cmdKey,
+      mode: 'brief',
+      usage: `scopegrain ${spec.usage}`,
+      description: describeCommand(cmdKey),
+      flags: [...spec.flags],
+      required,
+      advanced: isAdvancedCommand(cmdKey),
+      budget: helpBudget('brief', HELP_BUDGETS.briefVerb),
+      hint: `brief help (default): run 'scopegrain ${cmdKey} --help --full' for flagDetails, inputSchema, example, exitCodes, output and notes`,
+    };
+  }
   const flagDetails = {};
   for (const flag of spec.flags) {
     flagDetails[flag] = VERB_FLAG_HELP[cmdKey]?.[flag]
@@ -1429,6 +1497,7 @@ export function commandHelpResult(cmdKey) {
   }
   const help = {
     command: cmdKey,
+    mode: 'full',
     usage: `scopegrain ${spec.usage}`,
     flags: [...spec.flags],
     required,
@@ -1449,17 +1518,31 @@ export function commandHelpResult(cmdKey) {
       shape: meta.outputShape
         ?? 'verb-specific JSON object/array (see usage and description)',
     },
+    budget: helpBudget('full', HELP_BUDGETS.fullVerb),
   };
   if (Array.isArray(meta.notes)) help.notes = [...meta.notes];
   return help;
 }
 
-export function familyHelpResult(family) {
+export function familyHelpResult(family, opts = {}) {
   const subs = Object.keys(COMMAND_SPECS)
     .filter((key) => key.startsWith(`${family} `))
     .map((key) => key.slice(family.length + 1));
   if (subs.length === 0) {
     throw new Error(`unknown command family '${family}'`);
+  }
+  const full = opts?.full === true;
+  if (!full) {
+    return {
+      family,
+      mode: 'brief',
+      usage: `scopegrain ${family} <subcommand> [options]`,
+      description: describeCommand(family),
+      count: subs.length,
+      subcommandNames: subs,
+      budget: helpBudget('brief', HELP_BUDGETS.briefFamily),
+      hint: `brief family help (default): run 'scopegrain ${family} <subcommand> --help' for brief verb help or add --full for the complete table`,
+    };
   }
   const entries = subs.map((sub) => {
     const key = `${family} ${sub}`;
@@ -1470,11 +1553,13 @@ export function familyHelpResult(family) {
   });
   return {
     family,
+    mode: 'full',
     usage: `scopegrain ${family} <subcommand> [options]`,
     description: describeCommand(family),
     subcommands: entries,
     subcommandNames: subs,
     commands: entries,
+    budget: helpBudget('full', HELP_BUDGETS.fullFamily),
     hint: `run scopegrain ${family} <subcommand> --help for required flags, input schema, example, exit codes and output shape`,
   };
 }
@@ -1493,7 +1578,7 @@ export function helpResult() {
       '--yes and --force are not supported; confirmation is always explicit',
       'results are JSON on stdout; errors are JSON on stderr; exit 0 ok, 1 error, 2 usage error (INVALID_ARGS) — task gate also uses 2 for deny and 3 for require-gate, verify run --fail-on-error propagates the child code, journal verify|verify-anchor|verify-telemetry --fail-on-error exits 1 when the result is not ok, plan merge-step --apply exits 1 when the step rolls back or conflicts, and doctor|journal verify --programmed exit 1 only at level error (doctor failures or journal integrity failure; warnings incl. grandfathered legacy exit 0) while recording state/programmed last-run + jsonl (success-path io.exitCode)',
       'GNU forms: --flag=value equals --flag value; a bare -- ends flag parsing and everything after it is positional; -h is --help',
-      'scopegrain <command> --help prints {command, usage, flags, description, advanced} for that verb; scopegrain help [words...] is the intention guide (daily favorites + intent-to-command mapping, advanced verbs marked) — the full list above and the advancedCommands section hide nothing',
+      'scopegrain <verb|family> --help prints brief bounded help by default ({command|family, mode:"brief", usage, description, flags, required, advanced, budget, hint}; families list subcommandNames); add --full for the enriched payload (flagDetails, inputSchema, example, exitCodes, output, notes; family subcommand entries); --brief is the explicit default and --brief/--full are mutually exclusive (INVALID_ARGS). Token budgets (estimator utf8-bytes/4, pretty-printed JSON): brief verb 300, full verb 1500, brief family 300, full family 4000 — see docs/cli-reference.md; scopegrain help [words...] is the intention guide (daily favorites + intent-to-command mapping, advanced verbs marked) — the full list above and the advancedCommands section hide nothing',
       '--project PATH: when omitted, the first ancestor directory (cwd included, up to 10 levels) holding .scopegrain/config.json is used; init always requires an explicit PATH — it names the directory to initialize; a mutating verb that binds its project this way adds top-level projectRoot + projectRootSource:"ancestor" to its preview and applied JSON (explicit --project and read-only verbs add nothing)',
       'JSON creation previews do not reserve IDs; use IDs returned by --apply',
       'task create --input is the supported creation path; the --title/--contract/--author flag form only applies to projects in manual methodology mode',
@@ -1502,6 +1587,7 @@ export function helpResult() {
       'Methodology checks and stored approvals are not native tool permissions',
       '--owned opts specification create/show into journal ownership; legacy behavior stays unchanged without it',
       '--owned opts design/outcome create/show into journal ownership; without it show reads the typed artifact (design, or report for outcome evidence)',
+      '--owned opts task create/show/transition, approval create/show/answer, session create/show/record/resume and workspace show/init into the journal-backed owned flow; legacy stays the default and unenrolled workspaces fail closed',
       'adopt/update/backup/restore/uninstall preview first; --apply is create-only and never overwrites, merges or reinitializes',
       'update --reconcile rewrites ONLY diverged generated files under harness-owned roots (the config dir and generated subdirs) and applyable host destinations (.claude/.devin/.agents/.opencode/.codex/.cursor/.vscode/.github); root-level files (AGENTS.md, CLAUDE.md), the config and manual merge targets always stay conflict',
       'init --defaults skips the prompt loop: answers come from the existing config (noop re-init) or from the investigation suggestions plus the wizard defaults; --apply still gates writes; mutually exclusive with --answers; host selection is narrow by default (repo host signals, then user-global hosts, then CLIs detected on this machine, then the declared minimum generic) and --all-hosts widens it to every known host',

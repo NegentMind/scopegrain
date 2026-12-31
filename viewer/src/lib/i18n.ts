@@ -1121,7 +1121,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.emptyHint': 'Entries appear here for the selected kind.',
     'system.verifyEmptyHint': 'Approved commands will appear here.',
     'nav.repo': 'GitHub',
-    'nav.repo.desc': 'Pull requests, issues and workflow runs read through gh.',
+    'nav.repo.desc': 'Experimental: pull requests, issues and workflow runs read through gh.',
+    'repo.experimentalNotice':
+      'Experimental view: it depends on the external gh CLI and is hidden unless experimental.viewer.repo is enabled in the project config.',
     'repo.summary': 'Repository status',
     'repo.defaultBranch': 'default branch',
     'repo.noRemoteHint':
@@ -2232,7 +2234,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     'catalog.emptyHint': 'Las entradas aparecerán aquí para el tipo seleccionado.',
     'system.verifyEmptyHint': 'Los comandos aprobados aparecerán aquí.',
     'nav.repo': 'GitHub',
-    'nav.repo.desc': 'PRs, issues y ejecuciones de workflows leídos con gh.',
+    'nav.repo.desc': 'Experimental: PRs, issues y ejecuciones de workflows leídos con gh.',
+    'repo.experimentalNotice':
+      'Vista experimental: depende del CLI externo gh y permanece oculta salvo que experimental.viewer.repo esté habilitado en la config del proyecto.',
     'repo.summary': 'Estado del repositorio',
     'repo.defaultBranch': 'rama por defecto',
     'repo.noRemoteHint':

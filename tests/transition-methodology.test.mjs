@@ -8,8 +8,8 @@ import path from 'node:path';
 import { transitionTask } from '../src/core/transition.mjs';
 import { getTask, taskFilePath } from '../src/core/tasks.mjs';
 import {
-  formalFixture, fresh, lightFixture, outcome, reanswer, snapshot,
-  verification, waiver,
+  formalFixture, formalVerification, fresh, lightFixture, outcome, reanswer,
+  snapshot, verification, waiver,
 } from './methodology-fixtures.mjs';
 import { cleanup } from './helpers.mjs';
 
@@ -21,7 +21,9 @@ function toReview(f) {
   move(f, 'ACT');
   move(f, 'VERIFY');
   move(f, 'EVALUATE');
-  return move(f, 'REVIEW', { verification: verification(), review: fresh(f.task) });
+  return move(f, 'REVIEW', {
+    verification: formalVerification(f), review: fresh(f.task),
+  });
 }
 function blocked(f, run, code) {
   const before = snapshot(f.dir);
@@ -134,7 +136,7 @@ test('re-entered review cycle rejects old revision report and accepts new approv
     move(f, 'ACT');
     move(f, 'VERIFY'); move(f, 'EVALUATE');
     const current = move(f, 'REVIEW', {
-      verification: verification(), review: fresh(t),
+      verification: formalVerification(f), review: fresh(t),
     });
     const before = snapshot(f.dir);
     assert.throws(() => move(f, 'ACCEPT', {

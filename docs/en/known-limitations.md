@@ -50,3 +50,10 @@
 - The audit (`docs/audit-2026-11-24.md`) is a historical snapshot: its
   `file:line` references are not kept current. This table's references
   are verified against the current code and updated with it.
+- The OpenCode V2 local smoke (`scripts/opencode-smoke.mjs`, v2.7.0,
+  2026-12-31) validates config merge, read-only agents with 30 MCP `deny`
+  rules, the connected MCP server and
+  `scopegrain_find_tool`/`tools/list_changed` without network or model; live
+  firing of `permission.evaluate`/`execute.before` and live denial with a
+  model still require a real session and remain covered only by fixture
+  tests.

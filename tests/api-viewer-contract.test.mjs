@@ -130,8 +130,15 @@ test('client query keys are within each route\'s permitted set', () => {
 // only write the viewer performs is the governed project-config editor
 // (PUT /api/config behind --allow-config-write), declared below. This is
 // the documented exception -- not a missing client.
+// Task be411e22 decided: /api/plans/:key/status and /api/goals/:id stay as
+// API-only read routes (documented in docs/viewer.md and docs/en/viewer.md)
+// with no viewer consumer; the unused client methods were removed instead
+// of keeping dead typed endpoints. This is a documented decision, not a
+// missing client.
 const SERVER_ONLY_ROUTES = new Set([
   'api/catalog/:kind/:id',
+  'api/plans/:key/status',
+  'api/goals/:id',
 ]);
 // The viewer write surfaces: closed-body, preview-then-CAS edits of the
 // project config (f3-project-settings), of the global user config
@@ -237,6 +244,8 @@ test('payload samples pin the field names the viewer renders', async () => {
     assert.ok(Array.isArray(tasks.body.tasks));
     assert.ok(Array.isArray(tasks.body.malformed));
     assert.equal(typeof tasks.body.truncated, 'boolean');
+    // TaskList.total is part of the typed client contract (be411e22).
+    assert.equal(typeof tasks.body.total, 'number');
 
     const memory = await srv.get('/api/memory?log=lessons');
     assert.equal(memory.status, 200);

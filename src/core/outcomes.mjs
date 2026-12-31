@@ -5,6 +5,7 @@
 import { readDirBounded } from './fsx.mjs';
 import { err } from './errors.mjs';
 import { getTask, listTasks } from './tasks.mjs';
+import { getArchivedTask, listArchivedTasks } from './archive.mjs';
 import { terminalStates } from './policy.mjs';
 import { getJournalOperation, readJournalSnapshot } from './journal.mjs';
 import { bindWorkspace, getWorkspace, resolveWorkspaceState }
@@ -326,7 +327,13 @@ function deriveFromTask(ctx, task, events, opts, noWorkspace, bound) {
 // OUTCOME_INVALID for non-terminal tasks and propagates journal
 // integrity errors (malformed ops, snapshot mismatches) unchanged.
 export function deriveTaskOutcome(ctx, taskId, opts = {}) {
-  const task = getTask(ctx, taskId);
+  let task;
+  try {
+    task = getTask(ctx, taskId);
+  } catch (e) {
+    if (!e || e.code !== 'TASK_NOT_FOUND') throw e;
+    task = getArchivedTask(ctx, taskId);
+  }
   if (!terminalStates().includes(task.state)) {
     throw err('OUTCOME_INVALID',
       `task ${taskId} is not in a terminal state (${task.state})`);
@@ -342,13 +349,29 @@ export function deriveTaskOutcome(ctx, taskId, opts = {}) {
 // task directory for legacy records; a task reachable through both is
 // derived once. Coverage 'unavailable' is reserved for tasks whose
 // record cannot even be read — such reads throw before reaching here.
-export function listTerminalTaskOutcomes(ctx, { tokenProvider } = {}) {
+export function listTerminalTaskOutcomes(ctx,
+    { tokenProvider, includeArchived = false } = {}) {
   const index = journalIndex(ctx);
   const tasks = new Map();
   const ordered = [];
+  const readForOutcome = (id) => {
+    try {
+      return getTask(ctx, id);
+    } catch (e) {
+      if (!e || e.code !== 'TASK_NOT_FOUND') throw e;
+      if (!includeArchived) return null;
+      try {
+        return getArchivedTask(ctx, id);
+      } catch (e2) {
+        if (e2 && e2.code === 'TASK_NOT_FOUND') return null;
+        throw e2;
+      }
+    }
+  };
   for (const id of [...index.byTask.keys()].sort()) {
     try {
-      const task = getTask(ctx, id);
+      const task = readForOutcome(id);
+      if (task === null) continue;
       tasks.set(task.id, task);
       if (terminalStates().includes(task.state)) ordered.push(task.id);
     } catch (e) {
@@ -360,6 +383,14 @@ export function listTerminalTaskOutcomes(ctx, { tokenProvider } = {}) {
     if (!terminalStates().includes(task.state) || tasks.has(task.id)) continue;
     tasks.set(task.id, task);
     ordered.push(task.id);
+  }
+  if (includeArchived) {
+    const archived = listArchivedTasks(ctx);
+    for (const task of archived.tasks) {
+      if (!terminalStates().includes(task.state) || tasks.has(task.id)) continue;
+      tasks.set(task.id, task);
+      ordered.push(task.id);
+    }
   }
   return ordered.map((id) => deriveFromTask(
     ctx, tasks.get(id), index.byTask.get(id.toLowerCase()) ?? [],

@@ -135,7 +135,49 @@ const ANSWER_KEYS = new Set([
 const CONFIG_KEYS = new Set([
   'schemaVersion', 'project', 'locale', 'hosts', 'paths', 'verification',
   'discovery', 'versioning', 'methodology', 'intake', 'catalog', 'personal',
+  'experimental',
 ]);
+
+// Experimental opt-ins (owner decision 2026-12-31): closed, absent by
+// default, and never inferred. `experimental.viewer.repo` enables the
+// hidden GitHub/Repo viewer view; everything else stays out of default UI.
+const EXPERIMENTAL_KEYS = new Set(['viewer']);
+const EXPERIMENTAL_VIEWER_KEYS = new Set(['repo']);
+
+export function validateExperimental(value, label = 'experimental') {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw err('INVALID_VALUE', `${label} must be an object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!EXPERIMENTAL_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY', `${label} contains unknown key '${key}'`);
+    }
+  }
+  if (value.viewer === undefined) {
+    throw err('INVALID_VALUE', `${label}.viewer is required`);
+  }
+  const viewer = value.viewer;
+  if (viewer === null || typeof viewer !== 'object' || Array.isArray(viewer)) {
+    throw err('INVALID_VALUE', `${label}.viewer must be an object`);
+  }
+  for (const key of Object.keys(viewer)) {
+    if (!EXPERIMENTAL_VIEWER_KEYS.has(key)) {
+      throw err('UNKNOWN_KEY',
+        `${label}.viewer contains unknown key '${key}'`);
+    }
+  }
+  if (viewer.repo !== undefined && typeof viewer.repo !== 'boolean') {
+    throw err('INVALID_VALUE', `${label}.viewer.repo must be boolean`);
+  }
+  return { viewer: { repo: viewer.repo === true } };
+}
+
+export function experimentalFlags(config) {
+  return {
+    viewer: { repo: config?.experimental?.viewer?.repo === true },
+  };
+}
 
 // Catalog selection preset (task 750): persisted as
 // catalog.selection = {profile, with[]} and resolved against the catalog at
@@ -438,6 +480,9 @@ export function validateConfigObject(config) {
   if (config.personal !== undefined) {
     config.personal = validatePersonalConfig(config.personal);
   }
+  const experimental = validateExperimental(
+    config.experimental, 'config.experimental');
+  if (experimental !== undefined) config.experimental = experimental;
   // Normalized in memory only: optional f2-folders keys are filled with
   // their defaults for consumers, while the stored bytes stay untouched
   // (loadConfig never writes).

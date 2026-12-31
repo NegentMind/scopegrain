@@ -65,6 +65,36 @@ const AUTHORED = deepFreeze({
 });
 const POLICY_ROOT_KEYS = ['schemaVersion', 'initial', 'transitions',
   'actions', 'constraints', 'acceptance', 'execution'];
+// policy/workflow.json is machine-only (owner decision 2026-12-31):
+// values are short identifiers/tokens, never prose or internal task/decision
+// IDs. Narrative lives in docs/adr and docs/architecture. Keys named like
+// free-text notes are rejected outright.
+const POLICY_TOKEN_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/;
+const POLICY_PROSE_KEYS = new Set(['note', 'notes', 'description', 'comment',
+  'comments', 'rationale', 'history', 'reason']);
+
+function validateMachinePolicy(value, label = 'policy') {
+  if (typeof value === 'string') {
+    if (value.length > 80 || !POLICY_TOKEN_RE.test(value)) {
+      throw err('POLICY_INVALID',
+        `${label} must be a machine token, not prose`);
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, i) => validateMachinePolicy(item, `${label}[${i}]`));
+    return;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      if (POLICY_PROSE_KEYS.has(key.toLowerCase())) {
+        throw err('POLICY_INVALID',
+          `policy/workflow.json may not declare prose key '${key}'`);
+      }
+      validateMachinePolicy(item, `${label}.${key}`);
+    }
+  }
+}
 
 // Order-insensitive authored equality: arrays compare as sets (edge and
 // vocabulary order is not semantic), objects compare as closed key sets
@@ -112,6 +142,7 @@ export function loadPolicy() {
     throw err('POLICY_INVALID',
       'policy/workflow.json diverges from the authored workflow graph');
   }
+  validateMachinePolicy(policy);
   cached = deepFreeze(policy);
   return cached;
 }

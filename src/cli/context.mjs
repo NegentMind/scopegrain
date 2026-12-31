@@ -2,6 +2,7 @@
 import { resolveContext } from '../core/context.mjs';
 import { decimalInt, projectFlag } from './args.mjs';
 import { mcpParityForProfile } from '../core/mcp-parity.mjs';
+import { inspectHostGates } from '../core/host-gates.mjs';
 
 // Session-start context packet: one bounded read assembling everything a
 // host needs at the top of a new session — project instructions pointer,
@@ -31,6 +32,12 @@ export async function cmdContext(flags) {
     compact: flags['--compact'] === true,
   });
   // CLI fallback parity metadata (same contract as the MCP context tool)
-  // so a session working without MCP knows what stays CLI-only.
-  return { ...packet, mcpParity: mcpParityForProfile() };
+  // so a session working without MCP knows what stays CLI-only. hostGates
+  // reports read-only whether each configured host's optional project-local
+  // gate is installed (task df04f293).
+  return {
+    ...packet,
+    mcpParity: mcpParityForProfile(),
+    hostGates: inspectHostGates(ctx),
+  };
 }

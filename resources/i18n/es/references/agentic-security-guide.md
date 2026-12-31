@@ -36,7 +36,7 @@ Cualquier punto de entrada es una superficie, y cada servicio conectado la
 ensancha. La guía enumera, y la lista se transfiere sin cambios:
 
 - pasarelas de chat y puentes de mensajería que el agente puede leer;
-- adjuntos de correo, PDFs, capturas, documentos escaneados - todo lo que se
+- adjuntos de correo, PDFs, capturas de pantalla, documentos escaneados - todo lo que se
   hace OCR o se parsea se convierte en instrucciones al entrar en contexto;
 - cuerpos de pull request, comentarios ocultos en diffs, texto de issues y
   documentos enlazados;
@@ -206,8 +206,8 @@ Si los agentes corren con algo de autonomía, el mínimo de la guía, conservado
 - corre trabajo no confiable en contenedor, devcontainer, VM o sandbox remoto;
 - deniega la red saliente por defecto;
 - restringe lecturas de rutas que portan secretos;
-- sanitiza ficheros, HTML, capturas y contenido enlazado antes de que los vea
-  un agente privilegiado;
+- sanitiza archivos, HTML, capturas de pantalla y contenido enlazado antes de
+  que los vea un agente privilegiado;
 - exige aprobación para shell sin sandbox, salida de red, despliegue y
   escrituras fuera del repo;
 - registra llamadas de herramienta, aprobaciones e intentos de red;

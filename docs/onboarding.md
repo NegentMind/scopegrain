@@ -162,9 +162,13 @@ Con la configuracion y los archivos generados sanos, el orden habitual es:
    machine-local y escribe en raices del host fuera de `.scopegrain/`,
    por eso exige `--apply` explicito tras revisar la vista previa.
    OpenCode V2 es el anfitrion soportado principal: `host activate --apply`
-   crea `.opencode/skills|agents|commands` pero **no** fusiona el MCP en
-   `opencode.jsonc`; el fragmento se fusiona a mano y se quita
-   `disabled: true` (ver [guia OpenCode](opencode-quickstart.md)).
+   crea `.opencode/skills|agents|commands` y el archivo project-local
+   `.opencode/opencode.json` con `mcp.servers.scopegrain` activo
+   (`disabled: false`), que OpenCode fusiona junto a `opencode.jsonc` /
+   `opencode.json` de la raiz sin que Scopegrain toque esos archivos raiz. El
+   fragmento `.scopegrain/integrations/opencode-mcp.json` (`disabled: true`)
+   queda solo como fusion manual opcional si prefieres configurar la raiz
+   (ver [guia OpenCode](opencode-quickstart.md)).
 
    ```powershell
    node .\bin\scopegrain.mjs host activate --project "C:\ruta\mi-proyecto" --host opencode
@@ -220,9 +224,9 @@ node .\bin\scopegrain.mjs workspace show --project "C:\ruta\mi-proyecto"
 ```
 
 Sin `--apply`, `workspace init` solo presenta un plan y sus IDs no quedan
-reservados. Para elegir areas, `--input FILE` acepta un archivo JSON como
-`{"areas":[{"key":"api","name":"API"}]}`; sin input se propone el area
-`project` con el nombre actual del proyecto. El descriptor se guarda en `paths.state/workspace.json`,
+reservados. Las areas son opcionales/opt-in: sin `--input` el descriptor se
+crea con **cero areas**; para declararlas, `--input FILE` acepta un archivo
+JSON como `{"areas":[{"key":"api","name":"API"}]}`. El descriptor se guarda en `paths.state/workspace.json`,
 incluida una ruta de estado personalizada. `show` no lo crea.
 
 Si ya existe, una solicitud vacia o con las mismas areas por clave y nombre

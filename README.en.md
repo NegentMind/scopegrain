@@ -42,11 +42,14 @@ offers a lightweight or formal route according to the declared facts and
 risks. Operational state lives in `.scopegrain/` inside the project; the
 canonical configuration is `.scopegrain/config.json`.
 
-- **For:** teams and operators who use coding agents across projects and
+- **For:** single operators who use coding agents across projects and
   sessions and want host-neutral contracts, local state and explicit
-  evidence/review gates.
+  evidence/review gates. Scopegrain is **local-first and single-operator**:
+  state lives in `.scopegrain/` and is not synchronized between people;
+  sharing evidence is an [opt-in read-only export](docs/en/evidence-export.md).
 - **Not for:** anyone expecting Scopegrain itself to run models or agents
-  autonomously or to act as a sandbox. There is no model executor, and no
+  autonomously, act as a sandbox, or sync a team's work. There is no model
+  executor, no multi-user server and no authenticated identity, and no
   product evaluation claims that Scopegrain improves agent outputs (see
   [trust boundaries](#hosts-and-trust-boundaries) and
   [Verification](#verification)).
@@ -83,7 +86,7 @@ See the [product contract](docs/en/product-contract.md), the
 |---|---|---|
 | **`scopegrain` CLI** | Preview-first verbs with `--apply`: `init`, `doctor`, `context`, `task`, `plan`, `verify`, `review`, `report`, `workspace`, `journal`, `skills`, `host`, `view`, `mcp`, `dist`, `vantadb` and workflow aliases | [CLI reference](docs/en/cli-reference.md) |
 | **MCP server** | `scopegrain_*` tools for read-only and bounded local-write operations, no shell execution; profiles and progressive discovery | [MCP](docs/en/mcp.md) |
-| **Local web viewer** | Read-only-by-default dashboard with <!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> views EN/ES and a localhost JSON API; governed opt-in writes | [Viewer and API](docs/en/viewer.md) |
+| **Local web viewer** | Read-only-by-default dashboard with <!-- GENERATED:readme-viewer-count -->18<!-- /GENERATED:readme-viewer-count --> views EN/ES and a localhost JSON API; governed opt-in writes | [Viewer and API](docs/en/viewer.md) |
 | **Skills manifest** | Multi-root discovery with categories, shadows, derived index and read-only queries (`skills index|status|list|show|search`) | [Skills manifest](docs/en/skills-manifest.md) |
 | **Resource catalog** | Versioned procedures, roles, skills, rules and profiles in `core`, `advanced` and `experimental` tiers | [System report](docs/en/system-report.md) |
 | **Host integrations** | Native projections, edit+exec gates where a surface is wired and explicit per-project activation | [Native formats](docs/en/native-hosts.md) |
@@ -94,9 +97,13 @@ See the [product contract](docs/en/product-contract.md), the
 
 <!-- GENERATED:readme-visibility -->
 - **Instant visibility:** a local web dashboard (`scopegrain view`,
-  19 views, EN/ES) and a 79-tool MCP server keep human operators and agents
+  18 views, EN/ES) and a 79-tool MCP server keep human operators and agents
   aligned without leaving the repository.
 <!-- /GENERATED:readme-visibility -->
+
+The default viewer navigation has 18 views; the experimental GitHub/Repo
+view (19th) depends on `gh` and stays hidden unless the project sets
+`experimental.viewer.repo: true` in `.scopegrain/config.json`.
 
 ## How it works
 
@@ -217,7 +224,8 @@ never installs MCP, skills or global host configuration.
 ### Using an answers file
 
 With OpenCode V2 as host, the step-by-step zero-to-first-task guide (including
-manual MCP merge into `opencode.jsonc`) is the
+the project-local `.opencode/opencode.json` with MCP enabled and the optional
+manual merge into `opencode.jsonc`) is the
 [OpenCode guide](docs/en/opencode-quickstart.md).
 
 ```powershell
@@ -324,7 +332,7 @@ hosts (15) are experimental legacy with no commitment. See the
 
 | Host/surface | Status | Evidence and limit |
 |---|---|---|
-| OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB |
+| OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB; local smoke 2026-12-31 with `opencode v2.7.0` without network/model (config, read-only agents, MCP, `find_tool`) |
 | `generic` MCP scaffold | `experimental` (minimal optional) | Local scaffold only; no validated binary |
 | Devin Local/CLI | `legacy` | Real self-run session 2026-11-17; no maintenance promised; Devin Cloud is not equivalent |
 | Antigravity App/CLI | `legacy` | Real self-run session 2026-11-19; no maintenance promised |
@@ -361,10 +369,12 @@ outcomes.
 Post-roadmap evidence is **local operational evidence**, not a reproducible
 artifact distributed with the repository: the originals live under the
 Git-ignored `.scopegrain/reports/` tree. Suite and diagnostic numbers change
-with each run and are not pinned in this README; the last recorded full-suite
-run and its scope are in [Verification](docs/en/verification.md) and in
-[CHANGELOG](CHANGELOG.md) (the full suite recorded 3603 tests, with 2 platform
-skips, against the historical 1995 figure from the fast lane). The paired
+with each run and are not pinned in this README; the last recorded local full
+run (2026-12-29, post 0.2.1) and its scope are in
+[Verification](docs/en/verification.md), and each release's changes are in
+[CHANGELOG](CHANGELOG.md): 3603 tests reported (3600 pass, 1 failure in a
+fixture fixed afterwards and 2 platform skips), against the historical 1995
+figure from the fast lane. The paired
 benchmark v1 remains blocked with no empirical result, and the external pilot
 remains inconclusive: there are no external participants or field metrics. Full
 scope and historic results in [Verification](docs/en/verification.md).

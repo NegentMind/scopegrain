@@ -12,12 +12,13 @@
 
 ## Live error-code inventory
 
-Extracted from literal `err('CODE', ...)` calls in `src/`: **337 distinct codes** across **2799 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
+Extracted from literal `err('CODE', ...)` calls in `src/`: **344 distinct codes** across **2885 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
 
 | Family | n | Meaning | Codes |
 |---|---|---|---|
 | `ACCEPT_` | 3 | Task acceptance blocked by an open checklist, missing evidence, or a pending review. | `ACCEPT_CHECKLIST_OPEN`, `ACCEPT_REQUIRES_EVIDENCE`, `ACCEPT_REQUIRES_REVIEW` |
 | `APPROVAL_` | 6 | Approvals: stale or divergent target, missing or malformed record, clock regression, or resource locked by another writer. | `APPROVAL_CLOCK_REGRESSION`, `APPROVAL_INVALID`, `APPROVAL_MALFORMED`, `APPROVAL_NOT_FOUND`, `APPROVAL_OPEN_QUESTIONS`, `APPROVAL_STALE_TARGET` |
+| `ARCHIVE_` | 6 | Codes emitted by this domain. | `ARCHIVE_BACKUP_FAILED`, `ARCHIVE_CONFLICT`, `ARCHIVE_INTEGRITY`, `ARCHIVE_MALFORMED`, `ARCHIVE_NOT_FOUND`, `ARCHIVE_SOURCE_CHANGED` |
 | `ARTIFACT_` | 4 | Artifacts: document or record not found, malformed, or drifted from its source. | `ARTIFACT_DOC_NOT_FOUND`, `ARTIFACT_DRIFT`, `ARTIFACT_MALFORMED`, `ARTIFACT_NOT_FOUND` |
 | `BACKLOG_` | 1 | Codes emitted by this domain. | `BACKLOG_CREATION_FROZEN` |
 | `BACKUP_` | 6 | Backups: malformed or tampered artifact, invalid key or recipient, capacity exceeded, or overlapping destination. | `BACKUP_ARTIFACT_MALFORMED`, `BACKUP_CAPACITY`, `BACKUP_DESTINATION_OVERLAP`, `BACKUP_KEY_INVALID`, `BACKUP_RECIPIENT_MISMATCH`, `BACKUP_TAMPERED` |
@@ -60,8 +61,8 @@ Extracted from literal `err('CODE', ...)` calls in `src/`: **337 distinct codes*
 | `METHODOLOGY_` | 2 | Methodology gate: blocked, or requires the applicable methodology assessment/metadata. | `METHODOLOGY_BLOCKED`, `METHODOLOGY_REQUIRED` |
 | `MIGRATION_` | 11 | Migration to owned/formal records: binding drift, invalid lineage, non-pristine task, required approval or methodology, invalid or unknown plan membership, or scope outside the spec. | `MIGRATION_APPROVAL_REQUIRED`, `MIGRATION_BINDING_DRIFT`, `MIGRATION_COMMITTED_RACE`, `MIGRATION_DATA_INCONSISTENT`, `MIGRATION_DATA_MALFORMED`, `MIGRATION_METHODOLOGY_REQUIRED`, `MIGRATION_OWNED_TASK_UNSUPPORTED`, `MIGRATION_PLAN_MEMBERSHIP`, `MIGRATION_PLAN_MEMBERSHIP_UNKNOWN`, `MIGRATION_SCOPE_OUTSIDE_SPEC`, `MIGRATION_TASK_DRIFT` |
 | `NATIVE_` | 1 | Codes emitted by this domain. | `NATIVE_UNSAFE_LITERAL` |
-| `NOTE_` | 1 | Codes emitted by this domain. | `NOTE_MALFORMED` |
 | `NOT_` | 2 | Generic absence: not found, or not a git repository. | `NOT_A_GIT_REPO`, `NOT_FOUND` |
+| `NOTE_` | 1 | Codes emitted by this domain. | `NOTE_MALFORMED` |
 | `OTROS_` | 4 | Codes emitted by this domain. | `CONFLICT`, `EADDRINUSE`, `INTERNAL`, `MALFORMED` |
 | `OUTCOME_` | 2 | Outcomes: malformed or invalid data. | `OUTCOME_DATA_MALFORMED`, `OUTCOME_INVALID` |
 | `OUTSIDE_` | 1 | Codes emitted by this domain. | `OUTSIDE_ROOT` |
@@ -83,7 +84,7 @@ Extracted from literal `err('CODE', ...)` calls in `src/`: **337 distinct codes*
 | `RESEARCH_` | 1 | Codes emitted by this domain. | `RESEARCH_INVALID_RECORD` |
 | `RESERVED_` | 1 | Codes emitted by this domain. | `RESERVED_PATH` |
 | `RESOURCE_` | 4 | Catalog resources: integrity mismatch, restore conflict, unpinned, or version unavailable. | `RESOURCE_INTEGRITY_MISMATCH`, `RESOURCE_RESTORE_CONFLICT`, `RESOURCE_UNPINNED`, `RESOURCE_VERSION_UNAVAILABLE` |
-| `RESTORE_` | 5 | Restore from a bundle: bundle missing or not a directory, manifest missing or malformed, or invalid entry. | `RESTORE_BUNDLE_MISSING`, `RESTORE_BUNDLE_NOT_DIR`, `RESTORE_ENTRY_INVALID`, `RESTORE_MANIFEST_MALFORMED`, `RESTORE_MANIFEST_MISSING` |
+| `RESTORE_` | 6 | Restore from a bundle: bundle missing or not a directory, manifest missing or malformed, or invalid entry. | `RESTORE_BUNDLE_MISSING`, `RESTORE_BUNDLE_NOT_DIR`, `RESTORE_CONFLICT`, `RESTORE_ENTRY_INVALID`, `RESTORE_MANIFEST_MALFORMED`, `RESTORE_MANIFEST_MISSING` |
 | `REVISION_` | 1 | Codes emitted by this domain. | `REVISION_MISMATCH` |
 | `RISK_` | 5 | Risk holds: not held, expired, malformed, or locked; credential not separate from the risk channel. | `RISK_HOLD_CREDENTIAL_NOT_SEPARATE`, `RISK_HOLD_EXPIRED`, `RISK_HOLD_MALFORMED`, `RISK_HOLD_NOT_FOUND`, `RISK_HOLD_NOT_HELD` |
 | `RULE_` | 5 | Rules: already exists, malformed meta, not found, or revision/status conflict. | `RULE_ALREADY_EXISTS`, `RULE_META_MALFORMED`, `RULE_NOT_FOUND`, `RULE_REVISION_CONFLICT`, `RULE_STATUS_CONFLICT` |
@@ -97,8 +98,8 @@ Extracted from literal `err('CODE', ...)` calls in `src/`: **337 distinct codes*
 | `SYMLINK_` | 1 | Codes emitted by this domain. | `SYMLINK_REJECTED` |
 | `TASK_` | 3 | Tasks: conflict, malformed, not found, or locked by another writer. | `TASK_CONFLICT`, `TASK_MALFORMED`, `TASK_NOT_FOUND` |
 | `TEMPLATE_` | 4 | Templates: malformed, missing, too large, or with unresolved placeholders. | `TEMPLATE_MALFORMED`, `TEMPLATE_MISSING`, `TEMPLATE_TOO_LARGE`, `TEMPLATE_UNRESOLVED` |
-| `TOOLS_` | 1 | Codes emitted by this domain. | `TOOLS_STORE_MALFORMED` |
 | `TOOL_` | 6 | Codes emitted by this domain. | `TOOL_ENTRY_NOT_FOUND`, `TOOL_ENTRY_REJECTED`, `TOOL_ENTRY_TOO_LARGE`, `TOOL_EXISTS`, `TOOL_LIMIT`, `TOOL_NOT_FOUND` |
+| `TOOLS_` | 1 | Codes emitted by this domain. | `TOOLS_STORE_MALFORMED` |
 | `UNKNOWN_` | 2 | Unknown key or host in a closed structure. | `UNKNOWN_HOST`, `UNKNOWN_KEY` |
 | `UNRESOLVED_` | 1 | Codes emitted by this domain. | `UNRESOLVED_PLACEHOLDER` |
 | `USER_CONFIG_` | 3 | User configuration: disabled, invalid, or malformed. | `USER_CONFIG_DISABLED`, `USER_CONFIG_INVALID`, `USER_CONFIG_MALFORMED` |

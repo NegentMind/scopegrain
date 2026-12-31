@@ -235,10 +235,10 @@ export const MCP_PARITY_CLI_ONLY = Object.freeze([
     reason: 'MCP exposes memory_status/get/search/recall/context only; enrollment and sync verbs are CLI-only.',
   }),
   Object.freeze({
-    capability: 'task activate/active/deactivate/doc/gate/analyze/converge',
+    capability: 'task activate/active/deactivate/doc/gate/analyze/converge/archive/restore',
     command: 'scopegrain task active --project PATH',
     needsShell: true,
-    whenRequired: 'managing the active-task pointer, derived task doc, gate evaluation or convergence checks',
+    whenRequired: 'managing the active-task pointer, derived task doc, gate evaluation, convergence checks or archive/restore of terminal tasks',
     reason: 'These task verbs have no MCP tool; lifecycle/create/meta/transition/links are exposed.',
   }),
   Object.freeze({
@@ -260,6 +260,12 @@ export function mcpParityForProfile(profile) {
     fullTaskFlowScope: 'light/typed-v1 task flow via the full profile; the cliOnly list enumerates every remaining CLI-only capability (plan create/list, sessions, legacy artifacts, admin, journals, distribution, structure, etc.)',
     shellFallbackRequired: resolved !== 'full'
       || cliOnly.some((entry) => entry.needsShell),
+    discovery: resolved === 'core'
+      ? { mode: 'progressive', tool: 'scopegrain_find_tool',
+          activateArgument: 'activate:true',
+          note: 'Core exposes the daily subset; discover and activate other tools per session with scopegrain_find_tool(activate:true) or restart with --tools full.' }
+      : { mode: 'direct', tool: null, activateArgument: null,
+          note: 'Full advertises every registered tool (79 today) with no discovery meta-tool; use --tools core for a smaller surface.' },
     cliOnly,
   };
 }

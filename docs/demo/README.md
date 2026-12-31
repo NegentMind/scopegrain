@@ -1,5 +1,13 @@
 # Demo del producto / Product demo
 
+> **Evidencia histórica (2026-12-14, release 0.2.0):** esta demo es anterior al
+> release 0.2.x y al rediseño del visor del 2026-12-16. Se conserva como
+> evidencia histórica; la fuente vigente del recorrido es el
+> [quickstart](../quickstart.md).
+> **Historical evidence (2026-12-14, 0.2.0 release):** predates the 0.2.x
+> release and the 2026-12-16 viewer redesign; the current walkthrough source is
+> the [quickstart](../quickstart.md).
+
 Recorrido corto en movimiento del flujo real de Scopegrain: `init`, creación de
 una tarea con contrato, ejecución del agente en `ACT`, verificación con evidencia
 y cierre. Sin voz: subtítulos incrustados en español o inglés, más archivos

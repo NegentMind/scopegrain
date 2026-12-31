@@ -42,14 +42,18 @@ cada herramienta, y ofrece una ruta ligera o formal según los hechos y riesgos
 declarados. El estado operativo vive en `.scopegrain/` dentro del proyecto;
 la configuración canónica es `.scopegrain/config.json`.
 
-- **Para:** equipos y operadores que usan agentes de código en varios
+- **Para:** operadores individuales que usan agentes de código en varios
   proyectos y sesiones y quieren contratos neutrales respecto del anfitrión,
-  estado local y gates explícitos de evidencia y revisión.
+  estado local y gates explícitos de evidencia y revisión. Scopegrain es
+  **local-first y de operador único**: el estado vive en `.scopegrain/` y no
+  se sincroniza entre personas; compartir evidencia es un
+  [export opt-in de solo lectura](docs/evidence-export.md).
 - **No para:** quien espere que Scopegrain ejecute modelos o agentes de forma
-  autónoma o actúe como sandbox. No hay ejecutor de modelos y ninguna
-  evaluación de producto afirma que Scopegrain mejore los outputs de los
-  agentes (ver [límites de confianza](#anfitriones-y-límites-de-confianza) y
-  [Verificación](#verificación)).
+  autónoma, actúe como sandbox, o sincronice trabajo de un equipo. No hay
+  ejecutor de modelos, no hay servidor multiusuario ni identidad autenticada,
+  y ninguna evaluación de producto afirma que Scopegrain mejore los outputs
+  de los agentes (ver [límites de confianza](#anfitriones-y-límites-de-confianza)
+  y [Verificación](#verificación)).
 
 Ver el [contrato del producto](docs/product-contract.md), el
 [MVP](docs/mvp.md) y el [mapa de capacidades](docs/capability-map.md).
@@ -83,7 +87,7 @@ Ver el [contrato del producto](docs/product-contract.md), el
 |---|---|---|
 | **CLI `scopegrain`** | Verbos con vista previa por defecto y `--apply`: `init`, `doctor`, `context`, `task`, `plan`, `verify`, `review`, `report`, `workspace`, `journal`, `skills`, `host`, `view`, `mcp`, `dist`, `vantadb` y aliases de flujo | [Referencia CLI](docs/cli-reference.md) |
 | **Servidor MCP** | Tools `scopegrain_*` de solo lectura y escritura local acotada, sin ejecutar shell; perfiles y descubrimiento progresivo | [MCP](docs/mcp.md) |
-| **Visor web local** | Panel de solo lectura por defecto con <!-- GENERATED:readme-viewer-count -->19<!-- /GENERATED:readme-viewer-count --> vistas ES/EN y API JSON localhost; escrituras opt-in gobernadas | [Visor y API](docs/viewer.md) |
+| **Visor web local** | Panel de solo lectura por defecto con <!-- GENERATED:readme-viewer-count -->18<!-- /GENERATED:readme-viewer-count --> vistas ES/EN y API JSON localhost; escrituras opt-in gobernadas | [Visor y API](docs/viewer.md) |
 | **Manifiesto de skills** | Descubrimiento multi-raíz con categorías, shadows, índice derivado y consultas de solo lectura (`skills index|status|list|show|search`) | [Skills manifest](docs/skills-manifest.md) |
 | **Catálogo de recursos** | Procedimientos, roles, skills, reglas y perfiles versionados en tiers `core`, `advanced` y `experimental` | [Informe del sistema](docs/system-report.md) |
 | **Integraciones de anfitrión** | Proyecciones nativas, gates edit+exec donde hay superficie cableada y activación explícita por proyecto | [Formatos nativos](docs/native-hosts.md) |
@@ -94,9 +98,13 @@ Ver el [contrato del producto](docs/product-contract.md), el
 
 <!-- GENERATED:readme-visibility -->
 - **Visibilidad inmediata:** un visor web local
-  (`scopegrain view`, 19 vistas, ES/EN) y un servidor MCP de 79 tools
+  (`scopegrain view`, 18 vistas, ES/EN) y un servidor MCP de 79 tools
   mantienen alineados a operadores y agentes sin salir del repositorio.
 <!-- /GENERATED:readme-visibility -->
+
+La navegación por defecto del visor tiene 18 vistas; la vista experimental
+GitHub/Repo (19.ª) depende de `gh` y permanece oculta salvo que el proyecto
+configure `experimental.viewer.repo: true` en `.scopegrain/config.json`.
 
 ## Cómo lo hace
 
@@ -215,7 +223,8 @@ warnings legacy; es un estado no bloqueante. Ver
 hook-gate del anfitrión; nunca instala MCP, skills ni configuración global.
 
 Con OpenCode V2 como anfitrión, la guía paso a paso de cero a primera tarea
-(incluida la fusión manual del MCP en `opencode.jsonc`) está en
+(incluida la configuración project-local `.opencode/opencode.json` con el MCP
+activo y la fusión manual opcional en `opencode.jsonc`) está en
 [guía OpenCode](docs/opencode-quickstart.md).
 
 ### Uso con archivo de respuestas
@@ -326,7 +335,7 @@ resto de hosts conocidos (15) son legado experimental sin compromiso. Ver
 
 | Anfitrión/superficie | Estado | Evidencia y límite |
 |---|---|---|
-| OpenCode V2 | `supported` (principal) | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB |
+| OpenCode V2 | `supported` (principal) | Sesión real self-run 2026-11-23 (`opencode v2.3.2`); revalidado 2026-12-29 contra `opencode v2.6.7` en VantaDB; smoke local 2026-12-31 con `opencode v2.7.0` sin red/modelo (config, agentes read-only, MCP, `find_tool`) |
 | `generic` MCP scaffold | `experimental` (mínimo opcional) | Solo scaffold local; ningún binario validado |
 | Devin Local/CLI | `legacy` | Sesión real self-run 2026-11-17; sin mantenimiento prometido; Devin Cloud no es equivalente |
 | Antigravity App/CLI | `legacy` | Sesión real self-run 2026-11-19; sin mantenimiento prometido |
@@ -365,10 +374,11 @@ La evidencia posterior al roadmap es **evidencia operativa local**, no un
 artefacto reproducible distribuido con el repositorio: los originales viven
 bajo `.scopegrain/reports/`, ignorado por Git. Las cifras de la suite y del
 diagnóstico cambian con cada ejecución y no se fijan en este README; la
-última ejecución registrada de la suite completa y su alcance figuran en
-[Verificación](docs/verification.md) y en [CHANGELOG](CHANGELOG.md) (la suite
-completa registró 3603 tests, con 2 skips de plataforma, frente a la cifra
-histórica de 1995 del carril rápido). El benchmark pareado v1 sigue bloqueado
+última corrida local completa registrada (2026-12-29, post 0.2.1) y su
+alcance figuran en [Verificación](docs/verification.md), y los cambios de
+cada release en [CHANGELOG](CHANGELOG.md): 3603 tests reportados (3600 pass,
+1 fallo en un fixture corregido después y 2 skips de plataforma), frente a la
+cifra histórica de 1995 del carril rápido. El benchmark pareado v1 sigue bloqueado
 sin resultado empírico y el piloto externo sigue inconcluso: no hay
 participantes externos ni métricas de campo. Alcance y resultados históricos
 completos en [Verificación](docs/verification.md).

@@ -1,8 +1,11 @@
-<!-- translated-from: docs/product-positioning.md @ 2026-12-30 -->
+<!-- translated-from: docs/product-positioning.md @ 2026-12-31 -->
 # Positioning: host-neutral layer for contract, evidence and continuity
 
-Product positioning document (2026-12-30 revision, no network access: it
-synthesizes only existing repository documents). It does not replace the
+Product positioning document (2026-12-31 revision, aligned with the owner
+decisions of 2026-12-31: local-first single-operator + opt-in export, optional
+areas, hidden experimental GitHub/Repo view, unified reports in report V2 and
+machine-only policy). No network access in this revision: it synthesizes only
+existing repository documents. It does not replace the
 [product contract](product-contract.md) or the [MVP](mvp.md); it fixes the
 positioning statement and its limits.
 
@@ -35,9 +38,18 @@ without depending on one conversation's memory.
 ## Honest scope
 
 - **Local-first and single operator.** State lives in `.scopegrain/` and does
-  not travel in a clone by default; there is no multi-user server and no
-  authenticated identity. Hashes bind records and declared evidence; they do
-  not prove real execution or identity.
+  not travel in a clone by default; there is no multi-user server,
+  synchronization or authenticated identity. Sharing evidence is an
+  [opt-in read-only export](evidence-export.md) (ADR 0011); multi-user
+  collaboration is not promised. Hashes bind records and declared evidence;
+  they do not prove real execution or identity.
+- **Current product simplifications (ADR 0010).** Workspace areas are
+  optional/opt-in (enrollment does not require areas); the GitHub/Repo view is
+  experimental and hidden from default navigation (18 views, 19 with
+  `experimental.viewer.repo: true`); the canonical report is `outcome create`
+  (report V2) with `report save` / `artifact add report` as compatible
+  deprecated aliases; `policy/workflow.json` is machine-only and narrative
+  lives in ADRs/docs.
 - **No outcome-improvement claim.** The paired benchmark does not discriminate
   today; the demonstrable value is process, evidence and continuity.
 - **OpenCode as the current focus.** The most recent live evidence is OpenCode
@@ -65,12 +77,29 @@ The reading matches the positioning:
 Any strategic decision based on an external comparison requires repeating the
 landscape with approved web access and dating the evidence (see
 [public claims](public-claims-evidence.md)); this note is a dated internal
-synthesis, not a verified market comparison.
+synthesis, **not a verified market comparison**. Declared limitation of this
+revision (2026-12-31): there was no network access, so no new comparison or
+market figures were added; the table above only contrasts neighbouring
+categories from existing internal documents.
+
+Next external review criterion and date: **before 2027-03-31**, or earlier if
+the supported host, a host tier, pilot evidence or the local-first/export
+positioning changes. The review must record under `.scopegrain/` (not as this
+document's history):
+
+- review date and author, approved web-access window and executed queries;
+- primary sources cited by URL and consultation date for each comparison claim
+  (at least: coding agents, MCP, memory/RAG, orchestrators, model gateways);
+- which claims in this table are confirmed, corrected or withdrawn, with
+  linked evidence in [public claims](public-claims-evidence.md);
+- verification checklist: no invented comparison, every row with a verifiable
+  source, internal ES/EN links reviewed.
 
 ## Periodic evidence review
 
 - Public claims are reviewed against recorded evidence; a claim without
   evidence is labelled pending ([public claims](public-claims-evidence.md)).
 - The positioning is reviewed when the supported host, a host tier or pilot
-  evidence changes; the review is dated and recorded under `.scopegrain/`
-  (not in this document as history).
+  evidence changes, and at least once per quarter; the review is dated and
+  recorded under `.scopegrain/` (not in this document as history). Next
+  external review target: 2027-03-31 or earlier if an assumption changes.

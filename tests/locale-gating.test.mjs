@@ -40,7 +40,7 @@ test('renderTaskDoc localizes structural headers, falls back to en', () => {
   assert.match(es, /## Contrato/);
   assert.match(es, /## Historial/);
   // Structural identity stays English under every locale.
-  assert.match(es, /state: PLAN/);
+  assert.match(es, /snapshotState: PLAN/);
   assert.match(es, /kind: task/);
   // Unknown or missing locale falls back to English headers.
   assert.match(renderTaskDoc(MINI_TASK, 'fr'), /## Contract/);

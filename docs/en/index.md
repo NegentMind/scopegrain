@@ -1,4 +1,4 @@
-<!-- translated-from: docs/index.md @ 2026-12-29 -->
+<!-- translated-from: docs/index.md @ 2026-12-31 -->
 # Documentation index
 
 This index links the English translations of the public documents under
@@ -40,7 +40,10 @@ stamp-only refreshes do not move the date.
 - [MVP: the minimum usable product](mvp.md) — what is really supported, what
   is experimental and what Scopegrain does not promise.
 - [Positioning](product-positioning.md) — host-neutral contract, evidence and
-  continuity layer; honest limits and document-only landscape review.
+  continuity layer; local-first single-operator with opt-in export, honest
+  limits and dated document-only landscape review.
+- [Opt-in evidence export](evidence-export.md) — read-only portable format for
+  sharing evidence without multi-user synchronization.
 - [Daily-flow dogfood: metrics and findings](dogfood-daily-flow.md) — real
   internal use from 2026-12-11 to 2026-12-21 (445 closed tasks, time to
   `CLOSE`, friction and context-packet `estTok`); no external validation.
@@ -54,8 +57,9 @@ work and recovery when something is left halfway.
   and the exact `--evidence` format.
 - [Research](research.md) — record a topic, run it and archive the report with
   provenance.
-- [Independent review and reports](review-and-reports.md) — the
-  different-context review and reproducible reports (`report save/list`).
+- [Independent review and reports](review-and-reports.md) - the
+  different-context review and reports: canonical `outcome create` (report
+  V2), deprecated aliases `report save` / `artifact add report`.
 - [Backlog triage](backlog-triage.md) — the three-condition rule, the buckets
   and the repeatable procedure.
 - [Quickstart: from zero to the first closed task](quickstart.md) - measurable
@@ -179,6 +183,11 @@ distribution, provenance and publication.
 - [ADR 0004: Native gates limited to edit-class tools; no shell mediation](../adr/0004-edit-class-only-gate.md)
 - [ADR 0008: Native gates cover edit+exec classes delegating to `task gate`](../adr/0008-edit-exec-gate-coverage.md)
   — native gates limited to edit-class tools, with no shell mediation.
+- [ADR 0010: product simplifications and machine-only policy](../adr/0010-product-simplifications.md)
+  — optional areas, hidden experimental GitHub/Repo view, unified reports in
+  report V2 and prose-free `policy/workflow.json`.
+- [ADR 0011: local-first positioning and opt-in evidence export](../adr/0011-local-first-and-evidence-export.md)
+  — local-first single operator; sharing evidence is a read-only export.
 - [ADR 0005: Generate public-surface documentation and check it in CI](../adr/0005-generated-surface-documentation.md)
   — generate public-surface documentation and check it in CI.
 - [ADR 0006: Ed25519 journal checkpoint signing is opt-in](../adr/0006-opt-in-checkpoint-signing.md)
@@ -201,8 +210,12 @@ before adopting it or drawing conclusions from it.
   audiences of the system; it is not an autonomous executor of agents or models.
 - [Scopegrain full audit — 2026-11-24](audit-2026-11-24.md) — full audit of
   2026-11-24: a historical snapshot, not current state.
-- [Verification](verification.md) — recorded local operational evidence with
+- [Verification](verification.md) - recorded local operational evidence with
   its declared limits; those figures are not a remote gate.
+- [Quality scorecard and reproducible baseline](quality-scorecard.md) - local
+  measurement of doctor/context/help/task list/outbox/coverage, gap against
+  targets and concrete gap-closing tasks; raw data lives in
+  `quality-scorecard.baseline.json`.
 - [Public claims: claim → evidence matrix](public-claims-evidence.md) — every
   material public claim in the README/docs mapped to in-repo evidence or
   labelled hypothesis/pending (697).

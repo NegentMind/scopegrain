@@ -180,7 +180,8 @@ test('adopt previews bindings, then --apply enrolls the workspace only', async (
     assert.equal(again.code, 0);
     assert.equal(again.output.applied, false);
     assert.deepEqual(again.output.actions, []);
-    assert.equal(again.output.workspace.areas, 1); // default single area
+    // Enrollment no longer invents an area: areas are opt-in.
+    assert.equal(again.output.workspace.areas, 0);
   } finally { cleanup(f.dir); }
 });
 

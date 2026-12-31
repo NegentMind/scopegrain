@@ -10,7 +10,14 @@ validacion viva registrada es del 2026-12-29 contra `opencode v2.6.7` en un
 proyecto real (VantaDB): configuracion fusionada, agentes `scopegrain-*`
 resueltos, MCP `scopegrain` conectado e invocacion real de
 `scopegrain_status` con el agente `scopegrain-reviewer`. El piloto anterior
-fue con `opencode v2.3.2` el 2026-11-23.
+fue con `opencode v2.3.2` el 2026-11-23. El smoke local del 2026-12-31 con
+`opencode v2.7.0` (sin red ni modelo, `node scripts/opencode-smoke.mjs
+--project .`) valido la fusion `.opencode/opencode.json` + `opencode.jsonc`,
+los 7 agentes read-only con las 30 acciones `readOnlyMcpDeny` en `deny`, el
+MCP `scopegrain` conectado y `scopegrain_find_tool` con
+`notifications/tools/list_changed`; el disparo real de hooks
+(`permission.evaluate`/`execute.before`) requiere una sesion con modelo y
+queda declarado como limite.
 
 ## 1. Instalar el CLI
 
@@ -65,7 +72,13 @@ fragmento `.scopegrain/integrations/opencode-mcp.json`.
 
 `--install-hooks` es consentimiento explicito solo para los artefactos del
 gate (`.opencode/plugins/scopegrain-gate.js` y su bridge); sin el, `init`
-solo proyecta propuestas y el doctor reporta el gate como pendiente.
+solo proyecta propuestas. El check `opencode-gate` de `doctor` expone el
+estado: `installed: true` con plugin y bridge presentes, `partial` (warning no
+bloqueante) si falta uno, o `not-installed` informativo (`ok: true`) con el
+comando `scopegrain host activate --project . --host opencode --gate-only
+--apply` para instalarlo despues; `scopegrain context` lo repite en
+`hostGates.opencode`. Doctor y context solo informan: nunca instalan ni
+reparan el gate.
 
 ## 3. Activar las proyecciones locales y el MCP
 
@@ -89,6 +102,14 @@ OpenCode carga y fusiona `.opencode/opencode.json` con el `opencode.json` o
 de la raiz; el fragmento `.scopegrain/integrations/opencode-mcp.json`
 (`disabled: true`) queda solo como propuesta de fusion manual para quien
 prefiera configurar la raiz.
+
+Para una proyeccion curada (sin regenerar cientos de entradas), limita la
+activacion con `--entry`: por ejemplo `scopegrain host activate --project .
+--host opencode --entry workflow-status --entry "agent/*"` crea solo las
+entradas seleccionadas y lista las demas en `omitted`. Una raiz `.opencode`
+puede ser un subconjunto parcial; `doctor` (`opencode-readonly-agents`,
+`opencode-gate`) y `context.hostGates.opencode` reportan frescura y estado del
+gate de lo que si esta aplicado.
 
 ## 4. Perfil de tools recomendado (`core`)
 
@@ -135,6 +156,10 @@ configuracion se resuelve al iniciar; no hay watcher.
 ```powershell
 scopegrain doctor --project .
 scopegrain task list --project .
+opencode debug config
+opencode debug agents
+opencode mcp list
+node scripts/opencode-smoke.mjs --project .
 ```
 
 Comprobaciones esperadas:
@@ -144,6 +169,20 @@ Comprobaciones esperadas:
   warnings legacy; es no bloqueante.
 - El check `mcp-deps` indica que `@modelcontextprotocol/sdk` y `zod` estan
   instalados.
+- `opencode debug config` lista las fuentes del proyecto (`.opencode` y, si
+  existe, `opencode.jsonc`/`opencode.json` de la raiz) y en la configuracion
+  fusionada `mcp.servers` incluye `scopegrain` (`disabled: false`); con
+  `opencode.jsonc` raiz adicional ambos servidores se fusionan.
+- `opencode debug agents` resuelve los agentes `scopegrain-*`: los 7 roles de
+  solo lectura llevan `mode: subagent` y las 30 acciones `readOnlyMcpDeny` mas
+  `edit`/`shell`/`subagent` como `deny`. El check `opencode-readonly-agents`
+  de `doctor` cuenta lo mismo sin ejecutar el host.
+- `opencode mcp list` muestra `✓ scopegrain connected` (stdio local, sin red).
+- `node scripts/opencode-smoke.mjs --project .` imprime un JSON con `ok: true`
+  (config fusionada, MCP conectado, agentes read-only, `scopegrain_find_tool`
+  con `notifications/tools/list_changed`) sin red ni modelo; los hooks
+  `permission.evaluate`/`execute.before` no se disparan sin una sesion con
+  modelo y quedan cubiertos por los tests de fixture.
 - Dentro de OpenCode, el servidor MCP `scopegrain` aparece conectado y las
   tools `scopegrain_*` estan disponibles (puedes pedir a una sesion del
   agente `scopegrain-reviewer` que invoque `scopegrain_status`).
@@ -184,7 +223,8 @@ CLOSE` del quickstart, adjuntando `--evidence`.
 
 - **Hace:** descubre `.opencode/skills/`, `.opencode/agents/`,
   `.opencode/commands/` y el servidor MCP declarado en `.opencode/opencode.json` (fusionado con la raiz); el
-  gate instalado con `--install-hooks` evalua tools de edicion y ejecucion
+  gate instalado con `init --install-hooks --apply`, `host activate --apply`
+  o `host activate --gate-only --apply` evalua tools de edicion y ejecucion
   contra la tarea activa (`task gate`).
 - **No hace:** `host activate` no escribe `opencode.json`/`opencode.jsonc` de la raiz; no instala
   configuracion global; no activa MCP externos; no aisla red, MCP de
@@ -202,5 +242,9 @@ CLOSE` del quickstart, adjuntando `--evidence`.
   origen.
 - `doctor` reporta `PLAN_CONFLICT`: hay un archivo existente divergente; no
   re-ejecutes `--apply` sin revisar el destino.
+- `doctor` reporta `opencode-readonly-agents` obsoleto: regenera los agentes
+  read-only con `host activate --project . --host opencode --entry "agent/*"
+  --apply` tras revisar el conflicto, o reconcilia; `opencode-gate` `partial`
+  indica que falta plugin o bridge.
 - Ejecuta `scopegrain doctor --project .`: cada fallo trae un campo `fix`.
   No existen `--force` ni `--yes`.

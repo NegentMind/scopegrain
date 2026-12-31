@@ -224,9 +224,10 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
   ayuda del verbo). Lo estructuralmente roto — valor ausente o vacio,
   `--yes`/`--force` — si falla de inmediato: la ayuda nunca enmascara
   una linea de comandos mal formada.
-- `<verbo> --help` (o `-h`) imprime la entrada de ese comando (usage,
-  flags, descripcion); un comando desconocido con `--help` cae a la
-  tabla global.
+- `<verbo|familia> --help` (o `-h`) imprime ayuda breve acotada por
+  defecto; `--full` muestra el payload enriquecido y `--brief` es el
+  default explicito (ver "Ayuda CLI: modo breve por defecto y `--full`").
+  Un comando desconocido con `--help` cae a la tabla global.
 - Un documento de entrada del operador que resuelve fuera del proyecto
   resuelto — `--input`, `--baseline`, `--answers`, `--evidence` o
   `--assessment` en un verbo ligado a proyecto, o el `FILE` posicional de
@@ -254,7 +255,7 @@ Convenciones comunes (fuente: dispatcher `src/cli.mjs` y tabla canonica `src/cli
 - `MALFORMED_JSON` informa `line`, `column` y `position` estructurados (ademas del mensaje); `REVISION_MISMATCH` informa `expectedRevision` y `actualRevision`. `task show` y `scopegrain context` exponen `nextSteps` (estado, revision, acciones permitidas, estados siguientes y evidencia que falta para ACCEPT), derivado del mismo predicado que `task check-action`.
 - Las mutaciones de tarea (`meta`, `note`, `step`, `link`/`unlink`, `disposition`, `authorize`, `reassess`, `repair`, `transition`) devuelven el mismo envelope en preview y apply: `{mode:'dry-run'|'applied',applied:boolean,task}` (CLI y MCP); CLOSE añade `document` y `activeTask:null`.
 - `task list --summary` es opt-in: pide filas resumen `{id,title,state,priority,updatedAt}`; sin el flag el listado devuelve registros completos (salvo TTY interactiva si corresponde). `--limit`/`--cursor` paginan de forma estable y siempre declaran `total`/`returned`/`nextCursor`.
-- El fallback CLI `scopegrain context` incluye `mcpParity` (perfil efectivo resuelto desde `SCOPEGRAIN_MCP_TOOLS` o `full`), igual que la tool MCP `scopegrain_context`.
+- El fallback CLI `scopegrain context` incluye `mcpParity` (perfil efectivo resuelto desde `SCOPEGRAIN_MCP_TOOLS` o `full`), igual que la tool MCP `scopegrain_context`, y `hostGates.opencode` (`configured`, `installed`, `status`, `files`, `missing`, `installCommand`) con el estado de solo lectura del gate opcional de OpenCode que doctor reporta en el check `opencode-gate`.
 - El alias de catalogo para `report-status` es `workflow-status`; el antiguo `status` se renombro para no colisionar con el nombre MCP `scopegrain_status` (doctor). El catalogo advierte/testea colisiones de alias contra verbos CLI y tools `scopegrain_*`.
 - `verify run --evidence FILE` es una excepcion explicita a la disciplina preview/apply: tras una corrida aprobada y journaled escribe (o amplia, incluido `mkdir`) el archivo de evidencia v2 derivado sin exigir `--apply`; el resto de mutaciones mantiene el dry-run por defecto.
 
@@ -294,6 +295,28 @@ installation, then run scopegrain doctor or restart the host`. No
 incluye rutas absolutas ni stack. El bridge generado del gate propaga
 ese detalle como `gate exited 1: ...` y sigue fallando cerrado
 (deny/block), distinguible de una denegacion normal.
+
+## Ayuda CLI: modo breve por defecto y `--full`
+
+`scopegrain <verbo> --help` y `scopegrain <familia> --help` responden en
+modo **breve** por defecto; `--brief` es el default explicito y `--full`
+muestra el ayuda enriquecido. `--brief` y `--full` son mutuamente
+excluyentes (`INVALID_ARGS`). El presupuesto de tokens se estima con el
+heuristico determinista compartido (`utf8-bytes/4` sobre el JSON
+indentado) y cada payload declara su `budget` (`mode`,
+`maxEstimatedTokens`, `estimator`):
+
+| Payload | Presupuesto maximo (tokens estimados) | Contenido |
+|---|---|---|
+| `scopegrain <verbo> --help` (breve) | 300 | `command`, `mode`, `usage`, `description`, `flags`, `required`, `advanced`, `budget`, `hint` |
+| `scopegrain <verbo> --help --full` | 1500 | Todo lo anterior mas `requiredFlags`, `flagDetails`, `inputSchema`, `example`, `exitCodes`, `output` y `notes` |
+| `scopegrain <familia> --help` (breve) | 300 | `family`, `mode`, `usage`, `description`, `count`, `subcommandNames`, `budget`, `hint` |
+| `scopegrain <familia> --help --full` | 4000 | Todo lo anterior mas `subcommands`/`commands` con las entradas enriquecidas de la familia |
+
+La ayuda global `scopegrain --help` conserva la tabla completa de verbos
+y las secciones de guia; no esta acotada por estos presupuestos. Los
+tests fijan tamano y que la documentacion ES/EN declare los mismos
+limites.
 
 ## Ciclo de vida
 
@@ -1309,6 +1332,26 @@ malformados se listan con fichero y error tipado, ordenados por nombre
 de fichero — el operador bloqueado nunca ve una lista vacia que oculte
 la causa. El orden de findings es igualmente el orden de fichero
 ordenado, asi que el `first:` del gate es deterministico.
+
+### task archive / task restore
+
+```text
+scopegrain task archive --project PATH [--state CLOSE,ABANDON] [--id UUID[,UUID]] [--apply]
+scopegrain task restore --project PATH (ID | --id UUID[,UUID] | --all) [--apply]
+```
+
+`task archive` mueve pares `.json`/`.md` de tareas terminales a
+`<archivo>/tasks/` (por defecto `.scopegrain/archive/tasks/`, hermano de
+`paths.tasks`) con manifiesto `<archivo>/manifest.json` (estado, origen,
+tamano y `sha256`) y backup verificado en `<archivo>/backups/<runId>/`.
+Preview por defecto; `--apply` persiste. Solo acepta estados terminales;
+conflictos de destino fallan con `ARCHIVE_CONFLICT`, manifiesto invalido con
+`ARCHIVE_MALFORMED`. `task restore` exige id/`--id`/`--all`, verifica los
+hashes del manifiesto (`ARCHIVE_INTEGRITY`), rechaza colisiones vivas
+(`RESTORE_CONFLICT`) y es preview por defecto. Los lectores base excluyen
+archivadas; usar `task list --include-archived`, `metrics --include-archived`,
+`task show` o el API de detalle para auditarlas. Véase
+[flujo de tareas y evidencias](task-workflow.md#archivado-nativo-de-tareas-terminales).
 
 ### task doc
 

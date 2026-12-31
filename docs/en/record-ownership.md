@@ -220,7 +220,11 @@ positional. `show` accepts neither `--apply` nor `--input`. The new
 `INVALID_ARGS` before accessing the context or reading inputs. For
 structural reading, `artifact show design UUID` and
 `artifact show report UUID` remain: they do not verify or imply
-ownership. `--owned` is not accepted in other command families.
+ownership. `--owned` is also opt-in on `task create|show|transition`,
+`approval create|show|answer`, `session create|show|record|resume` and
+`workspace show|init` (see [task-workflow](task-workflow.md)); over MCP the
+existing task/approval/session tools accept `owned:true`. The remaining
+command families still do not accept `--owned`.
 
 ### Enrollment and areas
 

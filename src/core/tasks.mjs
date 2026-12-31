@@ -26,6 +26,7 @@ import { acquireVerifiedLock, releaseVerifiedLock } from './locks.mjs';
 import {
   forgetTaskFile, pruneTaskIndex, readTaskThroughIndex, taskFileSignature,
 } from './task-registry.mjs';
+import { listArchivedSlugs, listArchivedTasks } from './archive.mjs';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -274,6 +275,9 @@ export function nextTaskSlug(ctx, title, reserved = []) {
     if (m) max = Math.max(max, parseInt(m[1], 10));
   };
   for (const t of listTasks(ctx).tasks) consider(t.slug);
+  // Archived slugs stay reserved: a restored task must never collide with a
+  // newer live task that reused its NNN sequence.
+  for (const s of listArchivedSlugs(ctx)) consider(s);
   for (const s of reserved) consider(s);
   return `${String(max + 1).padStart(3, '0')}-${slugifyTitle(title)}`;
 }
@@ -744,11 +748,20 @@ export function getTaskForRepair(ctx, id) {
 // repeated gates and create-key checks stop re-parsing the whole registry.
 // Any write changes the signature; the returned records are shared and
 // must be treated as immutable.
-export function listTasks(ctx) {
+//
+// Default reads cover the live tasks directory only; archived terminal
+// records live under the sibling archive store and are excluded unless the
+// caller opts into the audit view with {includeArchived:true}.
+export function listTasks(ctx, options = {}) {
   const dir = tasksDirAbs(ctx);
   const out = { tasks: [], malformed: [] };
   const st = lstatOrNull(dir);
-  if (!st) return out;
+  if (!st) {
+    if (options?.includeArchived === true) {
+      return mergeArchivedTasks(ctx, out);
+    }
+    return out;
+  }
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', `tasks path is not a real directory`);
   }
@@ -786,7 +799,33 @@ export function listTasks(ctx) {
     }
   }
   pruneTaskIndex(dir, livePaths);
+  if (options?.includeArchived === true) {
+    return mergeArchivedTasks(ctx, out);
+  }
   return out;
+}
+
+// Audit/history view: merge the archived store after the live records
+// (tagged archived:true/false so consumers can tell them apart without a
+// second scan). Default listTasks never calls this.
+function mergeArchivedTasks(ctx, liveOut) {
+  const archived = listArchivedTasks(ctx);
+  const liveIds = new Set(liveOut.tasks.map((t) => t.id.toLowerCase()));
+  const tasks = liveOut.tasks.map((t) => ({ ...t, archived: false }));
+  for (const t of archived.tasks) {
+    if (liveIds.has(t.id.toLowerCase())) continue;
+    tasks.push({ ...t, archived: true });
+  }
+  const malformed = [...liveOut.malformed,
+    ...archived.malformed.map((m) => ({ ...m, archived: true }))];
+  return {
+    tasks,
+    malformed,
+    archived: {
+      count: archived.tasks.length,
+      malformed: archived.malformed.length,
+    },
+  };
 }
 
 // Referential-existence collector for V3 links (task 289): the shape

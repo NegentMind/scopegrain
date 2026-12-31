@@ -1,9 +1,12 @@
 # Posicionamiento: capa host-neutral de contrato, evidencia y continuidad
 
-Documento de posicionamiento de producto (revision 2026-12-30, sin acceso a
-red: sintetiza solo documentos existentes del repositorio). No sustituye al
-[contrato del producto](product-contract.md) ni al [MVP](mvp.md); fija la
-frase de posicionamiento y sus limites.
+Documento de posicionamiento de producto (revisión 2026-12-31, alineada con
+las decisiones del owner del 2026-12-31: local-first de operador único +
+export opt-in, áreas opcionales, vista GitHub/Repo experimental oculta,
+informes unificados en report V2 y política solo máquina). Sin acceso a red
+en esta revisión: sintetiza solo documentos existentes del repositorio. No
+sustituye al [contrato del producto](product-contract.md) ni al [MVP](mvp.md);
+fija la frase de posicionamiento y sus límites.
 
 ## Frase
 
@@ -34,10 +37,19 @@ continuar sin depender de la memoria de una conversacion.
 
 ## Honestidad de alcance
 
-- **Local-first y operador unico.** El estado vive en `.scopegrain/` y no
-  viaja en un clon por defecto; no hay servidor multiusuario ni identidad
-  autenticada. Los hashes vinculan registros y evidencia declarada, no prueban
-  ejecucion real ni identidad.
+- **Local-first y operador único.** El estado vive en `.scopegrain/` y no
+  viaja en un clon por defecto; no hay servidor multiusuario, sincronización
+  ni identidad autenticada. Compartir evidencia es un
+  [export opt-in de solo lectura](evidence-export.md) (ADR 0011); no se
+  promete colaboración multiusuario. Los hashes vinculan registros y evidencia
+  declarada, no prueban ejecución real ni identidad.
+- **Simplificaciones de producto vigentes (ADR 0010).** Las áreas de
+  workspace son opcionales/opt-in (el enrolamiento no exige áreas); la vista
+  GitHub/Repo es experimental y queda oculta de la navegación por defecto (18
+  vistas, 19 con `experimental.viewer.repo: true`); el informe canónico es
+  `outcome create` (report V2) con `report save` / `artifact add report` como
+  alias compatibles deprecados; `policy/workflow.json` es solo máquina y la
+  narrativa vive en ADRs/docs.
 - **No hay claim de mejora de outcome.** El benchmark pareado no discrimina
   hoy; el valor demostrable es proceso, evidencia y continuidad.
 - **OpenCode como foco actual.** La evidencia viva mas reciente es OpenCode V2
@@ -62,16 +74,36 @@ La lectura coincide con el posicionamiento:
 | Orquestadores multi-agente | Repartir tareas entre agentes | Scopegrain fija planificador unico por defecto y justifica subagentes; no es un orquestador de modelos |
 | Gateways / proxy de modelos | Enrutar llamadas | Fuera de alcance: Scopegrain no llama modelos |
 
-Cualquier decision estrategica basada en comparativa externa requiere repetir
+Cualquier decisión estratégica basada en comparativa externa requiere repetir
 el landscape con acceso web aprobado y fechar la evidencia (ver
-[public claims](public-claims-evidence.md)); esta nota es una sintesis interna
-fechada, no una comparativa de mercado verificada.
+[public claims](public-claims-evidence.md)); esta nota es una síntesis interna
+fechada, **no una comparativa de mercado verificada**. Limitación declarada
+de esta revisión (2026-12-31): no hubo acceso a red, por lo que no se añadió
+ninguna comparativa nueva ni cifras de mercado; la tabla anterior solo
+contrasta categorías vecinas según documentos internos ya existentes.
 
-## Revision periodica de evidencia
+Criterio y fecha de la próxima revisión externa: **antes de 2027-03-31** o
+antes si cambia el anfitrión soportado, el tier de un host, la evidencia de
+pilotos o el posicionamiento local-first/export. La revisión debe registrar
+bajo `.scopegrain/` (no como historial en este documento):
 
-- Las afirmaciones publicas se revisan contra evidencia registrada; una
-  afirmacion sin evidencia se etiqueta pendiente
+- fecha y autor de la revisión, ventana de acceso web aprobada y consultas
+  ejecutadas;
+- fuentes primarias citadas por URL y fecha de consulta para cada afirmación
+  de comparativa (al menos: agentes de código, MCP, memoria/RAG,
+  orquestadores, gateways de modelos);
+- qué afirmaciones de esta tabla se confirman, se corrigen o se retiran, y
+  evidencia enlazada en [public claims](public-claims-evidence.md);
+- checklist de verificación: sin comparativa inventada, cada fila con fuente
+  verificable, y enlaces internos/ES-EN revisados.
+
+## Revisión periódica de evidencia
+
+- Las afirmaciones públicas se revisan contra evidencia registrada; una
+  afirmación sin evidencia se etiqueta pendiente
   ([public claims](public-claims-evidence.md)).
-- El posicionamiento se revisa cuando cambie el anfitrion soportado, el tier
-  de un host o la evidencia de pilotos; la revision se fecha y se registra
-  bajo `.scopegrain/` (no en este documento como historial).
+- El posicionamiento se revisa cuando cambie el anfitrión soportado, el tier
+  de un host o la evidencia de pilotos, y al menos una vez por trimestre; la
+  revisión se fecha y se registra bajo `.scopegrain/` (no en este documento
+  como historial). Próxima revisión externa objetivo: 2027-03-31 o antes si
+  cambia un supuesto.

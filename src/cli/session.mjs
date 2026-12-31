@@ -13,14 +13,26 @@ export async function cmdSession(sub, positional, flags) {
     project: projectFlag(flags),
     config: flags['--config'],
   });
+  const owned = flags['--owned'] === true;
+  const ownedFlow = async () => {
+    const { createOwnedFlowForWorkspace } = await import('../core/owned-flow.mjs');
+    return createOwnedFlowForWorkspace(ctx);
+  };
   if (sub === 'create') {
-    const prepared = prepareSession(ctx, {
+    const sessionInput = {
       taskId: requireFlag(flags, '--task'),
       limit: decimalInt(requireFlag(flags, '--limit'), '--limit'),
       ...(Object.hasOwn(flags, '--token-limit')
         ? { tokenLimit: decimalInt(flags['--token-limit'], '--token-limit') }
         : {}),
-    });
+    };
+    if (owned) {
+      const flow = await ownedFlow();
+      const input = { areaIds: [...flow.areaIds], session: sessionInput };
+      return flags['--apply']
+        ? flow.session.create(input) : flow.session.prepare(input);
+    }
+    const prepared = prepareSession(ctx, sessionInput);
     // Creation seam (724, same split as cli/creation.mjs in 723): the
     // session file lives under paths.state, so preflight and apply run
     // under the operational root; diverged/malformed arbitration fails
@@ -41,7 +53,13 @@ export async function cmdSession(sub, positional, flags) {
       mode: 'applied', applied: true, session: prepared.session, ...result,
     };
   }
-  if (sub === 'show') return getSession(ctx, positional[0]);
+  if (sub === 'show') {
+    if (owned) {
+      const flow = await ownedFlow();
+      return flow.session.get(positional[0]);
+    }
+    return getSession(ctx, positional[0]);
+  }
   if (sub === 'record') {
     const input = readJsonInput(flags, 'record input');
     if (input === null || typeof input !== 'object' || Array.isArray(input)) {
@@ -68,6 +86,19 @@ export async function cmdSession(sub, positional, flags) {
       ...(input.tokenPosture !== undefined
         ? { tokenPosture: input.tokenPosture } : {}),
     };
+    if (owned) {
+      const flow = await ownedFlow();
+      // The owned claim must equal the proven sidecar scope, never a wide
+      // local grant: get() re-proves the chain and authorizes the record.
+      const proof = flow.session.get(recordInput.id);
+      const ownedInput = {
+        areaIds: [...proof.ownership.scope.areaIds],
+        record: recordInput,
+      };
+      return flags['--apply']
+        ? flow.session.record(ownedInput)
+        : flow.session.prepareRecord(ownedInput);
+    }
     // Dry-run validates against CURRENT state exactly like apply does.
     const prep = prepareSessionRecord(ctx, recordInput);
     if (!flags['--apply']) {
@@ -81,7 +112,9 @@ export async function cmdSession(sub, positional, flags) {
     return recordSession(ctx, recordInput);
   }
   if (sub === 'resume') {
-    const result = resumeSession(ctx, positional[0]);
+    const result = owned
+      ? (await ownedFlow()).session.resume(positional[0])
+      : resumeSession(ctx, positional[0]);
     // Automatic record-level rehydration: scan projected sg-formal-v1-*
     // namespaces for journal events naming this task. Read-only, bounded,
     // degradable; --no-vantadb skips the backend spawn entirely.

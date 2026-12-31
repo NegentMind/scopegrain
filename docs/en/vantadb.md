@@ -1,4 +1,4 @@
-<!-- translated-from: docs/vantadb.md @ 2026-12-29 -->
+<!-- translated-from: docs/vantadb.md @ 2026-12-31 -->
 # VantaDB as the memory backend
 
 > English translation. The canonical Spanish document is
@@ -257,3 +257,10 @@ Two additional `memory_*` tools operate on the local operational worklog
   remain the sole source of truth; Scopegrain operates completely
   without VantaDB.
 - Windows ARM64 has no upstream asset yet.
+- **Namespaces, not an ACL**: separation between projects is by derived
+  namespace (`l1/sg-<projectHash>`), useful to isolate automatic rehydration
+  (`memory_search`), but it is neither backend authentication nor access
+  control; an explicit global `--scope` or `memory_recall` still sees the
+  machine's shared pool. The context budget (usable window, default ceiling
+  and declared opt-in compression) lives in `src/core/context-packet.mjs`
+  and does not expand the VantaDB surface.

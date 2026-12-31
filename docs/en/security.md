@@ -1,4 +1,4 @@
-<!-- translated-from: docs/security.md @ 2026-12-29 -->
+<!-- translated-from: docs/security.md @ 2026-12-31 -->
 # Security and trust model
 
 > English translation. The canonical Spanish document is
@@ -427,6 +427,12 @@ host wiring into approvals; those are owner decisions.
 - **The legacy archive is not safe by omission.** `legacy/opencode/`
   may contain historic secrets; it is outside the active circuit and
   Git, pending audit before any distribution.
+- **Aggregate approval telemetry, not surveillance.**
+  `approvalTelemetry` (`src/core/approval-telemetry.mjs`) only reads the
+  approval ledger and returns aggregate volume and latency; it excludes
+  actors, comments and target content, writes no new telemetry and builds no
+  per-person timelines. The ledger's limits (declared actors, no human
+  signatures) still apply.
 
 ## Deployment recommendations
 

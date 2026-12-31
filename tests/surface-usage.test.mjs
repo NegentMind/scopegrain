@@ -226,7 +226,7 @@ test('metrics --usage exposes the section; window flags need --usage', async () 
     assert.equal(await run(
       ['metrics', '--project', dir, '--usage', '--days', '30'], io), 0);
     const result = JSON.parse(io.out.stdout.join(''));
-    assert.equal(result.surfaceUsage.cli.catalogSize, 205);
+    assert.equal(result.surfaceUsage.cli.catalogSize, 207);
     assert.equal(result.surfaceUsage.mcp.catalogSize, 79);
     assert.equal(result.surfaceUsage.window.days, 30);
     const activity = result.surfaceUsage.cli.top

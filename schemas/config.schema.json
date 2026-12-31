@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scopegrain:config:v1",
+  "title": "Scopegrain project configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "project", "locale", "hosts", "paths", "verification",
+    "versioning", "methodology", "discovery"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "root"],
+      "properties": {
+        "name": {"$ref": "#/$defs/nonEmptyText"},
+        "root": {"const": "."}
+      }
+    },
+    "locale": {"enum": ["es", "en"]},
+    "hosts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/host"}
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plans", "tasks", "reports", "research", "decisions", "memory", "state"
+      ],
+      "properties": {
+        "plans": {"$ref": "#/$defs/pathString"},
+        "tasks": {"$ref": "#/$defs/pathString"},
+        "reports": {"$ref": "#/$defs/pathString"},
+        "research": {"$ref": "#/$defs/pathString"},
+        "decisions": {"$ref": "#/$defs/pathString"},
+        "memory": {"$ref": "#/$defs/pathString"},
+        "state": {"$ref": "#/$defs/pathString"},
+        "reviews": {"$ref": "#/$defs/pathString"},
+        "strategy": {"$ref": "#/$defs/pathString"},
+        "avance": {"$ref": "#/$defs/pathString"},
+        "specs": {"$ref": "#/$defs/pathString"},
+        "wiki": {"$ref": "#/$defs/pathString"},
+        "references": {"$ref": "#/$defs/pathString"},
+        "scratch": {"$ref": "#/$defs/pathString"}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "commands"],
+      "properties": {
+        "mode": {"const": "manual"},
+        "commands": {"type": "array"}
+      }
+    },
+    "versioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plans", "tasks", "reports", "reviews", "research", "decisions",
+        "memory", "state"
+      ],
+      "properties": {
+        "plans": {"type": "boolean"},
+        "tasks": {"type": "boolean"},
+        "reports": {"type": "boolean"},
+        "reviews": {"type": "boolean"},
+        "research": {"type": "boolean"},
+        "decisions": {"type": "boolean"},
+        "memory": {"type": "boolean"},
+        "state": {"type": "boolean"}
+      }
+    },
+    "methodology": {
+      "enum": ["manual", "organic-sdd", "sdd"],
+      "description": "When absent the legacy default 'manual' is resolved in memory; persisted values are one of the policy modes."
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "stacks", "evidence"],
+      "properties": {
+        "fingerprint": {"type": "string"},
+        "stacks": {"type": "array"},
+        "evidence": {"type": "array"}
+      }
+    },
+    "intake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"enum": ["off", "capture", "suggest", "auto"]}
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selection"],
+      "properties": {
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile"],
+          "properties": {
+            "profile": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$"},
+            "with": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*:(\\*|[a-z0-9][a-z0-9-]*)$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "personal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rosterPermissions": {"enum": ["owner-led", "domain-scoped", "shared-surface"]},
+        "modelPins": {"enum": ["tiered-escalation", "single-pin", "per-role"]},
+        "pluginsStyle": {"enum": ["scopegrain-only", "host-plugin", "manual-merge"]},
+        "sandbox": {"enum": ["read-only-specialists", "workspace-write", "host-default"]},
+        "skillScoring": {"enum": ["declared-tiers", "relevance-only", "project-tuned"]},
+        "telemetry": {"enum": ["local-derived", "signed-export", "off"]}
+      }
+    },
+    "experimental": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["viewer"],
+      "properties": {
+        "viewer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repo": {"type": "boolean"}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyText": {"type": "string", "pattern": "\\S"},
+    "pathString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Project-relative canonical path; runtime also rejects traversal, absolute paths, reserved names, collisions and symlinks."
+    },
+    "host": {
+      "enum": [
+        "claude", "codex", "opencode", "devin", "antigravity", "copilot",
+        "cursor", "hermes", "generic", "cline", "roo", "kilo", "gemini-cli",
+        "windsurf", "zed", "codebuddy", "joycode"
+      ]
+    }
+  },
+  "description": "Persisted .scopegrain/config.json contract. Runtime normalization fills optional f2 path keys, selects the legacy methodology default and resolves intake/file collisions in memory without rewriting stored bytes; path containment, reserved names and distinctness remain runtime-only checks."
+}

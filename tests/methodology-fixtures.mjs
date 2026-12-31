@@ -12,6 +12,8 @@ import { prepareDesign, prepareSpecification } from '../src/core/specifications.
 import { getTask, createTask, taskFilePath } from '../src/core/tasks.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
 import { prepareOutcomeEvidence } from '../src/core/outcomes.mjs';
+import { prepareWorkspace } from '../src/core/workspaces.mjs';
+import { journalVerifyRun } from '../src/core/verify-runs.mjs';
 import { bootstrappedCtx, bootstrappedMiniCtx, writeJson } from './helpers.mjs';
 
 export const assessment = (overrides = {}) => ({
@@ -29,6 +31,61 @@ export const verification = (ids = ['S1']) => ({
     evidence: 'synthetic declared passing result, not execution' }],
   coverage: ids.map((id) => ({ ...refs(id)[0], checkIndexes: [0] })),
 });
+// Formal route requires schemaVersion 2 evidence bound to a committed
+// verify-run artifact. This fixture enrolls the workspace once and commits a
+// real journaled run artifact through the core journal API (no hand-written
+// verifyRun reference); the command content is a declared synthetic pass, as
+// every other fixture attestation here.
+export function formalVerification(f, ids = ['S1'], overrides = {}) {
+  if (!Object.hasOwn(f, '_boundRun')) {
+    try {
+      f.workspace = prepareWorkspace(f.ctx,
+        { areas: [{ key: 'project', name: 'Project' }] });
+      applyPlan(f.dir, [f.workspace.file]);
+    } catch (e) {
+      if (e?.code !== 'WORKSPACE_CONFLICT') throw e;
+    }
+    const startedAt = '2026-01-01T00:00:00.000Z';
+    const finishedAt = '2026-01-01T00:00:01.000Z';
+    const run = {
+      id: 'vc000000000001',
+      command: 'node --version',
+      argv: ['node', '--version'],
+      cwd: '.',
+      fingerprint: 'a'.repeat(64),
+      startedAt,
+      finishedAt,
+      status: 'exit',
+      code: 0,
+      signal: null,
+      durationMs: 1,
+      truncated: false,
+      stdout: 'v22.0.0\n',
+      stderr: '',
+      resolvedExe: 'node',
+      resolvedArgv: ['node', '--version'],
+      pinnedExe: null,
+      shimRewrite: null,
+      asserts: null,
+    };
+    const journaled = journalVerifyRun(f.ctx, run, { startedAt, finishedAt });
+    if (journaled.state !== 'journaled' || !journaled.reference) {
+      throw new Error(`fixture verify run was not journaled: ${journaled.code}`);
+    }
+    f._boundRun = { ...run, runEvidence: journaled };
+  }
+  const run = f._boundRun;
+  return {
+    schemaVersion: 2,
+    checks: [{
+      command: run.command, cwd: run.cwd, status: 'pass',
+      evidence: 'journaled verify-run fixture artifact',
+      verifyRun: run.runEvidence.reference,
+      ...overrides,
+    }],
+    coverage: ids.map((id) => ({ ...refs(id)[0], checkIndexes: [0] })),
+  };
+}
 export const fresh = (task) => ({
   mode: 'fresh', reviewer: 'declared fixture reviewer',
   authorContext: task.authorContext, reviewerContext: 'different-fixture-context',

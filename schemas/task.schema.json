@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scopegrain:task:v3",
+  "title": "Scopegrain task record (schemaVersion 3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "id", "title", "contract", "authorContext", "scope",
+    "state", "revision", "verification", "review", "createdAt", "updatedAt",
+    "history", "methodology", "specId", "designId", "planKey", "scenarioRefs",
+    "backlog", "disposition", "priority", "severity", "type", "effort",
+    "estimate", "source", "relations", "dependsOn", "goalIds", "analysis",
+    "steps", "notes", "skills", "uncertainty"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 3},
+    "id": {"$ref": "#/$defs/uuid"},
+    "slug": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^[0-9]{3}-[a-z0-9][a-z0-9-]{0,60}$"}
+      ]
+    },
+    "createKey": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "title": {"$ref": "#/$defs/nonEmptyText"},
+    "contract": {"$ref": "#/$defs/nonEmptyText"},
+    "authorContext": {"$ref": "#/$defs/nonEmptyText"},
+    "scope": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "state": {
+      "enum": [
+        "PLAN", "ACT", "VERIFY", "COLLATERAL", "RESEARCH", "EVALUATE",
+        "REVIEW", "ACCEPT", "CLOSE", "STALL", "ABANDON"
+      ]
+    },
+    "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "consecutiveStalls": {
+      "type": "integer", "minimum": 0, "maximum": 9007199254740991
+    },
+    "verification": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "description": "Verification evidence shape is validated by src/core/evidence.mjs (checks, statuses, verifyRun bindings, coverage)."
+        }
+      ]
+    },
+    "review": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "description": "Review evidence shape is validated by src/core/evidence.mjs (verdict, context freshness/waiver, binding fields)."
+        }
+      ]
+    },
+    "createdAt": {"type": "string", "format": "date-time"},
+    "updatedAt": {"type": "string", "format": "date-time"},
+    "history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["at", "event"],
+        "properties": {
+          "at": {"type": "string", "format": "date-time"},
+          "event": {"type": "string"},
+          "runId": {"$ref": "#/$defs/uuid"},
+          "state": {"type": "string"},
+          "revision": {"type": "integer", "minimum": 0}
+        }
+      },
+      "description": "Runtime also enforces nondecreasing chronology bounded by createdAt/updatedAt and matching first/last events."
+    },
+    "methodology": {
+      "oneOf": [
+        {"type": "null"},
+        {"$ref": "#/$defs/assessment"}
+      ]
+    },
+    "specId": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/uuid"}]},
+    "designId": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/uuid"}]},
+    "planKey": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"}
+      ]
+    },
+    "scenarioRefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requirementId", "scenarioId"],
+        "properties": {
+          "requirementId": {"$ref": "#/$defs/nonEmptyText"},
+          "scenarioId": {"$ref": "#/$defs/nonEmptyText"}
+        }
+      }
+    },
+    "backlog": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"}
+      ]
+    },
+    "disposition": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "enum": ["deferred", "icebox", "future", "discarded", "cancelled"]
+            },
+            "reason": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+            "at": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+            "by": {"oneOf": [{"type": "null"}, {"type": "string"}]}
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {"kind": {"enum": ["discarded", "cancelled"]}}
+              },
+              "then": {
+                "required": ["reason"],
+                "properties": {"reason": {"type": "string", "pattern": "\\S"}}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "priority": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["p0", "p1", "p2", "p3", "backlog"]}
+      ]
+    },
+    "severity": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["critical", "high", "medium", "low", "info"]}
+      ]
+    },
+    "type": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["bug", "feature", "refactor", "research", "docs", "ops", "mixed"]}
+      ]
+    },
+    "effort": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["hours", "day", "days", "weeks"]}
+      ]
+    },
+    "estimate": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "appetite": {"enum": ["hours", "day", "days", "weeks"]}
+          }
+        }
+      ]
+    },
+    "source": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+    "relations": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "see": {"$ref": "#/$defs/stringArray"},
+            "supersedes": {"$ref": "#/$defs/stringArray"},
+            "duplicateOf": {"$ref": "#/$defs/stringArray"},
+            "blocks": {"$ref": "#/$defs/stringArray"}
+          }
+        }
+      ]
+    },
+    "dependsOn": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]},
+    "goalIds": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]},
+    "analysis": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "blastRadius": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "impact": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "invariants": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "debt": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "debugEvidence": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "security": {"description": "Free-form analysis value; runtime validates the key set only."},
+            "performance": {"description": "Free-form analysis value; runtime validates the key set only."}
+          }
+        }
+      ]
+    },
+    "steps": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "status"],
+            "properties": {
+              "name": {"$ref": "#/$defs/nonEmptyText"},
+              "status": {"enum": ["pending", "done", "skipped"]},
+              "verify": {"type": "string"}
+            }
+          }
+        }
+      ]
+    },
+    "notes": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "items": {"type": "string"}}
+      ]
+    },
+    "skills": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]},
+    "allowedTools": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]
+    },
+    "requiredCapabilities": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]
+    },
+    "agentRole": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "expectedOutputs": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": {"$ref": "#/$defs/nonEmptyText"},
+              "mustExist": {"type": "boolean"},
+              "mustBeNonEmpty": {"type": "boolean"}
+            }
+          }
+        }
+      ]
+    },
+    "directives": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyStringArray"}]
+    },
+    "sharedContext": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "description": "String-to-string map bounded by runtime to 32 keys and 1024 UTF-8 bytes per value."
+        }
+      ]
+    },
+    "dataClassification": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["public", "internal", "confidential", "pii"]}
+      ]
+    },
+    "sideEffects": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["none", "reversible", "irreversible"]}
+      ]
+    },
+    "executionType": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["atomic", "delegated", "hitl"]}
+      ]
+    },
+    "outputContract": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "reviewRubric": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonEmptyText"}]
+    },
+    "fallback": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["onFail"],
+          "properties": {
+            "onFail": {"enum": ["stall", "abandon", "needs-human"]},
+            "note": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "contextInheritance": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["isolated", "summary", "full"]}
+      ]
+    },
+    "modelTier": {
+      "oneOf": [
+        {"type": "null"},
+        {"enum": ["fast", "standard", "reasoning"]}
+      ]
+    },
+    "budget": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {
+              "type": "integer", "minimum": 0, "maximum": 9007199254740991
+            },
+            "notes": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+            "maxIterations": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxRecordedOperations": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxSubAgentDispatches": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxConsecutiveFails": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            },
+            "maxDurationMinutes": {
+              "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1, "maximum": 9007199254740991}]
+            }
+          }
+        }
+      ]
+    },
+    "tags": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "array",
+          "maxItems": 32,
+          "items": {"$ref": "#/$defs/nonEmptyText"},
+          "description": "Each tag is bounded by runtime to 64 UTF-8 bytes."
+        }
+      ]
+    },
+    "blastRadius": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "affectedPaths"],
+          "properties": {
+            "summary": {"$ref": "#/$defs/nonEmptyText"},
+            "affectedPaths": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {"$ref": "#/$defs/nonEmptyText"}
+            },
+            "riskNote": {"$ref": "#/$defs/nonEmptyText"}
+          }
+        }
+      ]
+    },
+    "uncertainty": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "uphill": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "downhill": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "nonEmptyText": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Runtime also trims/checks byte bounds where a field declares one."
+    },
+    "stringArray": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "nonEmptyStringArray": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/nonEmptyText"}
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Runtime rejects whitespace-only strings without rewriting the original request."
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion", "request", "intent", "authorization",
+        "understanding", "uncertainty", "risk", "riskCategories",
+        "continuity", "evidence", "preferredRoute"
+      ],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "request": {"$ref": "#/$defs/text"},
+        "intent": {"enum": ["change", "read-only"]},
+        "authorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "actor", "reference"],
+          "properties": {
+            "status": {"enum": ["authorized", "missing", "declined"]},
+            "actor": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+            "reference": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]}
+          },
+          "allOf": [{
+            "if": {"properties": {"status": {"const": "missing"}}},
+            "then": {
+              "properties": {"actor": {"type": "null"}, "reference": {"type": "null"}}
+            },
+            "else": {
+              "properties": {
+                "actor": {"$ref": "#/$defs/text"},
+                "reference": {"$ref": "#/$defs/text"}
+              }
+            }
+          }]
+        },
+        "understanding": {"enum": ["sufficient", "insufficient"]},
+        "uncertainty": {"enum": ["resolved", "unresolved"]},
+        "risk": {"enum": ["contained", "named", "unknown"]},
+        "riskCategories": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "security", "data-integrity", "public-contract", "concurrency",
+              "delivery", "external-effects", "verification-gap", "other"
+            ]
+          }
+        },
+        "continuity": {"enum": ["diff-sufficient", "record-required"]},
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/text"}
+        },
+        "preferredRoute": {"enum": ["auto", "sdd"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"risk": {"const": "contained"}}},
+          "then": {"properties": {"riskCategories": {"maxItems": 0}}}
+        },
+        {
+          "if": {"properties": {"risk": {"const": "named"}}},
+          "then": {"properties": {"riskCategories": {"minItems": 1}}}
+        }
+      ]
+    }
+  },
+  "description": "Persisted task record written by Scopegrain at schemaVersion 3. Runtime validateTaskShape remains authoritative for cross-field rules this subset cannot express (history chronology/bounds, formal specId+designId pair and scenario coverage, evidence internals, canonical path checks, byte bounds) and for legacy V1/V2 read shapes, which are intentionally outside this V3 schema."
+}

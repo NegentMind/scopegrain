@@ -1266,8 +1266,8 @@ export function skillOutcomeStats(ctx, { tail = MAX_TAIL } = {}) {
   };
 }
 
-export function taskMetrics(ctx) {
-  const { tasks, malformed } = listTasks(ctx);
+export function taskMetrics(ctx, options = {}) {
+  const { tasks, malformed } = listTasks(ctx, options);
   const byState = {};
   const byBacklog = {};
   const byType = {};

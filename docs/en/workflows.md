@@ -162,18 +162,21 @@ are never moved or deleted because of a change of defaults.
 
 The generic V1 `spec` does not satisfy a formal reference. Typed
 operations distinguish structured specification, design bound to its
-digest and a `report` bound to a REVIEW revision. An outcome is not a
+digest and a `report` bound to a REVIEW revision; `outcome create` with report
+V2 is the canonical path and `artifact add report` / `report save` remain
+compatible deprecated aliases (ADR 0010). An outcome is not a
 new folder type or a certification of the cited files.
 
 ## Approvals and actions
 
-The suite currently numbers 1540 tests (count verified in the
-2026-11-24 audit; the latest recorded full run, from 2026-11-23,
-reported 1440 tests: 1435 pass and 5 fail). The Devin Local pilot was
-validated in a real session (self-run); the Antigravity App/CLI native
-pilot was validated in a real session (self-run) on 2026-11-19; the
-OpenCode V2 native pilot was validated in a real session (self-run) on
-2026-11-23; the other projected hosts and surfaces are still pending.
+Suite figures change with each run and are not pinned here: the last recorded
+local full run (2026-12-29, post 0.2.1) and its scope are in
+[verification](verification.md) (3603 tests reported, 3600 pass, 1 failure in a
+fixture fixed afterwards and 2 platform skips; the historical 1540/1440 figure
+is from 2026-11-24). Recorded self-run native pilots are Devin Local
+(2026-11-17), Antigravity App/CLI (2026-11-19) and OpenCode V2 (2026-11-23,
+revalidated 2026-12-29 with `opencode v2.6.7`); the other projected hosts and
+surfaces remain experimental legacy without promised support.
 See results and limits in [verification](verification.md).
 
 The `approval target/create/show/answer` operations separate content

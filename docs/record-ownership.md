@@ -213,7 +213,12 @@ posicional. `show` no acepta `--apply` ni `--input`. Los nuevos
 antes de acceder al contexto o leer entradas. Para lectura estructural
 se conservan `artifact show design UUID` y `artifact show report UUID`:
 no verifican ni implican ownership.
-`--owned` no se admite en otras familias de comandos.
+`--owned` tambien esta soportado de forma opt-in en `task
+create|show|transition`, `approval create|show|answer`, `session
+create|show|record|resume` y `workspace show|init` (ver
+[task-workflow](task-workflow.md)); en MCP los tools existentes de
+task/approval/session aceptan `owned:true`. El resto de familias sigue sin
+aceptar `--owned`.
 
 ### Enrolamiento y areas
 

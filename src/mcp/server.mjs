@@ -67,6 +67,7 @@ import { prepareOutcomeEvidence } from '../core/outcomes.mjs';
 import { createOwnedSpecificationStore } from '../core/owned-specifications.mjs';
 import { createOwnedDesignStore } from '../core/owned-designs.mjs';
 import { createOwnedOutcomeStore } from '../core/owned-outcomes.mjs';
+import { createOwnedFlowForWorkspace } from '../core/owned-flow.mjs';
 import {
   getApproval, describeApprovalTarget, prepareApproval,
   prepareApprovalAnswer, answerApproval, prepareApprovalBatch,
@@ -455,6 +456,12 @@ export function createMCPTools(ctx, z,
     fullTaskFlowViaMcp: z.boolean(),
     fullTaskFlowScope: z.string(),
     shellFallbackRequired: z.boolean(),
+    discovery: z.object({
+      mode: z.enum(['direct', 'progressive']),
+      tool: z.string().nullable(),
+      activateArgument: z.string().nullable(),
+      note: z.string(),
+    }).passthrough().optional(),
     cliOnly: z.array(z.object({
       capability: z.string(), command: z.string(), reason: z.string(),
       needsShell: z.boolean(), whenRequired: z.string(),
@@ -545,7 +552,15 @@ export function createMCPTools(ctx, z,
       }).passthrough()),
       malformed: z.array(z.record(z.unknown())),
     }).passthrough(),
-    scopegrain_get_task: TASK,
+    scopegrain_get_task: z.object({
+      id: z.string().optional(),
+      title: z.string().optional(),
+      state: z.string().optional(),
+      revision: z.number().int().optional(),
+      record: TASK.optional(),
+      ownership: z.record(z.unknown()).optional(),
+      locator: z.record(z.unknown()).optional(),
+    }).passthrough(),
     scopegrain_task_meta: APPLIED_TASK,
     scopegrain_task_disposition: APPLIED_TASK,
     scopegrain_task_transition: APPLIED_TASK,
@@ -918,11 +933,19 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_get_task',
       config: {
         title: 'Get Task',
-        description: 'Get task by UUID',
-        inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
+        description: 'Get task by UUID, or with owned:true the proven owned task record (ownership proof locator)',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS),
+          owned: z.boolean().optional()
+            .describe('read the journal-backed owned task proof (default false)'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrapUntrusted('task', async ({ id }) => {
+      handler: wrapUntrusted('task', async ({ id, owned }) => {
+        if (owned === true) {
+          const flow = createOwnedFlowForWorkspace(ctx);
+          return flow.task.get(id);
+        }
         const task = getTask(ctx, id);
         const { taskNextSteps } = await import('../core/next-steps.mjs');
         return { ...task, nextSteps: taskNextSteps(ctx, task) };
@@ -1284,11 +1307,20 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_approval_get',
       config: {
         title: 'Get Approval',
-        description: 'Read a stored content-bound approval by SHA-256 ID.',
-        inputSchema: { id: z.string().max(MAX_ARG_CHARS).describe('approval SHA-256 ID') },
+        description: 'Read a stored content-bound approval by SHA-256 ID, or with owned:true the proven owned approval record',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS).describe('approval SHA-256 ID'),
+          owned: z.boolean().optional()
+            .describe('read the journal-backed owned approval proof (default false)'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ id }) => getApproval(ctx, id)),
+      handler: wrap(async ({ id, owned }) => {
+        if (owned === true) {
+          return createOwnedFlowForWorkspace(ctx).approval.get(id);
+        }
+        return getApproval(ctx, id);
+      }),
     },
     {
       name: 'scopegrain_migration_get',
@@ -1369,19 +1401,30 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_session_get',
       config: {
         title: 'Get Session',
-        description: 'Get one stored session by UUID',
-        inputSchema: { id: z.string().max(MAX_ARG_CHARS) },
+        description: 'Get one stored session by UUID, or with owned:true the proven owned session record',
+        inputSchema: {
+          id: z.string().max(MAX_ARG_CHARS),
+          owned: z.boolean().optional()
+            .describe('read the journal-backed owned session proof (default false)'),
+        },
         annotations: READ_ONLY,
       },
-      handler: wrap(async ({ id }) => getSession(ctx, id)),
+      handler: wrap(async ({ id, owned }) => {
+        if (owned === true) {
+          return createOwnedFlowForWorkspace(ctx).session.get(id);
+        }
+        return getSession(ctx, id);
+      }),
     },
     {
       name: 'scopegrain_session_resume',
       config: {
         title: 'Resume Session',
-        description: 'Restore operational session state only (NOT conversation history). Spawns vantadb-server backend unless noVantadb; timeoutMs bounds the wait.',
+        description: 'Restore operational session state only (NOT conversation history). Spawns vantadb-server backend unless noVantadb; timeoutMs bounds the wait. owned:true reads the proven owned session.',
         inputSchema: {
           id: z.string().max(MAX_ARG_CHARS),
+          owned: z.boolean().optional()
+            .describe('read the journal-backed owned session proof (default false)'),
           noVantadb: z.boolean().optional()
             .describe('skip VantaDB rehydration'),
           timeoutMs: z.number().int().min(1).max(60000).optional()
@@ -1390,8 +1433,10 @@ export function createMCPTools(ctx, z,
         annotations: READ_BACKEND,
       },
       handler: wrapUntrusted('session-packet',
-        async ({ id, noVantadb, timeoutMs }) => {
-          const result = resumeSession(ctx, id);
+        async ({ id, owned, noVantadb, timeoutMs }) => {
+          const result = owned === true
+            ? createOwnedFlowForWorkspace(ctx).session.resume(id)
+            : resumeSession(ctx, id);
           if (noVantadb === true) {
             return { ...result, vantadb: { enrolled: null, context: null,
               skipped: true } };
@@ -1619,7 +1664,7 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_task_transition',
       config: {
         title: 'Transition Task',
-        description: 'CAS task FSM transition (same as CLI). Dry-run unless apply:true; CLOSE archives outcome to progress log.',
+        description: 'CAS task FSM transition (same as CLI). Dry-run unless apply:true; CLOSE archives outcome to progress log. owned:true routes the transition through the journal-backed owned task store (requires enrolled workspace and an owned record).',
         inputSchema: {
           taskId: z.string().max(MAX_ARG_CHARS),
           to: z.enum(knownStates()),
@@ -1628,6 +1673,8 @@ export function createMCPTools(ctx, z,
           verification: z.record(z.unknown()).optional()
             .describe('verification evidence'),
           review: z.record(z.unknown()).optional(),
+          owned: z.boolean().optional()
+            .describe('use the journal-backed owned task store (default false)'),
           apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
@@ -1640,13 +1687,30 @@ export function createMCPTools(ctx, z,
           input.verification = a.verification;
         }
         if (a.review !== undefined) input.review = a.review;
-        if (a.apply !== true) {
-          validateTransitionInput(input);
-          const evaluated = evaluateTaskTransition(
-            ctx, getTask(ctx, input.id), input);
-          return { mode: 'dry-run', applied: false, task: evaluated.next };
+        let next;
+        let ownedResult = null;
+        if (a.owned === true) {
+          const flow = createOwnedFlowForWorkspace(ctx);
+          const proof = flow.task.get(input.id);
+          if (a.apply !== true) {
+            validateTransitionInput(input);
+            const evaluated = evaluateTaskTransition(ctx, proof.record, input);
+            return { mode: 'dry-run', applied: false, task: evaluated.next };
+          }
+          ownedResult = flow.task.transition({
+            areaIds: [...proof.ownership.scope.areaIds],
+            transition: input,
+          });
+          next = ownedResult.record;
+        } else {
+          if (a.apply !== true) {
+            validateTransitionInput(input);
+            const evaluated = evaluateTaskTransition(
+              ctx, getTask(ctx, input.id), input);
+            return { mode: 'dry-run', applied: false, task: evaluated.next };
+          }
+          next = transitionTask(ctx, input);
         }
-        const next = transitionTask(ctx, input);
         // Keep the active-task pointer aligned with the lifecycle: ACT arms
         // the native gate scope; a terminal state clears it when it still
         // points at this task. Best-effort session metadata, like the CLI.
@@ -1673,17 +1737,20 @@ export function createMCPTools(ctx, z,
           try {
             const { writeTaskDoc } = await import('../core/taskdoc.mjs');
             const doc = writeTaskDoc(ctx, next.id);
-            return { mode: 'applied', applied: true, task: next,
-              activeTask: null, document: { path: doc.path, changed: doc.changed } };
+            return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+              task: next, activeTask: null,
+              document: { path: doc.path, changed: doc.changed } };
           } catch (e) {
-            return { mode: 'applied', applied: true, task: next,
+            return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+              task: next,
               document: { error: { code: e?.code ?? 'INTERNAL',
                 message: String(e?.message ?? e) } } };
           }
         }
         const active = next.state === 'ACT'
           ? { activeTask: next.id } : {};
-        return { mode: 'applied', applied: true, task: next, ...active };
+        return { ...(ownedResult ?? {}), mode: 'applied', applied: true,
+          task: next, ...active };
       }),
     },
     {
@@ -1722,10 +1789,10 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_task_create',
       config: {
         title: 'Create Task',
-        description: 'Create a task (same normalization as CLI). Dry-run unless apply:true. input XOR flat fields. Named backlog requires input.source bound decision mentioning it.',
+        description: 'Create a task (same normalization as CLI). Dry-run unless apply:true. input XOR flat fields. Named backlog requires input.source bound decision mentioning it. owned:true routes through the journal-backed owned task store and requires input {areaIds, task}.',
         inputSchema: {
           input: z.record(z.unknown()).optional()
-            .describe('full input document'),
+            .describe('full input document; owned requires {areaIds, task}'),
           title: z.string().max(MAX_ARG_CHARS).optional(),
           contract: z.string().max(MAX_ARG_CHARS).optional(),
           authorContext: z.string().max(MAX_ARG_CHARS).optional(),
@@ -1741,6 +1808,8 @@ export function createMCPTools(ctx, z,
           relations: RELATION_SET.optional().describe('typed edges'),
           goalIds: z.array(z.string().max(MAX_ARG_CHARS)).max(256)
             .optional(),
+          owned: z.boolean().optional()
+            .describe('use the journal-backed owned task store (default false)'),
           apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
@@ -1753,6 +1822,11 @@ export function createMCPTools(ctx, z,
             && FLAT.some((k) => a[k] !== undefined)) {
           throw err('INVALID_ARGS',
             'input is mutually exclusive with flat create fields');
+        }
+        if (a.owned === true && a.input === undefined) {
+          throw err('INVALID_ARGS',
+            'task create with owned:true requires input {areaIds, task}; '
+            + 'flat fields stay on the legacy path');
         }
         if (a.input === undefined) {
           const mode = validateMethodologyMode(
@@ -1781,12 +1855,29 @@ export function createMCPTools(ctx, z,
             ? { relations: a.relations } : {}),
           ...(a.goalIds !== undefined ? { goalIds: a.goalIds } : {}),
         };
+        const createDoc = a.owned === true ? input?.task : input;
         assertBacklogAssignmentAllowed(ctx, {
-          backlog: input?.backlog, ref: input?.source,
-          selfRefs: [a.input?.id, a.input?.slug] });
+          backlog: createDoc?.backlog, ref: createDoc?.source,
+          selfRefs: [createDoc?.id, createDoc?.slug] });
+        if (a.owned === true) {
+          const flow = createOwnedFlowForWorkspace(ctx);
+          const result = a.apply === true
+            ? flow.task.create(input) : flow.task.prepare(input);
+          return { ...result, applied: result.mode === 'applied',
+            task: result.record };
+        }
         if (a.apply === true) {
-          return { mode: 'applied', applied: true,
-            task: createTask(ctx, input) };
+          const task = createTask(ctx, input);
+          try {
+            const { writeTaskDoc } = await import('../core/taskdoc.mjs');
+            const doc = writeTaskDoc(ctx, task.id);
+            return { mode: 'applied', applied: true, task,
+              document: { path: doc.path, changed: doc.changed } };
+          } catch (e) {
+            return { mode: 'applied', applied: true, task,
+              document: { error: { code: e?.code ?? 'INTERNAL',
+                message: String(e?.message ?? e) } } };
+          }
         }
         const prepared = prepareTask(ctx, input);
         return { mode: 'dry-run', applied: false, task: prepared.task };
@@ -2182,15 +2273,24 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_approval_create',
       config: {
         title: 'Create Approval',
-        description: 'Create a pending content-bound approval from a described target. Dry-run unless apply:true; input matches CLI approval create --input ({target})',
+        description: 'Create a pending content-bound approval from a described target. Dry-run unless apply:true; input matches CLI approval create --input ({target}). owned:true routes through the journal-backed owned approval store and requires input {areaIds, target}.',
         inputSchema: {
           input: z.record(z.unknown())
-            .describe('approval create input document carrying target'),
+            .describe('approval create input document carrying target; owned requires {areaIds, target}'),
+          owned: z.boolean().optional()
+            .describe('use the journal-backed owned approval store (default false)'),
           apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
       },
       handler: wrap(async (a) => {
+        if (a.owned === true) {
+          const flow = createOwnedFlowForWorkspace(ctx);
+          const result = a.apply === true
+            ? flow.approval.create(a.input) : flow.approval.prepare(a.input);
+          return { ...result, applied: result.mode === 'applied',
+            approval: result.record };
+        }
         const prepared = prepareApproval(ctx, a.input);
         return finishCreation(ctx, 'approval', prepared.approval,
           prepared.file, { '--apply': a.apply === true });
@@ -2200,10 +2300,12 @@ export function createMCPTools(ctx, z,
       name: 'scopegrain_approval_answer',
       config: {
         title: 'Answer Approval',
-        description: 'Answer one pending approval (id, expectedRevision, expectedTargetDigest, answer, actor, optional comment/actorSessionId) or a batch ({match|ids, answer, actor, comment}) covered by policy/auto-approve.json. Dry-run unless apply:true',
+        description: 'Answer one pending approval (id, expectedRevision, expectedTargetDigest, answer, actor, optional comment/actorSessionId) or a batch ({match|ids, answer, actor, comment}) covered by policy/auto-approve.json. Dry-run unless apply:true. owned:true answers one pending owned approval and requires apply:true (no owned preview; batch stays legacy).',
         inputSchema: {
           input: z.record(z.unknown())
             .describe('single answer input or batch input with exactly one of match|ids'),
+          owned: z.boolean().optional()
+            .describe('use the journal-backed owned approval store (default false)'),
           apply: z.boolean().optional(),
         },
         annotations: WRITE_LOCAL,
@@ -2213,6 +2315,20 @@ export function createMCPTools(ctx, z,
         const isBatch = input !== null && typeof input === 'object'
           && !Array.isArray(input)
           && (input.match !== undefined || input.ids !== undefined);
+        if (a.owned === true) {
+          if (isBatch) {
+            throw err('INVALID_ARGS',
+              'approval_answer owned:true supports one single answer only; '
+              + 'batch answering stays on the legacy policy path');
+          }
+          if (a.apply !== true) {
+            throw err('INVALID_ARGS',
+              'approval_answer owned:true requires apply:true: the owned '
+              + 'store has no non-writing preview');
+          }
+          const result = createOwnedFlowForWorkspace(ctx).approval.answer(input);
+          return { ...result, applied: true, approval: result.record };
+        }
         if (isBatch) {
           const batchOptions = installRoot === undefined ? {} : { installRoot };
           if (a.apply === true) {
@@ -2598,6 +2714,9 @@ export function createMCPTools(ctx, z,
         activated: z.boolean().optional(),
         activation: z.string().optional(), hint: z.string().optional(),
         query: z.string().optional(),
+        total: z.number().int().optional(),
+        returned: z.number().int().optional(),
+        truncated: z.boolean().optional(),
       }).passthrough(),
       annotations: READ_ONLY,
     },
@@ -2614,13 +2733,17 @@ export function createMCPTools(ctx, z,
             'activate requires an exact tool name (not a query)');
         }
         const q = a.query.toLowerCase();
-        const matches = tools.filter((t) =>
+        const hit = tools.filter((t) =>
           t.name.toLowerCase().includes(q)
-          || (t.config.description ?? '').toLowerCase().includes(q))
-          .slice(0, 50).map(summary);
+          || (t.config.description ?? '').toLowerCase().includes(q));
+        const matches = hit.slice(0, 50).map(summary);
+        const truncated = hit.length > matches.length;
         return {
           query: a.query, matches, activation: 'full-profile',
-          hint: 'Call again with an exact name and activate:true to '
+          total: hit.length, returned: matches.length, truncated,
+          hint: (truncated
+            ? `Showing ${matches.length} of ${hit.length} matches; narrow the query, use an exact name, `
+            : 'Call again with an exact name and activate:true to ')
             + 'enable one in this session, or restart with --tools full.',
         };
       }

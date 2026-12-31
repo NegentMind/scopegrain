@@ -166,8 +166,12 @@ With the configuration and generated files healthy, the usual order is:
    outside `.scopegrain/`, which is why it requires explicit `--apply`
    after the preview is reviewed. OpenCode V2 is the primary supported
    host: `host activate --apply` creates `.opencode/skills|agents|commands`
-   but does **not** merge the MCP into `opencode.jsonc`; merge the fragment
-   by hand and remove `disabled: true` (see the
+   and the project-local `.opencode/opencode.json` with
+   `mcp.servers.scopegrain` enabled (`disabled: false`), which OpenCode merges
+   next to root `opencode.jsonc`/`opencode.json` without Scopegrain touching
+   those root files. The `.scopegrain/integrations/opencode-mcp.json` fragment
+   (`disabled: true`) remains only an optional manual merge for owners who
+   prefer the root config (see the
    [OpenCode guide](opencode-quickstart.md)).
 
    ```powershell
@@ -225,9 +229,9 @@ node .\bin\scopegrain.mjs workspace show --project "C:\path\my-project"
 ```
 
 Without `--apply`, `workspace init` only presents a plan and its IDs are
-not reserved. To choose areas, `--input FILE` accepts a JSON file such
-as `{"areas":[{"key":"api","name":"API"}]}`; without input the `project`
-area is proposed with the current project name. The descriptor is
+not reserved. Areas are optional/opt-in: without `--input` the descriptor is
+created with **zero areas**; to declare them, `--input FILE` accepts a JSON
+file such as `{"areas":[{"key":"api","name":"API"}]}`. The descriptor is
 stored at `paths.state/workspace.json`, including a custom
 state path. `show` does not create it.
 

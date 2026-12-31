@@ -174,7 +174,7 @@ reales del proyecto (nunca los ejecuta sin aprobacion).
 node .\bin\scopegrain.mjs view --project .
 ```
 
-Dashboard web local (19 vistas, ES/EN) sobre loopback: tareas, planes
+Dashboard web local (18 vistas por defecto, ES/EN; la 19.ª GitHub/Repo es experimental opt-in con `experimental.viewer.repo: true`) sobre loopback: tareas, planes
 DAG, sesiones, aprobaciones, journal y salud del sistema. Es de solo
 lectura por defecto; sus editores opt-in gobernados (configuración del
 proyecto, configuración global del usuario y datos del proyecto) viven en

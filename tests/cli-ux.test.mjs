@@ -69,7 +69,7 @@ test('global help carries real family descriptions, not echo names', async () =>
   const help = lastJson(io);
   const byUsage = new Map(help.commands.map((c) => [c.command, c.description]));
   assert.equal(
-    byUsage.get('task list --project PATH [--backlog NAME] [--state S] [--priority P] [--limit N] [--cursor C] [--summary] [--fields CSV]'),
+    byUsage.get(COMMAND_SPECS['task list'].usage),
     'task lifecycle records (create, meta, transition, gate...)');
   for (const c of help.commands) {
     assert.ok(c.description && c.description.length > 0);
@@ -383,27 +383,34 @@ test('a family without a subcommand lists its subcommands', async () => {
   assert.equal(unknown.code, 'INVALID_ARGS');
   assert.match(unknown.message, /unknown subcommand 'pending' for vantadb/);
   assert.match(unknown.message, /setup/);
-  // Family --help prints the family's subcommands, never the global table.
+  // Family --help (brief by default) prints the family's subcommand names,
+  // never the global table; --full adds the enriched subcommand entries.
   for (const family of ['task', 'journal', 'dist']) {
     const help = fakeIO();
     assert.equal(await run([family, '--help'], help), 0, family);
     const payload = lastJson(help);
     assert.equal(payload.family, family, family);
-    assert.ok(Array.isArray(payload.subcommands), family);
+    assert.equal(payload.mode, 'brief', family);
     const expected = Object.keys(COMMAND_SPECS)
       .filter((key) => key.startsWith(`${family} `))
       .map((key) => key.slice(family.length + 1));
     assert.deepEqual(payload.subcommandNames, expected, family);
-    assert.ok(payload.subcommands.every(
+    assert.equal(payload.subcommands, undefined, family);
+    const full = fakeIO();
+    assert.equal(await run([family, '--help', '--full'], full), 0, family);
+    const expanded = lastJson(full);
+    assert.ok(Array.isArray(expanded.subcommands), family);
+    assert.ok(expanded.subcommands.every(
       (entry) => entry.command.startsWith(`${family} `)), family);
-    assert.ok(!Array.isArray(payload.commands)
-      || payload.commands.length === expected.length, family);
+    assert.ok(!Array.isArray(expanded.commands)
+      || expanded.commands.length === expected.length, family);
   }
   // Unknown command + --help keeps the documented global-table fallback.
   const fallback = fakeIO();
   assert.equal(await run(['frobnicate', '--help'], fallback), 0);
   assert.ok(Array.isArray(lastJson(fallback).commands));
-  assert.equal(lastJson(fallback).commands.length, 205);
+  assert.equal(lastJson(fallback).commands.length,
+    Object.keys(COMMAND_SPECS).length);
 });
 
 test('every canonical command spec is dispatchable', async () => {
@@ -559,11 +566,11 @@ test('advanced marks plumbing/expert verbs and stays visible, never hidden', asy
   }
 });
 
-test('full --help list stays the same 205 entries; guide sections are additive', async () => {
+test('full --help list matches COMMAND_SPECS exactly; guide sections are additive', async () => {
   const io = fakeIO();
   assert.equal(await run(['--help'], io), 0);
   const help = lastJson(io);
-  assert.equal(help.commands.length, 205);
+  assert.equal(help.commands.length, Object.keys(COMMAND_SPECS).length);
   assert.deepEqual(help.commands.map((c) => c.command),
     Object.values(COMMAND_SPECS).map((s) => s.usage));
   for (const entry of help.commands) {

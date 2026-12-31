@@ -263,7 +263,7 @@ unknown paths 404; unknown query parameters 400.
 | Endpoint | Payload |
 | --- | --- |
 | `GET /api/health` | `{status, api, schemaVersion, serverTime, startedAt, stamp, stale, reloadMode}` |
-| `GET /api/workspace` | project summary, workspace descriptor (or `null` when not enrolled), store counts, areas |
+| `GET /api/workspace` | project summary (including the closed `experimental.viewer.repo` opt-in), workspace descriptor (or `null` when not enrolled), store counts, areas |
 | `GET /api/tasks?limit=&offset=&order=` | task summaries + `malformed[]` + `total` (paginable valid records) + `truncated`/`scanTruncated` |
 | `GET /api/tasks/:id` | full task record (`contract`/`authorContext` capped) |
 | `GET /api/tasks/link-suggest` | candidate edges the registry lacks (plan-DAG gaps, similar titles): `{sourceId, targetId, kind, reason, evidence, sourceRevision, sourceTitle, targetTitle}` - read-only, applied via `task link --apply`; the Map view lists them |
@@ -272,7 +272,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/plan-docs` | plan file listing (`<paths.plans>/*.md`: name, bytes, updatedAt); opt-in `?limit=&offset=` pagination with `total`, `truncated` (has-next-page) and `scanTruncated` (scan cap, 501) as separate fields; no params: full scanned list |
 | `GET /api/plan-docs/:name` | plan file contents (`*.md` slug resolved inside the plans dir) |
 | `GET /api/plans/:key` | plan document + readiness + execution `waves` + persisted `runState`; per-section derived failures in `readinessError`/`wavesError`/`runStateError` (the detail still opens) |
-| `GET /api/plans/:key/status` | derived lifecycle status + `runState` (`runStateError` when the run record cannot be read) |
+| `GET /api/plans/:key/status` | derived lifecycle status + `runState` (`runStateError` when the run record cannot be read); API-only route with no viewer consumer (decision `be411e22`; the detail uses `/api/plans/:key`) |
 | `GET /api/graph/files?limit=&offset=` | Meta→Plan→Task graph crossed with the structure index: per-task declared (`scope`, `steps[].files`) and recorded (progress/activity `files`) paths; `indexed:null`/`matched:null` mark absent data, `index.present:false` when no index; `scanTruncated` is always `false` (the task list has no scan cap; shape parity with `plans`); a worklog with invalid UTF-8 answers 422 `MALFORMED` |
 | `GET /api/artifact-docs?kind=` | loose `.md` documents per kind (canonical + legacy `.scopegrain/<kind>/` dirs): name, title, status, date, bytes; `truncated`/`total` when a directory scan exceeds 501 |
 | `GET /api/artifact-docs/:kind/:name?dir=` | artifact document contents (`*.md` slug bounded to the kind's dirs); optional `dir` (one of the kind's dirs, from the listing entry) disambiguates equal names in canonical/legacy dirs; without `dir`, first match |
@@ -289,7 +289,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/constitution` | project constitution (`{constitution}`: principles, complexity and history) or `{constitution: null}` when not adopted |
 | `GET /api/active-task` | active-task pointer resolved from `SCOPEGRAIN_TASK` or the persisted file: `{task, source}` (`source`: `env`\|`file`\|`null`); when the pointer fails, `task: null` plus a declared `error` |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
-| `GET /api/goals/:id` | single-goal rollup (goal, linked tasks, counts, percentage, plans and health) |
+| `GET /api/goals/:id` | single-goal rollup (goal, linked tasks, counts, percentage, plans and health); API-only route with no viewer consumer (decision `be411e22`; the Goals view uses `/api/goals`) |
 | `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens), `verifyRuns` (verify-run durations per approved command: p50/p95, samples, declared coverage and deviation from `scripts/verify-timing-baseline.json`, read-only) and declared `sessionConsumption`; when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
 | `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`, where `<stamp>` is the canonical ISO instant with `:`/`.` → `-` in fixed width (`YYYY-MM-DDTHH-MM-SS-SSS-Z`); only stamps that are real dates are snapshots, so name order is chronological by construction. Other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, a name that is not a valid CLI stamp — e.g. `zzz-status.json` — or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
@@ -308,7 +308,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/verify` | discovered and approved verification commands |
 | `GET /api/vantadb` | VantaDB enrollment status (never spawns binary) |
 | `GET /api/workflow` | canonical state machine and allowed transitions |
-| `GET /api/repo?limit=` | read-only GitHub status through `gh`: PRs, issues and workflow runs with their aggregates (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, last run) and per-command declared `errors[]`; `limit` 1..100 (default 30) bounds each section; `available:false` when `gh` is not installed; no `gh api`, no writes and no token exposure |
+| `GET /api/repo?limit=` | read-only GitHub status through `gh` for the experimental GitHub view: PRs, issues and workflow runs with their aggregates (`prsOpen`, `issuesOpen`, `runsFailing`, `runsInProgress`, last run) and per-command declared `errors[]`; `limit` 1..100 (default 30) bounds each section; `available:false` when `gh` is not installed; no `gh api`, no writes and no token exposure |
 
 `outcomes.estTok` (per terminal task) declares `estimatedTokens`, `estimator`
 (`utf8-bytes/4`), `basis` (`latest-snapshot-bytes`), `documents` and
@@ -439,9 +439,9 @@ filesystem access derives from request input beyond UUID/slug validation.
 
 ## UI capabilities (what a user can and cannot do)
 
-The viewer is **read-only by default** (loopback-only, no authentication): its only writes are the governed project-configuration, global user-configuration (onboarding defaults) and project-data editors in the System view, and only when the API starts with `--allow-config-write`, `--allow-global-config-write` or `--allow-data-write`; catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (100% parity) and a light/dark/system theme.
+The viewer is **read-only by default** (loopback-only, no authentication): its only writes are the governed project-configuration, global user-configuration (onboarding defaults) and project-data editors in the System view, and only when the API starts with `--allow-config-write`, `--allow-global-config-write` or `--allow-data-write`; catalog resources are edited from the CLI. It supports instant **English / Español** language switching from the top bar (100% parity) and a light/dark/system theme. The default navigation groups 18 views; the experimental GitHub/Repo view (19th) stays hidden unless `experimental.viewer.repo: true` and the `/api/repo` endpoint remains read-only available.
 
-### What users CAN do across the 19 views
+### What users CAN do across the 18 default views
 
 | View | Inspected data & interactions |
 |---|---|
@@ -454,12 +454,12 @@ The viewer is **read-only by default** (loopback-only, no authentication): its o
 | **Governance** | Active task, project constitution and reviewer checklists with each item's state (icon + word, never color alone). |
 | **Sessions** | Bounded operation-budget sessions; detail card includes `resumeContext` (linked task state/refs, budget progress bar, last action, exact `session resume` CLI command). |
 | **Approvals** | HITL digest-bound approval queue, scoped paths and answer/revocation history. |
-| **GitHub (`Repo`)** | Repository status read through `gh` in read-only mode: PRs (number, title, state, author, branch and link), issues (state, labels, author), workflow runs (status/conclusion, branch, event, date) and aggregates; per-section errors are declared, never silenced. No writes, no `gh api` and no tokens. |
+| **GitHub (`Repo`)** | **Experimental and hidden by default**: shown only with `experimental.viewer.repo: true` in `.scopegrain/config.json` (19th view). Depends on external `gh`; shows an experimental notice and reads repository status in read-only mode: PRs, issues, workflow runs and aggregates; per-section errors declared. No writes, no `gh api` and no tokens. |
 | **Journal** | Journal operations (`committed`/`prepared`/`abandoned`), event lists, hashes and recovery receipts. |
 | **Artifacts** | Per-kind tabs (`spec`, `design`, `migration`, `report`, `research`, `decision`, `lesson`, `handoff`, `review`) covering both structured JSON artifacts with bindings and Markdown documents. |
 | **Proposals** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links, plus a read-only Notes panel with search over the project's proven notes. |
-| **Reports** | Historical status snapshots saved via `report save`. |
+| **Reports** | Historical status snapshots saved via `report save` (legacy alias; the canonical report is `outcome create` / report V2). |
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
@@ -483,7 +483,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 
 > **Pending recapture:** these `docs/assets` images (and the walkthrough
 > video) predate the 2026-12-16 viewer redesign and do not show the
-> "grano" visual system or the current 19 views. They are kept as
+> "grano" visual system or the current views (18 default plus the opt-in experimental GitHub/Repo view). They are kept as
 > historical reference until recaptured in a browser; they have not been
 > deleted.
 
@@ -497,8 +497,7 @@ Verified in headless Chromium (1440×900 desktop & 390×844 mobile, 0 console/pa
 ## Accessibility (WCAG 2.2)
 
 Condensed checklist from the viewer audit (G23). Claims reflect what the
-tests and code cover; they do not replace a manual screen-reader audit nor
-cover every view:
+tests and code cover; they do not replace a manual screen-reader audit:
 
 | Criterion | Status and evidence |
 | --- | --- |
@@ -509,8 +508,8 @@ cover every view:
 | Target size ≥24 px (2.5.8) | Interactive controls use a minimum 24 px height (button/input `h-*` scale). |
 | Reduced motion (2.3.3) | Global `@media (prefers-reduced-motion: reduce)` guard neutralizes animations and transitions. |
 | Reflow at 200% (1.4.10) | Header and views use wrapping layouts; 320 px reflow and 200% zoom are verified manually in a browser (visual recapture pending). |
-| Errors and i18n (3.3.1) | `ErrorBox`/`ErrorBoundary` with retry action; ES/EN dictionaries with key parity and glossary terms (`i18n.test.ts`). |
-| Automated check | `axe.test.tsx` (base harness) and `A11ySmoke.test.tsx` (one view per group: Board, Proposals, Metrics); zero critical/serious violations in jsdom. |
+| Errors and i18n (3.3.1) | `ErrorBox`/`ErrorBoundary` with retry action; ES/EN dictionaries with key parity and glossary terms (`i18n.test.ts`); curated ES resources complete, including `profiles/*.json` and `mcps/*.json`, with overlay parity (`catalogEs.test.ts`) and hash anchors (`cli-mcp-wave-i18n.test.mjs`). |
+| Automated check | `axe.test.tsx` (base harness) and `A11ySmoke.test.tsx` (axe smoke across the 18 default views (plus the experimental GitHub/Repo view) with representative fixtures: Summary, Domains, Tasks, Board, Plans, Goals, Governance, Sessions, Approvals, GitHub, Journal, Artifacts, Proposals, Memory, Reports, Map, Metrics, Catalog and System); zero critical/serious violations in jsdom (also zero in minor impacts with the current fixtures). |
 
 ## Viewer structure
 
@@ -524,8 +523,9 @@ viewer/
                        ProjectConfigEditor (opt-in config editor),
                        GlobalConfigEditor (opt-in global config editor),
                        ProjectDataEditor (opt-in data editor)
-  src/views/           19 views (Summary, Domains, Tasks, Board, Plans,
-                       Goals, Governance, Sessions, Approvals, GitHub,
+  src/views/           18 default views (Summary, Domains, Tasks, Board,
+                       Plans, Goals, Governance, Sessions, Approvals,
                        Journal, Artifacts, Proposals, Memory, Reports, Map,
-                       Metrics, Catalog, System)
+                       Metrics, Catalog, System) + opt-in experimental
+                       GitHub/Repo view (19th)
 ```

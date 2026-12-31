@@ -16,7 +16,7 @@ import {
   readCritReview,
   recomputeDrift,
   validateArchiveShape,
-} from '../src/core/crit-adapter.mjs';
+} from '../src/experimental/crit-adapter.mjs';
 import { readJson, writeFile, writeJson, makeTempDir, cleanup } from './helpers.mjs';
 
 const PLAN_TEXT = [

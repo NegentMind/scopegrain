@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "locale": "es",
   "canonicalRoot": "resources",
-  "manifestVersion": "0.2.5",
+  "manifestVersion": "0.2.6",
   "policy": {
     "stale": "warn-and-fall-back-to-canonical",
     "note": "Anchors pin the canonical resource hash each translation mirrored at translation time. Refresh after retranslating; never mark fresh without a verified hash."
@@ -151,6 +151,30 @@
     "commands/verify-work.md": {
       "sourcePath": "resources/core/commands/verify-work.md",
       "sourceSha256": "005d84e4b4a2c59f087e8e0ec399b9a54a971ab918aa97d7970da3bd9e674d3e"
+    },
+    "mcps/scopegrain.json": {
+      "sourcePath": "resources/core/mcps/scopegrain.json",
+      "sourceSha256": "6dc92a61efaa41284ab8c0e4ffd70752bf4828a6b52ee9b01a8e9a772a458f87"
+    },
+    "profiles/core.json": {
+      "sourcePath": "resources/core/profiles/core.json",
+      "sourceSha256": "11fa0446b477fdb9b93ce42559ba242fb57678565112cfa3962024bf264d91fd"
+    },
+    "profiles/database.json": {
+      "sourcePath": "resources/advanced/profiles/database.json",
+      "sourceSha256": "82bfb1b694ade2cb119a895121d3c8cdb639bab244d2d31a8f54ad5720831e30"
+    },
+    "profiles/python.json": {
+      "sourcePath": "resources/advanced/profiles/python.json",
+      "sourceSha256": "793c41636247e67c23bcd29ccf2b5015520757a53dcef51c88ff323ce50badd9"
+    },
+    "profiles/rust.json": {
+      "sourcePath": "resources/advanced/profiles/rust.json",
+      "sourceSha256": "85c3e6259a7c2d68bc8e74f08312f81a9bb83c64bac7646033b550029b6d2e4c"
+    },
+    "profiles/web.json": {
+      "sourcePath": "resources/advanced/profiles/web.json",
+      "sourceSha256": "afcd4c420d83b5d7b75cd5d4dd46d0a075731097710c37a5dfde738269eac6e2"
     },
     "prompts/decision-request.md": {
       "sourcePath": "resources/core/prompts/decision-request.md",
@@ -630,7 +654,7 @@
     },
     "skills/spec-driven-development/SKILL.md": {
       "sourcePath": "resources/core/skills/spec-driven-development/SKILL.md",
-      "sourceSha256": "5f21f03fc316060308d531eca0d431ff8c412033e8194b74c0e98084489d014f"
+      "sourceSha256": "eff2a08d1f725c87f96b4bc6ba63a5c1ae52afa33fbffdce544348e4c32f3182"
     },
     "skills/systematic-debugging/SKILL.md": {
       "sourcePath": "resources/core/skills/systematic-debugging/SKILL.md",

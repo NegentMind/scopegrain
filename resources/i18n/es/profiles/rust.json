@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "rust",
+  "description": "Ownership nativo de Rust y aspectos de runtime asíncrono, opt-in; sin crate ni comando asumido. Arranca pausado (approval-first): seleccionar este perfil no ejecuta nada; los playbooks solo se ejecutan con aprobación explícita del operador o mediante un disparador de evento/programa externo registrado.",
+  "skills": ["security-and-hardening", "test-driven-development"],
+  "rules": ["safety", "concurrency-async", "core-engine"],
+  "references": ["testing-patterns", "architecture"],
+  "activation": "explicit",
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "lang:rust": { "profiles": ["rust"] }
+    }
+  }
+}

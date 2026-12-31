@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "database",
+  "description": "Contratos de almacenamiento, indexación y consultas, opt-in; sin semántica específica de producto. Arranca pausado (approval-first): seleccionar este perfil no ejecuta nada; los playbooks solo se ejecutan con aprobación explícita del operador o mediante un disparador de evento/programa externo registrado.",
+  "skills": ["security-and-hardening", "systematic-debugging"],
+  "rules": ["safety", "durability", "indexes", "query-dsl"],
+  "references": ["architecture", "testing-patterns", "performance-checklist"],
+  "activation": "explicit",
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "capability:database": { "profiles": ["database"] },
+      "domain:database": { "profiles": ["database"] }
+    }
+  }
+}

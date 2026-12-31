@@ -4,7 +4,7 @@
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
 state: `develop` branch, `scopegrain@0.2.1`, catalog `507` entries (`manifest.json`
-v`0.2.5`, physically organized into the `core`, `advanced` and `experimental` tiers); the
+v`0.2.6`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](verification.md) (it changes with
 every run).
 <!-- /GENERATED:reference-state -->
@@ -24,10 +24,10 @@ every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 205 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
-| MCP `src/mcp/server.mjs` | 79 `scopegrain_*` tools: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 30 writers (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio) |
+| CLI `bin/scopegrain.mjs` | 207 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
+| MCP `src/mcp/server.mjs` | 79 `scopegrain_*` tools: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 30 writers (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio by default; opt-in loopback mcp --http) |
 | Local API `src/api/server.mjs` | 46 routes `/api/*` served over GET | Loopback-only; read-only by default — 4 endpoints admit PUT only with the `--allow-write`, `--allow-config-write`, `--allow-data-write` or `--allow-global-config-write` opt-in |
-| Viewer `viewer/` (`scopegrain view`) | 19 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |
+| Viewer `viewer/` (`scopegrain view`) | 18 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |
 | Catalog `resources/manifest.json` | 507 entries + 37 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
@@ -109,7 +109,8 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; best-effort rotation to `memory/archive/` by size, maximum line window or episodic-log inactivity TTL; bounded tail-window reads with archive-aware continuation where the consumer opts in |
 | `goal create/list/show/transition/update` | Goals linked to tasks, aggregate progress and CAS updates of measurement metrics |
 | `metrics` | Store aggregates + per-skill outcome rates derived from active and archived logs, with explicit coverage |
-| `report save/list` | Persisted reports |
+| `outcome create/show --owned` | Canonical report: V2 report bound to a formal task |
+| `report save/list` | Deprecated legacy alias: doctor snapshots (canonical: `outcome create`) |
 | `activity record` | Activity linking task + progress |
 
 ### 2.7 Catalog, resources, hosts, hooks
@@ -160,7 +161,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 |---|---|
 | `backup --to REL` | Self-describing bundle with per-entry hash; streaming, create-only |
 | `restore --from REL` | Restore with TOCTOU re-verification and rollback via `createdAbs` |
-| `view` | Serves the loopback read-only API + static viewer |
+| `view` | Serves the loopback API (read-only by default; 4 bounded opt-in PUTs) + static viewer |
 
 ### 2.10 VantaDB integration (optional, never authoritative)
 
@@ -298,14 +299,17 @@ PUT receives 403 `WRITE_DISABLED` instead of 405, so callers can tell a
 disabled capability apart from a nonexistent method. The viewer static
 surface stays GET-only in every mode.
 
-## 5. Viewer — <!-- GENERATED:viewer-count -->19<!-- /GENERATED:viewer-count --> views
+## 5. Viewer — <!-- GENERATED:viewer-count -->18<!-- /GENERATED:viewer-count --> views
 
 <!-- GENERATED:viewer-list -->
 Summary · Domains · Tasks · Board · Plans · Goals · Governance · Sessions · Approvals ·
-GitHub · Journal · Artifacts · Proposals · Memory · Reports · Map · Metrics · Catalog ·
-System
+Journal · Artifacts · Proposals · Memory · Reports · Map · Metrics · Catalog · System
 <!-- /GENERATED:viewer-list -->
 (Map = dependency DAG + lifecycle funnel).
+
+The experimental **GitHub/Repo** view (19th) is hidden from default navigation
+and enabled only with `experimental.viewer.repo: true` in
+`.scopegrain/config.json`; `/api/repo` remains read-only available.
 
 Product: rendered Markdown (react-markdown+GFM), EN/ES i18n, per-tab
 `ErrorBoundary` with retry and collapsible details, a11y (keyboard rows,
@@ -374,7 +378,7 @@ The manifest's canonical entries are physically organized by tier: `core/` = 109
 `advanced/` = 394 and `experimental/` = 4 catalog resources; `resources/i18n/` holds
 translations outside that count. Inventory by kind: 316 skills · 26 rules · 21 commands · 82
 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entries** + 37 aliases.
-`manifest.json` v`0.2.5` is the catalog with SHA snapshots (`catalog check` verifies drift;
+`manifest.json` v`0.2.6` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
 per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
 (per-profile MCP descriptor gating — `core` declares `mcp/scopegrain`, supplementing every
@@ -432,3 +436,54 @@ explicitly.
     `docs/pilots/`, but there are no external participants or field metrics.
     There is no evidence that Scopegrain improves outputs, productivity or
     outcomes.
+
+## 12. Requirement traceability
+
+Stable matrix of requirements (`R##` in [product contract](product-contract.md),
+`MVP-##` in [mvp](mvp.md)) and capabilities (`CAP-##`). `scripts/check-requirements.mjs`
+fails if a document cites an unknown ID, if a requirement is orphaned (no
+EN/ES pair or no row) or if a capability declared `present` has no associated
+test or verifier. IDs are stable: they are appended, never renumbered.
+
+| ID | Requirement or capability | Status | Test or verifier |
+| --- | --- | --- | --- |
+| R01 | Modifications only inside Scopegrain | present | `tests/bootstrap.test.mjs` |
+| R02 | Do not impose the VantaDB domain | present | `tests/core-boundary-eslint.test.mjs` |
+| R03 | Discovery of any project | present | `tests/discovery.test.mjs` |
+| R04 | Investigate before implementing | present | `tests/semantic-discovery.test.mjs` |
+| R05 | Ask for artifact paths | present | `tests/config.test.mjs` |
+| R06 | Confirm before configuring | present | `tests/bootstrap.test.mjs` |
+| R07 | Do not destroy foreign configuration | present | `tests/config-edit.test.mjs` |
+| R08 | Claude, Codex, OpenCode and Devin | present | `tests/host-activation.test.mjs` |
+| R09 | Verifiable contracts and state | present | `tests/tasks.test.mjs` |
+| R10 | Continuity and customization | present | `tests/discovery.test.mjs` |
+| R11 | Do not execute code because it was discovered | present | `tests/semantic-discovery.test.mjs` |
+| R12 | Honest standardization | present | `tests/policy-audit.test.mjs` |
+| R13 | Preserve the source material | present | `tests/task-system-equivalence.test.mjs` |
+| R14 | Manual verification except express authorization | present | `tests/verify-commands.test.mjs` |
+| MVP-01 | Tasks | present | `tests/tasks.test.mjs` |
+| MVP-02 | Plans | present | `tests/plans.test.mjs` |
+| MVP-03 | Evidence and review | present | `tests/evidence.test.mjs` |
+| MVP-04 | Context and continuity | present | `tests/sessions.test.mjs` |
+| MVP-05 | Record and memory | present | `tests/captures.test.mjs` |
+| MVP-06 | Catalog | present | `tests/catalog.test.mjs` |
+| MVP-07 | Supported hosts | present | `tests/host-activation.test.mjs` |
+| MVP-08 | MCP | present | `tests/mcp.test.mjs` |
+| MVP-09 | Local viewer | present | `tests/api-viewer-contract.test.mjs`, `tests/viewer-build.test.mjs` |
+| MVP-10 | Verifications | present | `tests/verify-commands.test.mjs`, `scripts/check-exceptions.mjs` |
+| CAP-01 | CLI | present | `tests/cli.test.mjs` |
+| CAP-02 | MCP server | present | `tests/mcp.test.mjs` |
+| CAP-03 | Local API | present | `tests/api-server.test.mjs` |
+| CAP-04 | Viewer | present | `tests/api-viewer-contract.test.mjs`, `tests/viewer-build.test.mjs` |
+| CAP-05 | Journal | present | `tests/journal.test.mjs` |
+| CAP-06 | Tasks, plans and sessions | present | `tests/tasks.test.mjs`, `tests/plans.test.mjs`, `tests/sessions.test.mjs` |
+| CAP-07 | Owned records | present | `tests/owned-chain.test.mjs` |
+| CAP-08 | Memory, goals and metrics | present | `tests/outcome-telemetry.test.mjs` |
+| CAP-09 | Catalog, resources, hosts and hooks | present | `tests/catalog.test.mjs`, `tests/host-activation.test.mjs` |
+| CAP-10 | Declarative distribution | present | `tests/workflow-runner.test.mjs`, `tests/ecc-bundle-packs.test.mjs` |
+| CAP-11 | Bounded verification | present | `tests/verify-commands.test.mjs` |
+| CAP-12 | Installation lifecycle | present | `tests/lifecycle.test.mjs` |
+| CAP-13 | VantaDB integration | present | `tests/vantadb-runtime.test.mjs` |
+| CAP-14 | State and methodology contract | present | `tests/methodology-gates.test.mjs` |
+| CAP-15 | Structural guarantees | present | `tests/core-hardening.test.mjs` |
+| CAP-16 | Documentation and drift | present | `tests/docs-cli-drift.test.mjs` |

@@ -92,3 +92,7 @@ below currently declares `accepted`, except 0004 (superseded).
 | [0006](0006-opt-in-checkpoint-signing.md) | Ed25519 journal checkpoint signing is opt-in | accepted | 2026-11 (`ac9bfbb`) | mixed |
 | [0007](0007-atomic-writes-platform-retry.md) | Atomic create-only writes with bounded Windows rename retries | accepted | 2026-11 (`0d42158`), hardened in 2026-12 (`3967e38`) | documented |
 | [0008](0008-edit-exec-gate-coverage.md) | Los gates nativos cubren clases edit+exec delegando en `task gate` | accepted | 2026-12-15 (owner decision 605; correction 605-R1/R2/R3; task 606) | documented |
+| [0009](0009-crit-adapter-experimental.md) | Crit adapter como módulo experimental sin consumidor de producción | accepted | 2026-12-31 (ola owner, tarea 79c53287) | documented |
+| [0010](0010-product-simplifications.md) | Simplificaciones de producto: áreas opcionales, vista repo experimental oculta, informes unificados y política solo máquina | accepted | 2026-12-31 (owner decisions on task 681a1b26, deep review 2026-12-29) | documented |
+| [0011](0011-local-first-and-evidence-export.md) | Posicionamiento local-first de operador único y export opt-in de evidencia | accepted | 2026-12-31 (owner decision on task 404a8fa9, deep review 2026-12-29) | documented |
+| [0012](0012-residual-root-viewer-toolchain-skew.md) | Skew residual de toolchain raíz/viewer con política de auditoría y alineación pendiente de red | accepted | 2026-12-31 (task 4bdbe022) | documented |

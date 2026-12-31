@@ -4,8 +4,15 @@
 > English translation. The canonical Spanish document is
 > [`../mcp-http-eval.md`](../mcp-http-eval.md); the Spanish text prevails if they diverge.
 
-> Evaluation from the 2026-11-24 audit (snapshot 2026-11-24). Status: **the MCP server is
-> stdio-only today** (`src/mcp/server.mjs:805-812`; `server.json`
+> **Historical document (2026-11-24 evaluation; superseded).** The statement
+> below that MCP was stdio-only describes that snapshot. Current status:
+> **stdio by default** and opt-in loopback `mcp --http` (writes over HTTP
+> require `--allow-write`), documented in [MCP](mcp.md) and the CLI surface
+> (`mcp --help`). The rest is kept as a historical design evaluation, not a
+> current contract.
+>
+> Evaluation from the 2026-11-24 audit (snapshot 2026-11-24). 2026-11-24 snapshot status: **the MCP server was
+> stdio-only then** (`src/mcp/server.mjs:805-812`; `server.json`
 > declares `"transport": {"type": "stdio"}`). No HTTP-MCP code exists.
 > This is a design evaluation, not an authorized implementation plan.
 

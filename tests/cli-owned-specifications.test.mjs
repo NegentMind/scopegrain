@@ -204,10 +204,8 @@ test('--owned is forbidden outside supported typed create/show before input acce
       for (const command of [
         ['capture', 'create', '--input', absent],
         ['capture', 'show', UNKNOWN],
-        ['task', 'create', '--input', absent],
-        ['task', 'show', UNKNOWN],
-        ['workspace', 'init', '--input', absent],
-        ['workspace', 'show'],
+        ['task', 'meta', '--input', absent],
+        ['approval', 'target', '--input', absent],
         ['journal', 'show', UNKNOWN],
         ['journal', 'recover', UNKNOWN, '--input', absent],
       ]) {

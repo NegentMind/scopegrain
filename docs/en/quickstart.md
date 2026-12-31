@@ -34,8 +34,9 @@ scopegrain --version                                      # expected: version 0.
 ```
 
 > **Using OpenCode V2?** The [OpenCode guide](opencode-quickstart.md) walks
-> this same path with the host activation, the manual MCP merge into
-> `opencode.jsonc` and the host restart.
+> this same path with host activation (`.opencode/opencode.json` with MCP
+> enabled, merged with the root config without overwriting it), verification
+> with `opencode debug config`/`opencode mcp list` and the host restart.
 
 > **Warning:** do not run `npm install` or `npm link` inside the
 > destination project. In an empty directory with no manifest,
@@ -81,8 +82,12 @@ journal operations:
 scopegrain workspace init --project . --apply
 ```
 
-Without `--apply` it only previews. It writes the descriptor with the
-`project` area by default, or with the areas declared in `--input FILE`.
+Without `--apply` it only previews. It writes the descriptor with **zero
+areas** by default; areas are optional/opt-in and are declared with
+`--input FILE` (`{"areas":[{"key":"...","name":"..."}]}`). Areas are logical
+scopes, not ACLs or a sandbox. The experimental GitHub/Repo viewer view stays
+hidden unless you set `experimental.viewer.repo: true` in
+`.scopegrain/config.json` (the viewer has 18 views by default).
 
 ### 3. Open the viewer
 
@@ -211,10 +216,13 @@ context (init: strict `ready`; daily operation: legacy
 
 ## Demo
 
-**Demo and text equivalent.** A ~46-second recording of this quickstart, with
-burned-in ES or EN captions and no audio, lives in [demo](../demo/README.md):
+**Demo and text equivalent (historical, 0.2.0/2026-12-14).** The ~46-second
+recording of an earlier quickstart, with burned-in ES or EN captions and no
+audio, lives in [demo](../demo/README.md):
 [ES](../demo/scopegrain-demo-es.webm) · [EN](../demo/scopegrain-demo-en.webm).
-Text equivalent of the recording (same commands; observed on 2026-12-14):
+It is historical evidence predating the viewer redesign and the current
+release (0.2.x); this quickstart is the current source. Text equivalent of the
+recording (same commands; observed on 2026-12-14):
 
 1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 files created in the demo project.
 2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) right after init in an empty project with no docs of its own (the demo fixture), with no Scopegrain global state or with the project already registered and in sync. If global state is configured and the project is unregistered, or the project's own docs declare a stale surface, the same init reports `"needs-attention"` with 0 failures and warnings (`global-state`, `docs-cli-drift`): they are warnings, not failures.

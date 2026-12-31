@@ -15,7 +15,9 @@ import {
 } from '../src/core/approvals.mjs';
 import { checkMethodology } from '../src/core/methodology.mjs';
 import { loadLimits } from '../src/core/policy.mjs';
-import { assessment, refs, verification, fresh } from './methodology-fixtures.mjs';
+import {
+  assessment, formalVerification, refs, verification, fresh,
+} from './methodology-fixtures.mjs';
 import {
   DEFAULT_ANSWERS, bootstrappedMiniCtx, cleanup, fakeIO, writeFile, writeJson,
 } from './helpers.mjs';
@@ -29,13 +31,13 @@ const USAGES = [
   'outcome create --project PATH --input FILE [--owned] [--apply]',
   'outcome show --project PATH UUID [--owned]',
   'approval target --project PATH --input FILE',
-  'approval create --project PATH --input FILE [--apply]',
-  'approval show --project PATH DIGEST',
-  'approval answer --project PATH --input FILE [--apply]'
+  'approval create --project PATH --input FILE [--owned] [--apply]',
+  'approval show --project PATH DIGEST [--owned]',
+  'approval answer --project PATH --input FILE [--owned] [--apply]'
     + '   # single {id,...} or batch {match|ids,...}',
   'methodology check --project PATH UUID [--to ACT|ACCEPT] [--outcome-evidence UUID]',
 ];
-const TASK_USAGE = 'task create --project PATH --input FILE [--apply]';
+const TASK_USAGE = 'task create --project PATH --input FILE [--owned] [--apply]';
 const baseTask = () => ({
   title: 'Declared change', contract: 'Observable contract',
   authorContext: 'fixture-author', scope: ['src/a'],
@@ -559,9 +561,10 @@ test('complete formal CLI flow uses applied IDs and actual transitions, not synt
     await approve(f, 'task', task.id);
     assert.equal((await readonly(f, ['methodology', 'check', task.id])).allowed, true);
     task = await advance(f, task, 'ACT');
-    // Stored command/result strings and reviewer names are synthetic declared
-    // fixture evidence only; Scopegrain does NOT run/authenticate them.
-    const declared = verification();
+    // Formal route requires schemaVersion 2 bound to a committed verify-run;
+    // the fixture commits the artifact through the real journal API (the
+    // command/result remains a declared synthetic fixture attestation).
+    const declared = formalVerification(f, ['S1']);
     task = await advance(f, task, 'VERIFY', { verification: declared });
     task = await advance(f, task, 'EVALUATE', { review: fresh(task) });
     task = await advance(f, task, 'REVIEW');

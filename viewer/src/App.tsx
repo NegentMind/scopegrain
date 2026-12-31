@@ -58,10 +58,10 @@ import {
 } from '@/lib/i18n';
 import { setTheme, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 // Route-level code-splitting (549): each view loads as its own chunk on
-// first activation instead of shipping all 19 views in the initial
-// bundle (870 kB single chunk before). Radix Tabs only mounts the active
-// panel, so a lazy view's chunk is fetched when its tab is first opened;
-// the Suspense fallback below covers that fetch. View modules keep their
+// first activation instead of shipping every view in the initial bundle
+// (870 kB single chunk before). Radix Tabs only mounts the active panel,
+// so a lazy view's chunk is fetched when its tab is first opened; the
+// Suspense fallback below covers that fetch. View modules keep their
 // named exports — only these import sites change.
 const WorkspaceView = lazy(() => import('@/views/WorkspaceView').then((m) => ({ default: m.WorkspaceView })));
 const DomainsView = lazy(() => import('@/views/DomainsView').then((m) => ({ default: m.DomainsView })));
@@ -108,7 +108,6 @@ const NAV = [
   { value: 'state', section: 'work', labelKey: 'nav.state', descKey: 'nav.state.desc', icon: ListChecks, component: StateView },
   { value: 'sessions', section: 'work', labelKey: 'nav.sessions', descKey: 'nav.sessions.desc', icon: Timer, component: SessionsView },
   { value: 'approvals', section: 'work', labelKey: 'nav.approvals', descKey: 'nav.approvals.desc', icon: Handshake, component: ApprovalsView },
-  { value: 'repo', section: 'work', labelKey: 'nav.repo', descKey: 'nav.repo.desc', icon: GitPullRequest, component: RepoView },
   { value: 'journal', section: 'log', labelKey: 'nav.journal', descKey: 'nav.journal.desc', icon: ScrollText, component: JournalView },
   { value: 'artifacts', section: 'log', labelKey: 'nav.artifacts', descKey: 'nav.artifacts.desc', icon: FileText, component: ArtifactsView },
   { value: 'captures', section: 'log', labelKey: 'nav.captures', descKey: 'nav.captures.desc', icon: Camera, component: CapturesView },
@@ -120,11 +119,30 @@ const NAV = [
   { value: 'system', section: 'system', labelKey: 'nav.system', descKey: 'nav.system.desc', icon: MonitorCog, component: SystemView },
 ] as const;
 
-type NavValue = (typeof NAV)[number]['value'];
+// Experimental GitHub/Repo view (owner decision 2026-12-31): marked
+// experimental, hidden from navigation by default and enabled only through
+// project config `experimental.viewer.repo`. Kept out of NAV so default
+// counts (18) and generated docs describe the visible surface; enabled it
+// becomes the 19th view and deep links `#/repo` resolve.
+const REPO_NAV = {
+  value: 'repo', section: 'work', labelKey: 'nav.repo', descKey: 'nav.repo.desc',
+  icon: GitPullRequest, component: RepoView, experimental: true,
+} as const;
+
+type NavEntry = (typeof NAV)[number] | typeof REPO_NAV;
+type NavValue = NavEntry['value'];
 type NavSection = (typeof NAV_SECTIONS)[number];
 
 function isNavValue(v: string): v is NavValue {
-  return (NAV as readonly { value: string }[]).some((n) => n.value === v);
+  return v === REPO_NAV.value
+    || (NAV as readonly { value: string }[]).some((n) => n.value === v);
+}
+
+function isVisibleNavValue(
+  v: string,
+  visible: readonly NavEntry[],
+): v is NavValue {
+  return isNavValue(v) && visible.some((n) => n.value === v);
 }
 
 function useHealthPoll() {
@@ -296,9 +314,19 @@ export default function App() {
   const { ok: healthy, stale } = useHealthPoll();
   const locale = useLocale();
   const t = useT();
-  // Unknown or empty hashes resolve to the default view; the hash itself
-  // stays untouched so a typo does not silently rewrite the URL.
-  const view: NavValue = isNavValue(route.view) ? route.view : 'workspace';
+  // Shell counts share the exact queries the views mount (useApi SWR +
+  // in-flight/freshness coalescing): opening App with WorkspaceView or
+  // DaySummary issues ONE GET /api/workspace and ONE GET /api/approvals.
+  const shellWorkspace = useApi(() => api.workspace(), [], 'workspace');
+  const shellApprovals = useApi(() => api.approvals(), [], 'approvals');
+  // Experimental opt-ins are server-declared; absent/false keeps the default
+  // 18-view surface and treats a stale `#/repo` hash as unknown.
+  const repoEnabled = shellWorkspace.data?.project.experimental?.viewer?.repo === true;
+  const visibleNav: readonly NavEntry[] = repoEnabled
+    ? [...NAV, REPO_NAV] : NAV;
+  // Unknown, empty or hidden hashes resolve to the default view; the hash
+  // itself stays untouched so a typo does not silently rewrite the URL.
+  const view: NavValue = isVisibleNavValue(route.view, visibleNav) ? route.view : 'workspace';
   const viewTitleRef = useRef<HTMLHeadingElement>(null);
   const [navFilter, setNavFilter] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -336,12 +364,6 @@ export default function App() {
     const raf = requestAnimationFrame(focusHeading);
     return () => cancelAnimationFrame(raf);
   }, [view, route.view]);
-
-  // Shell counts share the exact queries the views mount (useApi SWR +
-  // in-flight/freshness coalescing): opening App with WorkspaceView or
-  // DaySummary issues ONE GET /api/workspace and ONE GET /api/approvals.
-  const shellWorkspace = useApi(() => api.workspace(), [], 'workspace');
-  const shellApprovals = useApi(() => api.approvals(), [], 'approvals');
 
   // Adopt the project-configured locale once, unless the user already chose.
   useEffect(() => {
@@ -393,13 +415,13 @@ export default function App() {
     navQuery.length === 0 ||
     t(labelKey).toLowerCase().includes(navQuery) ||
     t(descKey).toLowerCase().includes(navQuery);
-  const anyNavMatch = NAV.some((n) => matchesFilter(n.labelKey, n.descKey));
+  const anyNavMatch = visibleNav.some((n) => matchesFilter(n.labelKey, n.descKey));
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [view]);
 
-  const current = NAV.find((n) => n.value === view) ?? NAV[0];
+  const current = visibleNav.find((n) => n.value === view) ?? NAV[0];
   const CurrentIcon = current.icon;
 
   return (
@@ -479,7 +501,7 @@ export default function App() {
                 className="h-auto w-full flex-col items-stretch gap-0.5 rounded-none p-2"
               >
                 {NAV_SECTIONS.map((section: NavSection, i) => {
-                  const items = NAV.filter(
+                  const items = visibleNav.filter(
                     (n) =>
                       n.section === section &&
                       matchesFilter(n.labelKey, n.descKey),
@@ -560,7 +582,7 @@ export default function App() {
               region={t(current.labelKey)}
               locale={locale}
             >
-              {NAV.map(({ value, component: View }) => (
+              {visibleNav.map(({ value, component: View }) => (
                 <TabsContent key={value} value={value}>
                   <Suspense
                     fallback={
@@ -594,7 +616,7 @@ export default function App() {
             <div id="sg-mobile-nav-panel" className="max-h-[62vh] overflow-y-auto border-b px-3 py-3">
               <NavFilterInput value={navFilter} onChange={setNavFilter} className="mb-3" />
               {NAV_SECTIONS.map((section) => {
-                const items = NAV.filter(
+                const items = visibleNav.filter(
                   (n) =>
                     n.section === section &&
                     matchesFilter(n.labelKey, n.descKey),

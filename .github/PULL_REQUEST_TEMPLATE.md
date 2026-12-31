@@ -19,6 +19,15 @@ run.
 - Checks NOT run, with the exact command a reviewer should run:
   -
 
+## Review discipline
+
+- [ ] Review→check promotions are recorded per CONTRIBUTING.md
+      (review → check → cold review → briefs/slices).
+- [ ] Any requirement or capability touched references its stable ID
+      (R/MVP/CAP) and the evidence link in `docs/capability-map.md`.
+- [ ] Changes spanning lanes/areas state the handoff and the authorized
+      scope; lane ownership is declarative, not a sandbox.
+
 ## Documentation
 
 - [ ] Tests updated/added in this change where behavior changed.

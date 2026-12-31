@@ -67,12 +67,12 @@ function plain(value, keys, required, code, label) {
   }
 }
 
-function dense(value, code, label) {
-  if (!Array.isArray(value) || !value.length
+function dense(value, code, label, { allowEmpty = false } = {}) {
+  if (!Array.isArray(value) || (!allowEmpty && !value.length)
       || Object.getPrototypeOf(value) !== Array.prototype
       || Object.getOwnPropertySymbols(value).length
       || Object.getOwnPropertyNames(value).length !== value.length + 1) {
-    throw err(code, `${label} must be a non-empty dense array`);
+    throw err(code, `${label} must be a ${allowEmpty ? 'dense' : 'non-empty dense'} array`);
   }
   for (let i = 0; i < value.length; i += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
@@ -520,7 +520,9 @@ function validateIntent(intent, operationId, loc, policy) {
         || event.createdAt !== intent.createdAt) {
       throw err(code, 'journal event has invalid fields');
     }
-    dense(event.areaIds, code, 'journal event areaIds');
+    // Empty areaIds is the zero-area workspace scope (owner decision
+    // 2026-12-31); non-empty lists stay dense and unique UUIDs.
+    dense(event.areaIds, code, 'journal event areaIds', { allowEmpty: true });
     if (!event.areaIds.every(uuid) || new Set(event.areaIds).size !== event.areaIds.length) {
       throw err(code, 'journal event areaIds are invalid');
     }
@@ -1898,7 +1900,8 @@ function validateChanges(bound, changes, loc, policy, waiver = null) {
         || (typeof change.file.content !== 'string' && !Buffer.isBuffer(change.file.content))) {
       throw err('INVALID_JOURNAL_INPUT', 'journal change has invalid fields');
     }
-    dense(change.areaIds, 'INVALID_JOURNAL_INPUT', 'journal change areaIds');
+    dense(change.areaIds, 'INVALID_JOURNAL_INPUT', 'journal change areaIds',
+      { allowEmpty: true });
     const ids = [...change.areaIds];
     const content = Buffer.from(change.file.content);
     if (content.length > loadLimits().maxDocumentBytes) {

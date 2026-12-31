@@ -242,7 +242,7 @@ si no existe índice, las herramientas normales son la respuesta.
 | Estructura/símbolos del código del repositorio | Las herramientas de code-graph de arriba |
 | Investigación web | La cascada de búsqueda documentada del proyecto (primero sin clave, luego multi-motor, luego extracción profunda) |
 | Estado de tareas/workflow | Las herramientas de tareas del harness vinculado |
-| Verificación de navegador/visual | Una herramienta de navegador real (capturas, auditorías, red) |
+| Verificación de navegador/visual | Una herramienta de navegador real (capturas de pantalla, auditorías, red) |
 | Documentos compartidos del equipo | La integración de docs del proyecto |
 | Gestión de sesión/modelo | Las propias herramientas de sesión del host |
 

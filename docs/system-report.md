@@ -16,8 +16,9 @@ El [README](../README.md) contiene el inicio rapido.
 
 ## 2. Destinatarios y problemas
 
-Esta dirigido a equipos, propietarios y operadores que trabajan con agentes
-de codigo y necesitan continuidad entre proyectos, sesiones y anfitriones.
+Esta dirigido a operadores individuales (modelo local-first de operador único)
+que trabajan con agentes de codigo y necesitan continuidad entre proyectos,
+sesiones y anfitriones; no hay sincronizacion multiusuario.
 Busca reducir la deriva de contexto, evitar una burocracia uniforme para
 todo cambio y hacer explicitos alcance, aprobacion y evidencia.
 
@@ -73,7 +74,7 @@ otra maquina de estados.
 ## 5. Inventario del catalogo
 
 <!-- GENERATED:catalog-inventory -->
-El inventario del manifest activo (`resources/manifest.json` v`0.2.5`)
+El inventario del manifest activo (`resources/manifest.json` v`0.2.6`)
 contiene **507 entradas**:
 
 | Tipo | Cantidad |
@@ -356,19 +357,14 @@ Ver [seguridad](security.md) y [compatibilidad](compatibility.md).
 La cifra vigente de la suite no se fija aqui: la fuente es
 [verificacion](verification.md), que la declara junto a su fecha de
 ejecucion y su limite honesto. A la fecha de este informe esa pagina
-registra **1995 pruebas** (`npm run test:fast`, ejecucion local del
-2026-11-30, 1995 pass). Cualquier conteo posterior debe leerse alli, no
-copiarse de este resumen. La ultima ejecucion integral serial registrada
-(`npm test`, 2026-11-23) reporto 1440 pruebas: 1435 pass, 5 fail
-(4 inestables de la tanda larga que pasan aisladas y 1 fallo
-pre-existente de `host-variants` reproducible en un worktree limpio de
-`HEAD`), exit 1, en Windows con Node.js v26.8.1 y npm 11.6.0; los
-commits posteriores ampliaron la suite sin una nueva integral serial
-registrada. Las integrales intermedias (673, 699, 770, 813, 1152 y
-1411) y las tandas anteriores de cada bloque son ejecuciones separadas,
-no cifras sumables; su alcance y resultados historicos estan en
-[verificacion](verification.md). No se deben sumar tandas historicas
-como si fueran una sola suite del estado actual.
+registra la ultima corrida local completa post 0.2.1 (2026-12-29): **3603
+tests reportados** (3600 pass, 1 fallo en un fixture corregido despues y 2
+skips de plataforma); la cifra historica de 1995 (`npm run test:fast`,
+2026-11-30) y la integral serial de 1440 (2026-11-23) son registros
+anteriores, no el estado actual. Cualquier conteo posterior debe leerse en
+[verificacion](verification.md), no copiarse de este resumen; las
+integrales intermedias (673, 699, 770, 813, 1152 y 1411) y las tandas
+anteriores de cada bloque son ejecuciones separadas, no cifras sumables.
 
 El piloto nativo de Devin Local quedo validado en una sesion fresca real
 (self-run) el 2026-11-17: 42 skills `scopegrain-*` y 15 subagentes auto-cargados, MCP

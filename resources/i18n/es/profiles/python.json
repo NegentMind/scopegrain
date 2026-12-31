@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "python",
+  "description": "Inspección opt-in de la API de Python y de sus límites nativos. Arranca pausado (approval-first): seleccionar este perfil no ejecuta nada; los playbooks solo se ejecutan con aprobación explícita del operador o mediante un disparador de evento/programa externo registrado.",
+  "skills": ["code-review-and-quality", "test-driven-development"],
+  "rules": ["safety", "python-bindings", "api-contract"],
+  "references": ["python-sdk", "testing-patterns"],
+  "activation": "explicit",
+  "externalServices": [],
+  "selection": {
+    "capabilities": {
+      "lang:python": { "profiles": ["python"] }
+    }
+  }
+}

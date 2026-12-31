@@ -31,8 +31,9 @@ scopegrain --version                                      # esperado: version 0.
 ```
 
 > **¿Usas OpenCode V2?** La [guía OpenCode](opencode-quickstart.md) recorre
-> este mismo camino con la activación del host, la fusión manual del MCP en
-> `opencode.jsonc` y el reinicio del anfitrión.
+> este mismo camino con la activación del host (`.opencode/opencode.json` con
+> el MCP activo, fusionado con la raíz sin sobrescribirla), la verificación
+> con `opencode debug config`/`opencode mcp list` y el reinicio del anfitrión.
 
 > **Aviso:** no ejecutes `npm install` ni `npm link` dentro del proyecto
 > destino. En un directorio vacío sin manifiesto, `npm install` audita
@@ -76,8 +77,12 @@ operaciones de journal:
 scopegrain workspace init --project . --apply
 ```
 
-Sin `--apply` solo previsualiza. Escribe el descriptor con el area `project`
-por defecto, o con las areas declaradas en `--input FILE`.
+Sin `--apply` solo previsualiza. Escribe el descriptor con **cero areas**
+por defecto; las areas son opcionales/opt-in y se declaran con
+`--input FILE` (`{"areas":[{"key":"...","name":"..."}]}`). Las areas son
+scopes logicos, no ACL ni sandbox. La vista experimental GitHub/Repo del
+visor permanece oculta salvo que configures `experimental.viewer.repo: true`
+en `.scopegrain/config.json` (por defecto el visor tiene 18 vistas).
 
 ### 3. Abrir el visor
 
@@ -207,10 +212,13 @@ operación diaria con evidencia declarada, no un fallo — el propio
 
 ## Demo
 
-**Demo y texto equivalente.** Una grabación de ~46 segundos de este quickstart,
-con subtítulos incrustados en ES o EN y sin audio, está en [demo](demo/README.md):
+**Demo y texto equivalente (histórica, 0.2.0/2026-12-14).** La grabación de
+~46 segundos de una versión anterior del quickstart, con subtítulos
+incrustados en ES o EN y sin audio, está en [demo](demo/README.md):
 [ES](demo/scopegrain-demo-es.webm) · [EN](demo/scopegrain-demo-en.webm).
-Texto equivalente de la grabación (los mismos comandos; observado el 2026-12-14):
+Es evidencia histórica anterior al rediseño del visor y al release actual
+(0.2.x); la fuente vigente es este quickstart. Texto equivalente de la
+grabación (los mismos comandos; observado el 2026-12-14):
 
 1. `scopegrain init --project . --defaults --install-hooks --apply` → `"mode": "applied"`, 469 archivos creados en el proyecto de demo.
 2. `scopegrain doctor --project .` → `"status": "ready"` (41 ok, 0 warnings, 0 failures) justo después de init en un proyecto vacío y sin docs propios (el fixture de la demo), sin estado global de Scopegrain o con el proyecto ya registrado y sincronizado. Si hay estado global configurado y el proyecto no está registrado, o los docs propios declaran una superficie desactualizada, el mismo init da `"needs-attention"` con 0 fallos y warnings (`global-state`, `docs-cli-drift`): son avisos, no fallos.

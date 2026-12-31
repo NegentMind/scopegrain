@@ -138,6 +138,58 @@ siguiente, `total` el conteo sin paginar). La herramienta MCP
 `--config` apunta a una config alternativa en cualquiera de ellos.
 `--evidence` solo acepta las claves `verification` y/o `review`.
 
+## Archivado nativo de tareas terminales
+
+Las tareas terminales (`CLOSE` y `ABANDON`) se archivan con comandos
+nativos, sin borrar datos: el par `.json`/`.md` se mueve de `paths.tasks` a
+`<archivo>/tasks/` (por defecto `.scopegrain/archive/tasks/`, derivado como
+directorio hermano de `paths.tasks`), con un manifiesto
+`<archivo>/manifest.json` que registra estado, origen, tamano y `sha256` de
+cada fichero, y una copia de seguridad verificada por ejecucion en
+`<archivo>/backups/<runId>/` con `backup-manifest.json`. Los bytes de
+origen solo se desenlazan despues de verificar destino, manifiesto y
+backup.
+
+```powershell
+# Vista previa (por defecto, no escribe) y migracion de terminales
+node .\bin\scopegrain.mjs task archive --project P
+node .\bin\scopegrain.mjs task archive --project P --apply
+node .\bin\scopegrain.mjs task archive --project P --id <UUID>[,<UUID>] --apply
+
+# Restauracion segura (verifica hashes y colisiones; falla cerrado)
+node .\bin\scopegrain.mjs task restore --project P <UUID>
+node .\bin\scopegrain.mjs task restore --project P <UUID> --apply
+node .\bin\scopegrain.mjs task restore --project P --all --apply
+```
+
+`task archive` solo acepta estados terminales (por defecto `CLOSE,ABANDON`;
+`--state` con otro estado falla con `INVALID_ARGS`; un `--id` no terminal
+falla con `INVALID_STATE`). Un destino de archivo existente con contenido
+distinto falla con `ARCHIVE_CONFLICT`; una re-ejecucion idempotente no crea
+otro backup ni altera las tareas vivas. `task restore` comprueba el hash del
+manifiesto (`ARCHIVE_INTEGRITY` si difiere o falta), rechaza un destino vivo
+con contenido distinto (`RESTORE_CONFLICT`) y un manifiesto corrupto falla
+cerrado con `ARCHIVE_MALFORMED`. Los slugs `NNN-` archivados siguen
+reservados para que una restauracion no colisione con tareas nuevas.
+
+Los lectores por defecto excluyen las archivadas porque solo leen
+`paths.tasks`: `listTasks`, `scopegrain context`, `doctor`, las metricas
+base (`scopegrain metrics`), los listados del API del viewer y
+`scopegrain_list_tasks`. Para auditoria e historial:
+
+```powershell
+node .\bin\scopegrain.mjs task list --project P --include-archived --summary
+node .\bin\scopegrain.mjs metrics --project P --include-archived
+```
+
+`task show` (por id o slug), `GET /api/tasks/:id` y `/api/tasks/:id/doc`
+siguen leyendo una tarea archivada; `listTerminalTaskOutcomes` y
+`outcomeMetrics` aceptan `{includeArchived:true}` y
+`deriveTaskOutcome(ctx, id)` resuelve la tarea archivada. La capa de
+programa devuelve `archived:true` con `archivedAt` en esas lecturas de una
+sola tarea. Las referencias entre tareas activas no se rompen: las
+archivadas no se reescriben ni se leen como vivas por los escritores.
+
 ## Capa semantica (schemaVersion 3)
 
 El registro de tarea admite una capa semantica opcional — backlog nombrado,
@@ -305,14 +357,34 @@ node .\bin\scopegrain.mjs task doc --project P <UUID> [--apply]
 ```
 
 `task doc` escribe con `--apply` `.scopegrain/tasks/<uuid>.md` (o el
-destino configurado en `paths.tasks`): front matter con id, estado,
-revision y timestamps, y secciones para contrato, scope, metodologia,
-dependencias, pasos, verificacion, revision, notas e historia. Los
-encabezados y etiquetas del
-documento siguen `config.locale` (el documento ES un artefacto
-operacional, no una instruccion canonica — ver politica de idioma en
-[product-contract](product-contract.md)). Es idempotente — una segunda
-ejecucion sin cambios reporta `changed: false` y no reescribe el archivo.
+destino configurado en `paths.tasks`): front matter con id,
+`generatedAt`, `sourceRevision`, `snapshotState` y `snapshotRevision`
+(valores observados al generar el snapshot, nunca estado vivo), y
+secciones para contrato, scope, metodologia, dependencias, pasos,
+verificacion, revision, notas e historia. El `.md` es un snapshot
+derivado del JSON autoritativo: se regenera de forma best-effort al
+crear, transitar o actualizar meta cuando el archivo ya existe (las
+mutaciones nunca fallan por un fallo de render), y una copia obsoleta es
+detectable comparando `sourceRevision`/`snapshotState` con el JSON.
+`task doc` explicito sigue disponible y es idempotente — una segunda
+ejecucion sin cambios reporta `changed: false` y conserva `generatedAt`.
+Los encabezados y etiquetas del documento siguen `config.locale` (el
+documento ES un artefacto operacional, no una instruccion canonica — ver
+politica de idioma en [product-contract](product-contract.md)).
+
+Los comandos `task create|show|transition`, `approval create|show|answer`,
+`session create|show|record|resume` y `workspace show|init` aceptan un
+`--owned` booleano explicito (y sus tools MCP `owned:true` donde existe
+tool) que enruta las mutaciones/lecturas por `createOwnedFlowStores` de
+`src/core/owned-flow.mjs`: grants de area explicitos en el envelope
+(`{areaIds, task|target|workspace}` o el scope probado del registro),
+journal CAS y prueba de ownership. Sin `--owned` el camino legacy sigue
+siendo el defecto y nunca adopta registros legacy; con `--owned` un
+workspace no enrolado falla cerrado (`WORKSPACE_NOT_FOUND`) y un area
+fuera del grant falla `SCOPE_DENIED`. `approval answer --owned` exige
+`--apply`/`apply:true` (el store no tiene preview de respuesta y el batch
+sigue en la ruta legacy); `workspace init --owned` actualiza areas de un
+workspace ya enrolado (no crea ni adopta el descriptor).
 
 ## Contexto de sesion
 
@@ -431,15 +503,22 @@ Alternativa `waived`: `{"mode":"waived","owner":"...","reference":"...",
 coincidir con el autor almacenado y `reviewerContext` debe ser no vacio y
 distinto. Son declaraciones registradas, no identidad autenticada.
 
-Contrato estricto opt-in: `verification.schemaVersion:2` convierte cada check
-en una referencia `verifyRun` a evidencia journaled de `verify run`; los ids
-de ejecucion no pueden repetirse y comando/cwd/resultado deben coincidir con
-el artefacto. `review.schemaVersion:2` anade `authorContextId` y
+Contrato estricto: `verification.schemaVersion:2` convierte cada check en una
+referencia `verifyRun` a evidencia journaled de `verify run`; los ids de
+ejecucion no pueden repetirse y comando/cwd/resultado deben coincidir con el
+artefacto. `review.schemaVersion:2` anade `authorContextId` y
 `reviewerContextId` de sesiones registradas distintas; la sesion autora debe
 pertenecer a la tarea. Ambos contratos se validan al adjuntar, aceptar y
-cerrar. Los payloads legacy (sin schemaVersion o version 1) permanecen
-validos como attestations grandfathered; `doctor` los marca como warnings,
-no los migra. Contrato completo en [verification.md](verification.md).
+cerrar. En la ruta formal (`specId` + `designId`) el gate de ACCEPT/CLOSE y
+`methodology check --to ACCEPT` exigen `verification.schemaVersion: 2` con
+bindings `verifyRun`; una verificacion legacy (sin schemaVersion o version 1)
+se rechaza con `INVALID_EVIDENCE`. Los payloads legacy siguen siendo validos
+solo en la ruta light/manual como attestations grandfathered; `doctor` los
+marca como warnings y no los migra. El unico backfill seguro de una tarea
+formal legacy es ejecutar de nuevo el chequeo aprobado con `verify run` en un
+workspace enrolado y presentar evidencia `schemaVersion: 2` con la referencia
+devuelta; nunca se sintetiza ni reconstruye un `verifyRun`. Contrato completo
+en [verification.md](verification.md).
 
 ## Invalidacion
 

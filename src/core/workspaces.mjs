@@ -58,12 +58,12 @@ function object(value, allowed, required, code, label, unknownCode = code) {
   return value;
 }
 
-function array(value, code, label) {
-  if (!Array.isArray(value) || value.length === 0
+function array(value, code, label, { allowEmpty = false } = {}) {
+  if (!Array.isArray(value) || (!allowEmpty && value.length === 0)
       || Object.getPrototypeOf(value) !== Array.prototype
       || Object.getOwnPropertySymbols(value).length !== 0
       || Object.getOwnPropertyNames(value).length !== value.length + 1) {
-    throw err(code, `${label} must be a non-empty dense array`);
+    throw err(code, `${label} must be a ${allowEmpty ? 'dense' : 'non-empty dense'} array`);
   }
   for (let i = 0; i < value.length; i += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
@@ -105,7 +105,9 @@ export function validateWorkspace(value) {
       || Date.parse(value.createdAt) > Date.parse(value.updatedAt)) {
     throw err(code, 'workspace has invalid fields');
   }
-  array(value.areas, code, 'workspace.areas');
+  // Areas are optional scopes (owner decision 2026-12-31): an enrolled
+  // workspace may carry zero areas; enrollment never invents one.
+  array(value.areas, code, 'workspace.areas', { allowEmpty: true });
   const ids = new Set([value.workspaceId, value.projectId, value.repositoryId]);
   if (ids.size !== 3) throw err(code, 'workspace identities must be distinct');
   const keys = new Set();
@@ -182,7 +184,8 @@ export function getWorkspace(ctx) {
 function inputAreas(input) {
   object(input, ['areas'], [], 'INVALID_WORKSPACE', 'workspace input', 'UNKNOWN_KEY');
   if (!Object.hasOwn(input, 'areas')) return null;
-  array(input.areas, 'INVALID_WORKSPACE', 'workspace input.areas');
+  array(input.areas, 'INVALID_WORKSPACE', 'workspace input.areas',
+    { allowEmpty: true });
   const keys = new Set();
   for (const area of input.areas) {
     areaShape(area, false);
@@ -213,7 +216,7 @@ export function prepareWorkspace(ctx, input = {}) {
     return { workspace: existing.workspace,
       file: { rel: existing.rel, abs: existing.abs, content: existing.content } };
   }
-  const proposed = areas ?? [{ key: 'project', name: ctx.config.project.name }];
+  const proposed = areas ?? [];
   for (const area of proposed) areaShape(area, false);
   const now = new Date().toISOString();
   const workspace = {
@@ -230,7 +233,9 @@ export function prepareWorkspace(ctx, input = {}) {
 }
 
 function areaIds(value) {
-  array(value, 'SCOPE_DENIED', 'areaIds');
+  // Empty grants/requests are valid only for a zero-area workspace
+  // (checked by bindWorkspace/authorizeScope below).
+  array(value, 'SCOPE_DENIED', 'areaIds', { allowEmpty: true });
   if (!value.every(isUuid) || new Set(value).size !== value.length) {
     throw err('SCOPE_DENIED', 'areaIds must contain distinct canonical UUIDs');
   }
@@ -307,7 +312,8 @@ export function bindWorkspace(ctx, options) {
   const root = rootIdentity(boundCtx.projectRoot);
   const workspace = getWorkspace(boundCtx);
   const known = new Set(workspace.areas.map((area) => area.id));
-  if (!granted.every((id) => known.has(id))) {
+  if ((granted.length === 0 && workspace.areas.length !== 0)
+      || !granted.every((id) => known.has(id))) {
     throw err('SCOPE_DENIED', 'area grant does not belong to workspace');
   }
   const bound = Object.freeze({
@@ -325,7 +331,11 @@ export function authorizeScope(bound, request) {
   const state = binding(bound);
   object(request, SCOPE_KEYS, SCOPE_KEYS, 'SCOPE_DENIED', 'scope');
   const requested = areaIds(request.areaIds);
-  if (request.workspaceId !== bound.workspaceId || request.projectId !== bound.projectId
+  // Empty is a zero-area workspace scope only: never let an empty request
+  // expand or sidestep a binding that carries area grants.
+  if ((requested.length === 0 && bound.areaIds.length !== 0)
+      || request.workspaceId !== bound.workspaceId
+      || request.projectId !== bound.projectId
       || request.repositoryId !== bound.repositoryId
       || !requested.every((id) => bound.areaIds.includes(id))) {
     throw err('SCOPE_DENIED', 'scope is not authorized');

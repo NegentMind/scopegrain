@@ -137,7 +137,7 @@ individual para que los modelos pequeños funcionen en tareas no triviales.
 
 | Referencia | Estructura | Principios estructurales |
 |---|---|---|
-| definition-of-done | 5 ejes (corrección, calidad, integración, docs, ship-readiness) + red flags | El trabajo no verificado no está hecho; runtime-verified es obligatorio; DoD y criterios de aceptación son puertas complementarias |
+| definition-of-done | 5 ejes (corrección, calidad, integración, docs, preparación para release) + red flags | El trabajo no verificado no está hecho; runtime-verified es obligatorio; DoD y criterios de aceptación son puertas complementarias |
 | security-checklist | threat model → pre-commit → authn/authz → validación de entrada → headers/CORS → datos → deps → LLM → errores → OWASP×2 | La salida del modelo no es confiable; los permisos se aplican en código, no en prompts; acota los permisos de herramientas; acota el consumo |
 | observability-checklist | preguntas de guardia → logs → métricas → trazas → alertas → paneles → verificar → puerta de lanzamiento | La telemetría sin pregunta es ruido; métricas=que, trazas=dónde, logs=por qué; sin etiquetas no acotadas; verifica la telemetría de extremo a extremo |
 | orchestration-patterns | 5 endosados + 4 anti-patrones + flujo de decisión | El usuario/comando es el orquestador; las personas nunca llaman a personas |

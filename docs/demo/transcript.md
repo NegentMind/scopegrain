@@ -1,5 +1,12 @@
 # Transcripción de la demo / Demo transcript
 
+> Nota histórica: grabación del 2026-12-14 (release 0.2.0), anterior al
+> rediseño del visor y al release 0.2.x actual; se conserva literal como
+> evidencia histórica. Fuente vigente: [quickstart](../quickstart.md).
+> Historical note: recording from 2026-12-14 (0.2.0 release), predating the
+> viewer redesign and current 0.2.x release; kept verbatim as historical
+> evidence. Current source: [quickstart](../quickstart.md).
+
 Texto equivalente de `scopegrain-demo-es.webm` y `scopegrain-demo-en.webm`.
 Text equivalent of `scopegrain-demo-es.webm` and `scopegrain-demo-en.webm`.
 

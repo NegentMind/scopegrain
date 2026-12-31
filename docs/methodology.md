@@ -146,6 +146,23 @@ red, instalaciones, publicacion o efectos destructivos.
 Una tarea V2 con alcance vacio puede entrar en ACT, pero no recibe `edit`
 en `checkAction` ni en el paquete de workflow.
 
+### Aprobaciones como checkpoints de decision
+
+Las aprobaciones se tratan como checkpoints de decision, no como un
+formulario por accion: cada checkpoint declara owner (el actor que responde o
+el dueno que delega), evidencia (objetivo ligado por digest: tarea, plan o
+artefacto, con su alcance) y confianza declarada en la pregunta. El registro
+actual no anade campos al esquema; la propuesta de UX/CLI/viewer muestra
+resumen, evidencia y confianza antes de responder (en CLI, un resumen de solo
+lectura sobre `approvalTelemetry`; en viewer, la vista de Aprobaciones muestra
+el checkpoint con objetivo/digest y latencia agregada, sin historial por
+persona). La telemetria
+`approvalTelemetry` (`src/core/approval-telemetry.mjs`) es local, de solo
+lectura y agregada: cuenta volumen por estado y tipo de objetivo, y latencia
+de primera respuesta y de pendientes; no copia actores ni comentarios y no es
+vigilancia. Sus limites: no hay firmas humanas autenticadas ni medicion de
+fatiga individual.
+
 ## Evidencia e informe
 
 `verification` conserva `checks` y puede incluir `coverage` y
@@ -170,6 +187,24 @@ Volver a ACT borra verificacion y review. Adjuntar una nueva verificacion
 invalida la review anterior salvo que se aporte otra explicitamente en la
 misma llamada. Incluir `outcomeEvidenceId` dentro de una nueva verificacion
 en ACCEPT tampoco evita esta regla.
+
+### Independencia de revision y defect escape
+
+La revision independiente exige contexto, sesion o modelo distinto del autor;
+el registro `schemaVersion: 2` resuelve dos sesiones registradas distintas y
+cualquier ruta `fresh` con etiquetas declaradas o `waived` queda clasificada
+como atestacion declarada, no como identidad autenticada. Para medir defect
+escape se usa el proxy registrado `ACCEPT -> ACT` (retrabajo tras aceptar):
+`defectEscapeReport` (`src/core/review-escape.mjs`) publica poblacion aceptada,
+escapes y tasa por brazo (`fresh-registered`, `fresh-declared`, `waived`,
+`same-context`, `absent`, `invalid`). No hay etiquetas semanticas de defecto
+en el registro: el proxy no es un conteo de defectos y los identificadores de
+evidencia siguen siendo declaraciones. En alto riesgo el protocolo exige
+ademas firma humana explicita en la revision (no solo un segundo agente o
+etiqueta) y la autorrevision nunca es el unico gate; el waiver del owner es un
+estado declarado, no una revision aprobada. Los fixtures de comparacion con y
+sin revision independiente usan `compareReviewArms` con datos etiquetados,
+nunca cifras inventadas.
 
 ### Orden operativo para un ACCEPT formal
 
@@ -211,6 +246,19 @@ reemplazan las politicas del runtime instalado ni se actualizan en silencio.
 No hay una operacion de reevaluacion de borradores bloqueados: no se deben
 editar registros ocultamente para hacerlos pasar. Puede ser necesario crear
 un registro explicito nuevo y conservar el anterior como historial.
+
+### Presupuesto de contexto y memoria
+
+El paquete de sesion admite un presupuesto derivado de la ventana usable
+(`usableTokenBudget`: ventana declarada menos reserva, multiplicada por una
+fraccion) y un techo advisory por defecto (`packetBudgetTokens=16000`); la
+compresion de colas de worklog es opt-in (`compress: true`), determinista y
+declara entradas leidas y guardadas. El indice de catalogo usa el mismo techo
+por defecto y declara truncado o warning cuando se excede. La rehidratacion y
+las proyecciones VantaDB usan namespaces derivados de la identidad del
+proyecto; el aislamiento por namespace no es un ACL autenticado y VantaDB
+permanece opcional y congelado fuera de la superficie estable. Limites
+completos en [VantaDB como backend de memoria](vantadb.md).
 
 ## Planificador unico, verificacion y subagentes
 

@@ -20,8 +20,9 @@ The [README](../../README.en.md) contains the quick start.
 
 ## 2. Audience and problems
 
-It is aimed at teams, owners and operators working with coding agents
-who need continuity across projects, sessions and hosts. It seeks to
+It is aimed at single operators (local-first, single-operator model) working
+with coding agents who need continuity across projects, sessions and hosts;
+there is no multi-user synchronization. It seeks to
 reduce context drift, avoid uniform bureaucracy for every change and
 make scope, approval and evidence explicit.
 
@@ -80,7 +81,7 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.2.5`)
+The active manifest inventory (`resources/manifest.json` v`0.2.6`)
 contains **507 entries**:
 
 | Type | Count |
@@ -364,19 +365,14 @@ See [security](security.md) and [compatibility](compatibility.md).
 
 The current suite figure is not fixed here: the source is
 [verification](verification.md), which declares it alongside its run date
-and honest limit. As of this report that page records **1995 tests**
-(`npm run test:fast`, local run on 2026-11-30, 1995 pass). Any later count
-must be read there, not copied from this summary. The latest recorded
-serial full run (`npm test`, 2026-11-23) reported 1440 tests: 1435 pass,
-5 fail (4 long-run flakes that pass standalone and 1 pre-existing
-`host-variants` failure reproducible on a clean `HEAD` worktree), exit 1,
-on Windows with Node.js v26.8.1 and npm 11.6.0; later commits grew the
-suite without a new recorded serial full run. The intermediate full runs
-(673, 699, 770, 813, 1152 and 1411) and the earlier batches of each
-block are separate runs, not summable figures; their scope and
-historical results are in [verification](verification.md). Historical
-batches must not be summed as if they were a single suite of the
-current state.
+and honest limit. As of this report that page records the last local full
+run post 0.2.1 (2026-12-29): **3603 tests reported** (3600 pass, 1 failure
+in a fixture fixed afterwards and 2 platform skips); the historical 1995
+figure (`npm run test:fast`, 2026-11-30) and the 1440 serial full run
+(2026-11-23) are earlier records, not the current state. Any later count
+must be read in [verification](verification.md), not copied from this
+summary; intermediate full runs (673, 699, 770, 813, 1152 and 1411) and
+earlier batches are separate runs, not summable figures.
 
 The Devin Local native pilot was validated in a fresh real session
 (self-run) on 2026-11-17: 42 `scopegrain-*` skills and 15 subagents auto-loaded, the
