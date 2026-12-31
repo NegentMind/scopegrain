@@ -172,6 +172,78 @@ la respuesta final fue `OK`. Adopcion espontanea 1/1 en este fixture.
   carga es que `setup` se ejecuto con `opencode --standalone debug agents`.
 - Una sola sesion no mide tasa; repetir la evaluacion controlada con A1/A3.
 
+## Telemetría local de uso desde el plugin OpenCode (`metrics --usage`)
+
+Rama/worktree `spike/opencode-native` (tarea
+`1bfc4d1c-cdb0-451e-8ce2-fb0badfd249c`). Objetivo: medir uso real de tools,
+tarea activa, duración y tamaño de contexto desde el plugin project-local,
+sin prompts ni secretos, y atribuirlo en `metrics --usage`.
+
+### Contrato observable y límites
+
+- Opt-in explícito: solo con `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` en el proceso
+  OpenCode el plugin registra los hooks de telemetría; sin la variable no
+  registra hooks de telemetría ni toca archivos. Se escribe en
+  `<paths.state>/cache/opencode-usage.jsonl` (default
+  `.scopegrain/state/cache/opencode-usage.jsonl`).
+- Hooks reales de OpenCode v2.7 usados (ya verificados en
+  `@opencode/plugin@2.0.15`, sin inventar hooks): `tool.execute.before`
+  (captura el inicio por `event.id`) y `tool.execute.after` (emite un registro
+  `kind: "tool"` con `surface: "mcp" | "cli" | "native"`, `tool`, `task`
+  UUID activo o `null` y `durationMs` si hubo inicio); `session.hook("context")`
+  emite `kind: "context"` con `contextBytes` (bytes UTF-8 serializados de
+  `system` + `messages` + `tools`, no tokens).
+- Sin payload: nunca se guardan prompts, mensajes, texto de sistema, input,
+  resultado, comando ni ruta; la clasificación de `execute` (Code Mode) y de
+  comandos shell es heurística en memoria (busca `tools.scopegrain.<tool>` o
+  el verbo `scopegrain ...`) y solo persiste el nombre acotado. Nombres no
+  reconocidos quedan como huérfanos en el reporte.
+- Acotado: 2000 líneas y 262144 bytes como máximo (línea máxima 512 bytes);
+  se recortan las líneas más viejas al anexar. `durationMs` fuera de
+  `[0, 24h]` o `contextBytes` fuera de rango se rechazan. Entradas
+  malformadas o con claves extra (payload) se cuentan como `malformed` y se
+  ignoran.
+- Best-effort: cualquier fallo del plugin (resolución de ruta, escritura,
+  callback) se captura; nunca bloquea el gate `permission.evaluate` ni una
+  tool call. El reporte `metrics --usage` añade la sección `opencode`
+  (conteos por superficie, duraciones, contexto, filas por tool y por tarea)
+  y `reader.opencodeUsageLog` (`status`, `entries`, `malformed`, `hint`).
+- Límites de tokens del host: OpenCode expone el consumo de tokens en su
+  propio almacén de sesiones (`opencode.db` / stats de sesión), no en estos
+  hooks de plugin; el harness no lo lee ni lo infiere. `contextBytes` es un
+  tamaño en bytes, no una estimación de tokens; ningún número de tokens se
+  inventa en `metrics --usage`.
+
+### Medición real (fixture desechable)
+
+Fixture `sg-oc-usage-fixture` (fuera del repo, plugin generado con el codigo
+de esta rama) con `SCOPEGRAIN_OPENCODE_USAGE_LOG=1`, modelo gratuito
+`opencode/deepseek-v4.1-flash-free`, `opencode run --standalone --format
+json` y coste 0 en las tres sesiones (sin 402):
+
+- `ses_d31e89188ffeQxj7ZvibAIuTuO` (`Reply with exactly OK.`): salida `OK`,
+  tokens que reporta el host `input=41255 output=3 reasoning=167
+  cache.read=2816`; el plugin registro un evento `context` con
+  `contextBytes=184204` y ningun tool. El host expone tokens en el evento
+  `step_finish`, pero el plugin no los guarda (no son parte del contrato de
+  telemetria acotada).
+- `ses_d31e851d1ffelI1PwZScZsrQmf` (leer `notes.txt` y responder `OK`):
+  `tool_use` `read` nativo; el plugin registro tool `surface:"native",
+  tool:"read", durationMs:15` y eventos `context` (184246/184663 bytes).
+- `ses_d31e810c3ffePQZs8i6DY08Q7b` (llamar `execute` con
+  `tools.scopegrain.scopegrain_context` y responder `OK`): el MCP respondio el
+  paquete de sesion; el plugin registro `surface:"mcp",
+  tool:"scopegrain_context", durationMs:372` y ademas el evento interno
+  cualificado por servidor `scopegrain_scopegrain_context` (97 ms) del mismo
+  `execute`, mas eventos `context` (hasta 201146 bytes). `metrics --usage`
+  del fixture atribuyo `mcp` `scopegrain_context` con senal
+  `opencode-usage-log`, `opencode.toolCalls.total=3` (2 mcp, 1 native),
+  `context.requests=5`, `bytesTotal=938544`, `malformed=0`; `task` quedo
+  `null` porque el fixture no tenia `active-task` (la atribucion por UUID se
+  cubre en tests unitarios). El doble evento de un solo `execute` (outer
+  `execute` clasificado + tool MCP interno con nombre de servidor) es una
+  semantica observada del host y un limite declarado de conteo.
+
 ## Limites
 
 - Es una mejora de instruccion, no de enforcement: un modelo puede seguir

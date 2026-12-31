@@ -1141,6 +1141,23 @@ recorded signal distinguishes the CLI verb from the MCP tool sharing a
 core, and read-only verbs leave no trace: zeroes mean "no attributed
 signal in the window", never proven non-use.
 
+`--usage` also adds the opt-in OpenCode plugin signal and the `opencode`
+section: with `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` in the OpenCode process, the
+plugin registers `tool.execute.before`/`tool.execute.after` and
+`session.hook("context")` and writes bounded lines (at most 2000 lines /
+262144 bytes, line <= 512 bytes) to
+`<paths.state>/cache/opencode-usage.jsonl` with `kind` (`tool`|`context`),
+`mcp|cli|native` surface, tool name, active task (UUID or `null`),
+`durationMs` and `contextBytes` (UTF-8 bytes of system+messages+tools, not
+tokens), never prompts, inputs, commands or secrets.
+`reader.opencodeUsageLog` declares `status`, `entries`, `malformed` and
+`hint`; recognized `mcp`/`cli` tools are attributed with the
+`opencode-usage-log` signal and unrecognized names stay as orphans.
+Code Mode (`execute`) and shell command classification is an in-memory
+heuristic. It is best-effort: a write failure never breaks the gate or tool
+calls. Host LLM token consumption stays in OpenCode's `opencode.db`/session
+store and is not read or invented here.
+
 ### report save / report list
 
 ```text

@@ -1166,6 +1166,23 @@ el verbo CLI de la herramienta MCP que comparten nucleo, ni los verbos
 de solo lectura dejan rastro: los ceros significan "sin senal atribuida
 en la ventana", nunca no-uso probado.
 
+`--usage` agrega ademas la senal opt-in del plugin OpenCode y la seccion
+`opencode`: con `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` en el proceso OpenCode, el
+plugin registra `tool.execute.before`/`tool.execute.after` y
+`session.hook("context")` y escribe lineas acotadas (maximo 2000 lineas /
+262144 bytes, linea <= 512 bytes) en
+`<paths.state>/cache/opencode-usage.jsonl` con `kind` (`tool`|`context`),
+superficie `mcp|cli|native`, nombre de tool, tarea activa (UUID o `null`),
+`durationMs` y `contextBytes` (bytes UTF-8 de system+messages+tools, no
+tokens), nunca prompts, inputs, comandos ni secretos. `reader.opencodeUsageLog`
+declara `status`, `entries`, `malformed` y `hint`; las tools `mcp`/`cli`
+reconocidas por catalogo se atribuyen con la senal `opencode-usage-log` y
+los nombres no reconocidos quedan como huerfanos. La clasificacion de Code
+Mode (`execute`) y comandos shell es heuristica en memoria. Es best-effort:
+un fallo de escritura no rompe gate ni tool calls. El consumo de tokens LLM
+del host sigue en `opencode.db`/sesiones de OpenCode y no se lee ni se
+inventa aqui.
+
 ### report save / report list
 
 ```text

@@ -241,6 +241,24 @@ enforcement, and never modifies owner configuration files. In a local
 Scopegrain) the first tool was `execute` with
 `tools.scopegrain.scopegrain_context`.
 
+## Optional local plugin telemetry (`metrics --usage`)
+
+With `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` in the OpenCode process, the same
+plugin registers bounded local telemetry on real v2.7 hooks
+(`tool.execute.before`, `tool.execute.after`, `session.hook("context")`) and
+writes at most 2000 lines / 262144 bytes to
+`<paths.state>/cache/opencode-usage.jsonl` (default
+`.scopegrain/state/cache/opencode-usage.jsonl`). Each event stores only
+bounded facts: timestamp, `kind` (`tool`|`context`), `mcp|cli|native`
+surface, tool name, active task UUID or `null`, `durationMs` and
+`contextBytes` (UTF-8 bytes of system+messages+tools, not tokens); never
+prompts, inputs, commands or secrets. `scopegrain metrics --usage`
+attributes them in the `opencode` section and in `cli`/`mcp` rows when the
+name matches the catalog. It is best-effort (never breaks the gate or tools)
+and off by default; without opt-in no telemetry hook is registered. Host
+token consumption stays in the OpenCode session store (`opencode.db`); the
+report neither reads nor invents it.
+
 ## 7. First task
 
 Create a task with a contract and scope, walk it with evidence and close it.

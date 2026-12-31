@@ -2,9 +2,28 @@
 // generated-by: scopegrain — machine-local OpenCode gate plugin; regenerate per machine.
 // OpenCode v2 auto-discovers this project-local plugin from .opencode/plugins/.
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const BRIDGE_PATH = "{{bridgePath}}";
 const NODE_PATH = "{{nodePath}}";
+
+// Opt-in bounded OpenCode usage telemetry (worktree spike). Disabled by
+// default: without SCOPEGRAIN_OPENCODE_USAGE_LOG=1 no telemetry hook is
+// registered and no file is touched. The writer stores only bounded facts
+// (timestamp, closed tool surface, tool name, active task UUID, duration ms
+// and context bytes); never prompts, inputs, commands, outputs or secrets.
+const USAGE_LOG_ENV = "{{usageLogEnv}}";
+const USAGE_MAX_LINES = {{usageMaxLines}};
+const USAGE_MAX_BYTES = {{usageMaxBytes}};
+const USAGE_MAX_LINE_BYTES = {{usageMaxLineBytes}};
+const USAGE_MAX_DURATION_MS = {{usageMaxDurationMs}};
+const USAGE_MAX_CONTEXT_BYTES = {{usageMaxContextBytes}};
+const USAGE_PROJECT_ROOT = "{{projectRoot}}";
+const USAGE_CONFIG_REL = "{{configRel}}";
+const USAGE_SAFE_RE = /^[A-Za-z0-9_.:-]{1,128}(?: [A-Za-z0-9_.:-]{1,64})?$/;
+const USAGE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USAGE_LOG_SUBPATH = ['cache', 'opencode-usage.jsonl'];
 // OpenCode v2.7 native session bootstrap (prototype). Verified plugin API
 // (@opencode/plugin 2.0.15): `ctx.session.hook("context", cb)` receives the
 // mutable model-request context whose `system` array holds
@@ -96,29 +115,389 @@ function bootstrapDisabled() {
     || value === 'disabled';
 }
 
-// Best effort: guidance injection must never block or break the gate hook
-// registration below. Primary surface is `session.hook("context")`; when a
-// host build lacks it, append the instruction to the primary agents'
-// in-memory `system` field through `agent.transform` instead of touching
-// owner configuration files. Set SCOPEGRAIN_BOOTSTRAP=off to disable.
+function usageEnabled() {
+  const value = String(process.env[USAGE_LOG_ENV] ?? '')
+    .trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'on';
+}
+
+function usageSafeName(value) {
+  return typeof value === 'string' && USAGE_SAFE_RE.test(value)
+    ? value : null;
+}
+
+function usageConfigDir() {
+  const idx = USAGE_CONFIG_REL.lastIndexOf('/');
+  return idx === -1 ? '' : USAGE_CONFIG_REL.slice(0, idx);
+}
+
+function usageStateRel() {
+  const fallback = usageConfigDir();
+  try {
+    const parts = USAGE_CONFIG_REL.split('/');
+    const configAbs = path.join(USAGE_PROJECT_ROOT, ...parts);
+    const st = fs.lstatSync(configAbs);
+    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0
+      || st.size > 65536) return fallback;
+    const cfg = JSON.parse(fs.readFileSync(configAbs, 'utf8'));
+    const candidate = cfg?.paths?.state;
+    if (typeof candidate !== 'string' || candidate.length === 0
+      || candidate.length > 200 || candidate.includes('\\')
+      || /^([A-Za-z]:|[\\/])/.test(candidate)) return fallback;
+    const segments = candidate.split('/');
+    for (const segment of segments) {
+      if (segment === '' || segment === '.' || segment === '..'
+        || /[\u0000-\u001f]/.test(segment)) return fallback;
+    }
+    return candidate;
+  } catch {
+    return fallback;
+  }
+}
+
+function usageLogAbs() {
+  try {
+    const root = path.resolve(USAGE_PROJECT_ROOT);
+    const state = usageStateRel();
+    const segments = state === '' ? [] : state.split('/');
+    const abs = path.join(root, ...segments, ...USAGE_LOG_SUBPATH);
+    const resolved = path.resolve(abs);
+    if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+      return null;
+    }
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+function usageActiveTask() {
+  try {
+    const configDir = usageConfigDir();
+    const prefix = configDir === '' ? [] : configDir.split('/');
+    const pointer = path.join(USAGE_PROJECT_ROOT, ...prefix, 'active-task');
+    const st = fs.lstatSync(pointer);
+    if (st.isFile() && !st.isSymbolicLink() && st.size <= 256) {
+      const id = fs.readFileSync(pointer, 'utf8').trim().toLowerCase();
+      if (USAGE_UUID_RE.test(id)) return id;
+    }
+  } catch {
+    // Missing/invalid pointer is simply no task attribution.
+  }
+  const env = String(process.env.SCOPEGRAIN_TASK ?? '').trim().toLowerCase();
+  return USAGE_UUID_RE.test(env) ? env : null;
+}
+
+function usageInputTexts(input) {
+  const out = [];
+  try {
+    if (typeof input === 'string') {
+      out.push(input.slice(0, 65536));
+    } else if (input && typeof input === 'object') {
+      for (const key of ['code', 'command', 'cmd', 'script', 'input']) {
+        if (typeof input[key] === 'string') {
+          out.push(input[key].slice(0, 65536));
+        }
+      }
+    }
+  } catch {
+    // Never let input inspection touch the caller.
+  }
+  return out;
+}
+
+function usageExtractCliVerb(text) {
+  const match = new RegExp(
+    '(?:^|[\\s;&|("\\\'`])(?:[^\\s"\\\'`]*[\\\\/])?'
+    + 'scopegrain(?:\\.mjs)?\\s+([a-z][a-z0-9-]*)'
+    + '(?:\\s+([a-z][a-z0-9-]*))?').exec(text);
+  if (!match) return null;
+  const combined = match[2] ? `${match[1]} ${match[2]}` : match[1];
+  return usageSafeName(combined);
+}
+
+function usageExtractCodeTool(text) {
+  const re = /tools\.([A-Za-z0-9_$]+)\.([A-Za-z0-9_$]+)/g;
+  let match;
+  let seen = 0;
+  while ((match = re.exec(text)) !== null && seen < 16) {
+    seen += 1;
+    const namespace = match[1];
+    const name = match[2];
+    if (/^(scopegrain|mcp)/i.test(namespace)
+      || /^scopegrain_/i.test(name)) {
+      const safe = usageSafeName(name);
+      if (safe) return safe;
+    }
+  }
+  return null;
+}
+
+function usageClassifyTool(tool, input) {
+  const raw = usageSafeName(typeof tool === 'string' ? tool : '');
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower.startsWith('mcp__') || lower.startsWith('mcp.')) {
+    const stripped = usageSafeName(raw.replace(/^mcp(__|\.)/i, ''));
+    if (stripped) return { surface: 'mcp', tool: stripped };
+  }
+  if (lower.startsWith('scopegrain_')) {
+    return { surface: 'mcp', tool: raw };
+  }
+  const texts = usageInputTexts(input);
+  const execLike = lower === 'bash' || lower === 'shell' || lower === 'sh'
+    || lower === 'exec' || lower === 'terminal'
+    || lower.includes('shell') || lower.includes('bash');
+  if (execLike) {
+    for (const text of texts) {
+      const verb = usageExtractCliVerb(text);
+      if (verb) return { surface: 'cli', tool: verb };
+    }
+    return { surface: 'native', tool: raw };
+  }
+  for (const text of texts) {
+    const mcpName = usageExtractCodeTool(text);
+    if (mcpName) return { surface: 'mcp', tool: mcpName };
+    const verb = usageExtractCliVerb(text);
+    if (verb) return { surface: 'cli', tool: verb };
+  }
+  return { surface: 'native', tool: raw };
+}
+
+function usageByteSize(value) {
+  try {
+    return Buffer.byteLength(
+      typeof value === 'string' ? value : JSON.stringify(value ?? null),
+      'utf8');
+  } catch {
+    return 0;
+  }
+}
+
+function usageContextBytes(event) {
+  if (!event || typeof event !== 'object') return null;
+  let measured = false;
+  let total = 0;
+  if (Array.isArray(event.system)) {
+    measured = true;
+    for (const part of event.system) {
+      if (part && typeof part === 'object' && typeof part.text === 'string') {
+        total += usageByteSize(part.text);
+      } else {
+        total += usageByteSize(part);
+      }
+    }
+  }
+  if (event.messages !== undefined) {
+    measured = true;
+    total += usageByteSize(event.messages);
+  }
+  if (event.tools !== undefined) {
+    measured = true;
+    total += usageByteSize(event.tools);
+  }
+  if (!measured || !Number.isFinite(total) || total < 0
+    || total > USAGE_MAX_CONTEXT_BYTES) return null;
+  return Math.floor(total);
+}
+
+function usageReadLines(abs) {
+  try {
+    const st = fs.lstatSync(abs);
+    if (st.isSymbolicLink() || !st.isFile()) return [];
+    const size = st.size;
+    const limit = USAGE_MAX_BYTES + USAGE_MAX_LINE_BYTES;
+    if (size <= limit) {
+      return fs.readFileSync(abs, 'utf8').split('\n')
+        .filter((line) => line.trim() !== '');
+    }
+    const fd = fs.openSync(abs, 'r');
+    try {
+      const window = USAGE_MAX_BYTES;
+      const start = size - window;
+      const buf = Buffer.alloc(window);
+      let offset = 0;
+      while (offset < window) {
+        const count = fs.readSync(fd, buf, offset, window - offset,
+          start + offset);
+        if (count <= 0) break;
+        offset += count;
+      }
+      const slice = buf.subarray(0, offset);
+      const nl = slice.indexOf(0x0a);
+      const text = (nl === -1 ? Buffer.alloc(0) : slice.subarray(nl + 1))
+        .toString('utf8');
+      return text.split('\n').filter((line) => line.trim() !== '');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return [];
+  }
+}
+
+function usageAppendRecord(record) {
+  try {
+    if (!usageEnabled()) return false;
+    const line = `${JSON.stringify(record)}\n`;
+    if (Buffer.byteLength(line, 'utf8') > USAGE_MAX_LINE_BYTES) return false;
+    const abs = usageLogAbs();
+    if (!abs) return false;
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    let existing = null;
+    try { existing = fs.lstatSync(abs); } catch { existing = null; }
+    if (existing && (existing.isSymbolicLink() || !existing.isFile())) {
+      return false;
+    }
+    fs.appendFileSync(abs, line, { encoding: 'utf8' });
+    const lines = usageReadLines(abs);
+    const totalBytes = lines.length === 0
+      ? 0 : Buffer.byteLength(`${lines.join('\n')}\n`, 'utf8');
+    if (lines.length <= USAGE_MAX_LINES && totalBytes <= USAGE_MAX_BYTES) {
+      return true;
+    }
+    const kept = [];
+    let bytes = 0;
+    for (let i = lines.length - 1; i >= 0 && kept.length < USAGE_MAX_LINES;
+      i -= 1) {
+      const size = Buffer.byteLength(`${lines[i]}\n`, 'utf8');
+      if (bytes + size > USAGE_MAX_BYTES) break;
+      bytes += size;
+      kept.push(lines[i]);
+    }
+    kept.reverse();
+    const tmp = `${abs}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    fs.writeFileSync(tmp,
+      kept.length === 0 ? '' : `${kept.join('\n')}\n`,
+      { encoding: 'utf8', flag: 'wx' });
+    try {
+      fs.renameSync(tmp, abs);
+    } catch {
+      try { fs.copyFileSync(tmp, abs); } catch { /* best effort */ }
+      try { fs.unlinkSync(tmp); } catch { /* best effort */ }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function usageBuildToolRecord(event, durationMs) {
+  const cls = usageClassifyTool(event?.tool, event?.input);
+  if (!cls) return null;
+  const record = {
+    schemaVersion: 1,
+    at: new Date().toISOString(),
+    kind: 'tool',
+    surface: cls.surface,
+    tool: cls.tool,
+    task: usageActiveTask(),
+  };
+  if (Number.isFinite(durationMs) && durationMs >= 0
+    && durationMs <= USAGE_MAX_DURATION_MS) {
+    record.durationMs = Math.floor(durationMs);
+  }
+  return record;
+}
+
+function usageRecordContextEvent(event) {
+  try {
+    if (!usageEnabled()) return;
+    const bytes = usageContextBytes(event);
+    if (bytes === null) return;
+    usageAppendRecord({
+      schemaVersion: 1,
+      at: new Date().toISOString(),
+      kind: 'context',
+      task: usageActiveTask(),
+      contextBytes: bytes,
+    });
+  } catch {
+    // Telemetry is best effort and never touches the model request.
+  }
+}
+
+async function registerUsageTelemetry(ctx) {
+  if (!usageEnabled()) return;
+  const starts = new Map();
+  const maxPending = 256;
+  const toolHook = ctx?.tool?.hook;
+  if (typeof toolHook !== 'function') return;
+  try {
+    await toolHook.call(ctx.tool, 'execute.before', (event) => {
+      try {
+        if (!event || typeof event !== 'object') return;
+        const key = event.id === undefined || event.id === null
+          ? '' : String(event.id);
+        if (key === '' || key.length > 128) return;
+        if (starts.size >= maxPending) {
+          const oldest = starts.keys().next().value;
+          starts.delete(oldest);
+        }
+        starts.set(key, Date.now());
+      } catch {
+        // Telemetry observation must never affect the tool call.
+      }
+    });
+  } catch {
+    // Registration failure degrades to no duration signal.
+  }
+  try {
+    await toolHook.call(ctx.tool, 'execute.after', (event) => {
+      try {
+        if (!event || typeof event !== 'object') return;
+        const key = event.id === undefined || event.id === null
+          ? '' : String(event.id);
+        let durationMs;
+        if (key !== '' && starts.has(key)) {
+          durationMs = Date.now() - starts.get(key);
+          starts.delete(key);
+        }
+        const record = usageBuildToolRecord(event, durationMs);
+        if (record) usageAppendRecord(record);
+      } catch {
+        // Telemetry observation must never affect the tool result.
+      }
+    });
+  } catch {
+    // Registration failure degrades to no tool telemetry.
+  }
+}
+
+function injectBootstrap(event) {
+  if (!event || !Array.isArray(event.system)) return;
+  const present = event.system.some((part) =>
+    part && typeof part.text === 'string'
+    && part.text.includes(BOOTSTRAP_MARKER));
+  if (present) return;
+  event.system.push({ type: 'text', text: BOOTSTRAP_INSTRUCTION });
+}
+
+// Best effort: guidance injection and opt-in usage telemetry must never block
+// or break the gate hook registration below. Primary surface is
+// `session.hook("context")`; when a host build lacks it, append the
+// instruction to the primary agents' in-memory `system` field through
+// `agent.transform` instead of touching owner configuration files. Set
+// SCOPEGRAIN_BOOTSTRAP=off to disable guidance; telemetry stays off unless
+// SCOPEGRAIN_OPENCODE_USAGE_LOG=1 is set.
 async function registerBootstrap(ctx) {
-  if (bootstrapDisabled()) return;
+  const bootstrapOn = !bootstrapDisabled();
+  const telemetryOn = usageEnabled();
+  if (!bootstrapOn && !telemetryOn) return;
   const sessionHook = ctx?.session?.hook;
   if (typeof sessionHook === 'function') {
     try {
       await sessionHook.call(ctx.session, 'context', (event) => {
-        if (!event || !Array.isArray(event.system)) return;
-        const present = event.system.some((part) =>
-          part && typeof part.text === 'string'
-          && part.text.includes(BOOTSTRAP_MARKER));
-        if (present) return;
-        event.system.push({ type: 'text', text: BOOTSTRAP_INSTRUCTION });
+        if (telemetryOn) usageRecordContextEvent(event);
+        if (!bootstrapOn) return;
+        try { injectBootstrap(event); } catch { /* guidance only */ }
       });
       return;
     } catch {
       // Fall through to the in-memory agent prompt fallback.
     }
   }
+  if (!bootstrapOn) return;
   const agentTransform = ctx?.agent?.transform;
   if (typeof agentTransform !== 'function') return;
   try {
@@ -149,6 +528,7 @@ export default {
   id: 'scopegrain.gate',
   async setup(ctx) {
     await registerBootstrap(ctx);
+    try { await registerUsageTelemetry(ctx); } catch { /* best effort */ }
     const permissionHook = ctx?.permission?.hook;
     let permissionError = null;
     if (typeof permissionHook === 'function') {

@@ -325,6 +325,13 @@ result) and direct `createMCPTools` handler probes are not counted. Without
 that log or opt-in, MCP rows stay zero; the report declares this in
 `reader.mcpUsageLog` (`status`, `entries`, `malformed`, `hint`) and in
 `limits`, and zeroes mean "no attributed signal", never proven non-use.
+The opt-in OpenCode plugin signal (`SCOPEGRAIN_OPENCODE_USAGE_LOG=1`) adds
+`opencode-usage.jsonl` under `<paths.state>/cache/` (2000 lines / 262144
+bytes) with `kind` tool|context, mcp|cli|native surface, tool, active task,
+`durationMs` and `contextBytes` (UTF-8 bytes, not tokens), no prompts or
+secrets; `metrics --usage` adds it in the `opencode` section and in
+recognized cli/mcp rows. Host LLM token consumption remains in
+`opencode.db`/OpenCode sessions and is not read or invented.
 
 Local operational memory lives under `paths.memory` resolved inside each
 project root (records isolated per project; closed log-name namespace with no
