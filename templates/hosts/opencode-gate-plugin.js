@@ -32,6 +32,16 @@ const USAGE_LOG_SUBPATH = ['cache', 'opencode-usage.jsonl'];
 // this API, so `context` is the earliest prompt-injection point.
 const BOOTSTRAP_MARKER = "{{bootstrapMarker}}";
 const BOOTSTRAP_INSTRUCTION = "{{bootstrapInstruction}}";
+// Opt-in compact skills/prompts discovery index (spike/skills-discovery):
+// bounded at render time (<= {{skillsIndexMaxBytes}} UTF-8 bytes, ids + real
+// Scopegrain tool names only, never descriptions). Disabled unless
+// SCOPEGRAIN_SKILLS_INDEX opts in; injected after the bootstrap on the same
+// context hook, idempotently by marker, and a failure injecting it never
+// affects the bootstrap, telemetry or the gate.
+const SKILLS_INDEX_MARKER = "{{skillsIndexMarker}}";
+const SKILLS_INDEX_TEXT = "{{skillsIndexText}}";
+const SKILLS_INDEX_ENV = "{{skillsIndexEnv}}";
+const SKILLS_INDEX_MAX_BYTES = {{skillsIndexMaxBytes}};
 // Deadline chain (task 271, F9) — this spawnSync timeout is the OUTER
 // deadline. OpenCode runs this plugin in-process and declares no host
 // hook timeout, so this value is the only bound that keeps a hung
@@ -473,6 +483,37 @@ function injectBootstrap(event) {
   event.system.push({ type: 'text', text: BOOTSTRAP_INSTRUCTION });
 }
 
+function skillsIndexEnabled() {
+  const value = String(process.env[SKILLS_INDEX_ENV] ?? '')
+    .trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'on'
+    || value === 'yes';
+}
+
+function skillsIndexReady() {
+  try {
+    if (!skillsIndexEnabled()) return false;
+    if (typeof SKILLS_INDEX_TEXT !== 'string' || SKILLS_INDEX_TEXT === '') {
+      return false;
+    }
+    if (!SKILLS_INDEX_TEXT.includes(SKILLS_INDEX_MARKER)) return false;
+    const bytes = Buffer.byteLength(SKILLS_INDEX_TEXT, 'utf8');
+    return bytes > 0 && bytes <= SKILLS_INDEX_MAX_BYTES;
+  } catch {
+    return false;
+  }
+}
+
+function injectSkillsIndex(event) {
+  if (!event || !Array.isArray(event.system)) return;
+  if (!skillsIndexReady()) return;
+  const present = event.system.some((part) =>
+    part && typeof part.text === 'string'
+    && part.text.includes(SKILLS_INDEX_MARKER));
+  if (present) return;
+  event.system.push({ type: 'text', text: SKILLS_INDEX_TEXT });
+}
+
 // Best effort: guidance injection and opt-in usage telemetry must never block
 // or break the gate hook registration below. Primary surface is
 // `session.hook("context")`; when a host build lacks it, append the
@@ -491,6 +532,7 @@ async function registerBootstrap(ctx) {
         if (telemetryOn) usageRecordContextEvent(event);
         if (!bootstrapOn) return;
         try { injectBootstrap(event); } catch { /* guidance only */ }
+        try { injectSkillsIndex(event); } catch { /* guidance only */ }
       });
       return;
     } catch {
@@ -504,11 +546,18 @@ async function registerBootstrap(ctx) {
     await agentTransform.call(ctx.agent, (editor) => {
       const append = (agent) => {
         if (!agent) return;
-        const current = typeof agent.system === 'string' ? agent.system : '';
-        if (current.includes(BOOTSTRAP_MARKER)) return;
-        agent.system = current
-          ? `${current}\n\n${BOOTSTRAP_INSTRUCTION}`
-          : BOOTSTRAP_INSTRUCTION;
+        let current = typeof agent.system === 'string' ? agent.system : '';
+        if (!current.includes(BOOTSTRAP_MARKER)) {
+          current = current
+            ? `${current}\n\n${BOOTSTRAP_INSTRUCTION}`
+            : BOOTSTRAP_INSTRUCTION;
+        }
+        if (skillsIndexReady() && !current.includes(SKILLS_INDEX_MARKER)) {
+          current = current
+            ? `${current}\n\n${SKILLS_INDEX_TEXT}`
+            : SKILLS_INDEX_TEXT;
+        }
+        agent.system = current;
       };
       const list = typeof editor?.list === 'function' ? editor.list() : [];
       if (Array.isArray(list) && list.length > 0) {

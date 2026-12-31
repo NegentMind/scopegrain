@@ -249,6 +249,24 @@ enforcement, and never modifies owner configuration files. In a local
 Scopegrain) the first tool was `execute` with
 `tools.scopegrain.scopegrain_context`.
 
+### Compact skills/prompts discovery (`SCOPEGRAIN_SKILLS_INDEX`)
+
+`.opencode/skills` can be a curated subset of the catalog (for example 44
+projected skills vs 316 catalog skills). The same plugin can inject, only
+with opt-in `SCOPEGRAIN_SKILLS_INDEX=1`, a compact ids-only index (no
+descriptions) with the core skills, prompts, taxonomy and the real search
+surfaces (`scopegrain_resource_search`, `scopegrain_catalog_get`,
+`scopegrain_skills_search`; CLI fallback `scopegrain resource search skill
+--project . --query <topic>`). The index is computed when the plugin is
+rendered from the workspace catalog (installation catalog fallback) and is
+bounded to 1600 UTF-8 bytes (~400 estimated tokens); it is off by default,
+`SCOPEGRAIN_BOOTSTRAP=off` disables it too, and an injection failure never
+affects the bootstrap or the gate. Free-model measurement with a curated
+fixture: the curated projection saves ~30k tokens on the first request vs
+projecting all 316 skills; the index adds ~390 tokens and did not change load
+correctness in 1 session (limits and sessions in
+[docs/internal/en/opencode-adoption-diagnosis.md](../internal/en/opencode-adoption-diagnosis.md)).
+
 ## Optional local plugin telemetry (`metrics --usage`)
 
 With `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` in the OpenCode process, the same

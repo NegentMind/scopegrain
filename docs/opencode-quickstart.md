@@ -248,6 +248,24 @@ prueba local con `opencode run` (modelo gratuito, 1 sesion, prompt que no
 mencionaba Scopegrain) el primer tool fue `execute` con
 `tools.scopegrain.scopegrain_context`.
 
+### Descubrimiento compacto de skills/prompts (`SCOPEGRAIN_SKILLS_INDEX`)
+
+`.opencode/skills` puede ser un subconjunto curado del catalogo (por ejemplo
+44 skills proyectadas frente a 316 del catalogo). El mismo plugin puede
+inyectar, solo con opt-in `SCOPEGRAIN_SKILLS_INDEX=1`, un indice compacto de
+solo ids (sin descripciones) con las skills core, los prompts, la taxonomia y
+las superficies reales de busqueda (`scopegrain_resource_search`,
+`scopegrain_catalog_get`, `scopegrain_skills_search`; fallback CLI
+`scopegrain resource search skill --project . --query <topic>`). El indice se
+calcula al renderizar el plugin desde el catalogo del workspace (fallback al
+de instalacion) y esta acotado a 1600 bytes UTF-8 (~400 tokens estimados);
+por defecto esta apagado, `SCOPEGRAIN_BOOTSTRAP=off` lo apaga tambien y un
+fallo al inyectarlo nunca afecta al bootstrap ni al gate. Medicion con modelo
+gratuito y fixture curado: la proyeccion curada ahorra ~30k tokens en el
+primer request frente a proyectar las 316 skills; el indice anade ~390 tokens
+y no cambio la correccion de carga en 1 sesion (limites y sesiones en
+[docs/internal/opencode-adoption-diagnosis.md](internal/opencode-adoption-diagnosis.md)).
+
 ## Telemetria local opcional del plugin (`metrics --usage`)
 
 Con `SCOPEGRAIN_OPENCODE_USAGE_LOG=1` en el proceso OpenCode, el mismo plugin

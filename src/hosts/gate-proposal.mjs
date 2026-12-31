@@ -30,6 +30,11 @@ import {
   OPENCODE_BOOTSTRAP_MARKER, opencodeBootstrapInstruction,
 } from './opencode-bootstrap.mjs';
 import {
+  OPENCODE_SKILLS_INDEX_ENV, OPENCODE_SKILLS_INDEX_MARKER,
+  OPENCODE_SKILLS_INDEX_MAX_BYTES, renderOpenCodeSkillsIndex,
+  renderOpenCodeSkillsIndexForProject,
+} from './opencode-skills-index.mjs';
+import {
   OPENCODE_USAGE_LOG_ENV, OPENCODE_USAGE_LOG_MAX_BYTES,
   OPENCODE_USAGE_LOG_MAX_LINES, OPENCODE_USAGE_MAX_CONTEXT_BYTES,
   OPENCODE_USAGE_MAX_DURATION_MS, OPENCODE_USAGE_MAX_LINE_BYTES,
@@ -829,6 +834,19 @@ function renderBridge({ installRoot, projectRoot, configRel, toolRisk }) {
 function renderOpencodePlugin({ bridgeAbs, installRoot, projectRoot, configRel }) {
   const template = readGateTemplate(
     installRoot, 'templates/hosts/opencode-gate-plugin.js');
+  // Compact skills/prompts discovery index (spike/skills-discovery),
+  // rendered once from the workspace catalog with install fallback. It is
+  // bounded (OPENCODE_SKILLS_INDEX_MAX_BYTES) and opt-in at runtime
+  // (SCOPEGRAIN_SKILLS_INDEX); a render failure degrades to the bounded
+  // hint-only index and never blocks gate/proposal generation.
+  let skillsIndex;
+  try {
+    skillsIndex = renderOpenCodeSkillsIndexForProject({
+      projectRoot, configRel, installRoot,
+    });
+  } catch {
+    skillsIndex = renderOpenCodeSkillsIndex({ entries: [] });
+  }
   return fillTemplate(template, {
     bridgePath: jsStringContent(bridgeAbs),
     nodePath: jsStringContent(process.execPath),
@@ -841,6 +859,10 @@ function renderOpencodePlugin({ bridgeAbs, installRoot, projectRoot, configRel }
     // instruction text and marker are single-sourced in opencode-bootstrap.
     bootstrapMarker: jsStringContent(OPENCODE_BOOTSTRAP_MARKER),
     bootstrapInstruction: jsStringContent(opencodeBootstrapInstruction()),
+    skillsIndexMarker: jsStringContent(OPENCODE_SKILLS_INDEX_MARKER),
+    skillsIndexText: jsStringContent(skillsIndex.text),
+    skillsIndexEnv: jsStringContent(OPENCODE_SKILLS_INDEX_ENV),
+    skillsIndexMaxBytes: String(OPENCODE_SKILLS_INDEX_MAX_BYTES),
     // Opt-in bounded OpenCode usage telemetry: the plugin writer and the
     // core reader share these bounds from one module so a template edit
     // cannot drift from the reader's trimming limits.
