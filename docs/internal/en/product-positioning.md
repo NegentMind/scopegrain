@@ -107,6 +107,8 @@ Public claims are checked against evidence in
 2027-03-31**, or earlier if the supported host, its tier, pilot evidence or
 the local-first/export positioning changes.
 
+Verification checklist: no invented comparison; every row has a verifiable source; internal ES/EN links reviewed.
+
 ## Periodic evidence review
 
 - Public claims are reviewed against recorded evidence; a claim without

@@ -107,6 +107,8 @@ demostradas. Las afirmaciones publicas se contrastan con evidencia en
 **antes de 2027-03-31** o antes si cambia el anfitrion soportado, su tier, la
 evidencia de pilotos o el posicionamiento local-first/export;
 
+Checklist de verificación: sin comparativa inventada; cada fila con fuente verificable; enlaces internos ES/EN revisados.
+
 ## Revisión periódica de evidencia
 
 - Las afirmaciones públicas se revisan contra evidencia registrada; una

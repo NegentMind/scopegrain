@@ -53,14 +53,16 @@ test('evidence export documents an opt-in read-only schema without sync promises
   }
 });
 
-test('product positioning records the no-network limitation and next review criterion', () => {
+test('product positioning records the verified landscape sources and next review criterion', () => {
   for (const [rel, marker] of [
     ['docs/internal/product-positioning.md', /2027-03-31/],
     ['docs/internal/en/product-positioning.md', /2027-03-31/],
   ]) {
     const doc = read(rel);
     assert.match(doc, /2026-12-31/);
-    assert.match(doc, /no hubo acceso a red|no network access/i);
+    assert.match(doc, /acceso web|web access/i);
+    assert.match(doc, /https:\/\//);
+    assert.match(doc, /arXiv:2611\.05094/);
     assert.match(doc, marker);
     assert.match(doc, /checklist/i);
     assert.match(doc, /local-first/i);
