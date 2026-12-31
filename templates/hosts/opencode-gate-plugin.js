@@ -5,6 +5,14 @@ import { spawnSync } from 'node:child_process';
 
 const BRIDGE_PATH = "{{bridgePath}}";
 const NODE_PATH = "{{nodePath}}";
+// OpenCode v2.7 native session bootstrap (prototype). Verified plugin API
+// (@opencode/plugin 2.0.15): `ctx.session.hook("context", cb)` receives the
+// mutable model-request context whose `system` array holds
+// `{ type: "text", text }` parts; pushing a part injects it into the system
+// prompt on every model request. There is no `session.start` plugin hook in
+// this API, so `context` is the earliest prompt-injection point.
+const BOOTSTRAP_MARKER = "{{bootstrapMarker}}";
+const BOOTSTRAP_INSTRUCTION = "{{bootstrapInstruction}}";
 // Deadline chain (task 271, F9) — this spawnSync timeout is the OUTER
 // deadline. OpenCode runs this plugin in-process and declares no host
 // hook timeout, so this value is the only bound that keeps a hung
@@ -81,9 +89,66 @@ function bridgeDecision(payload) {
   return parsed;
 }
 
+function bootstrapDisabled() {
+  const value = String(process.env.SCOPEGRAIN_BOOTSTRAP ?? '')
+    .trim().toLowerCase();
+  return value === 'off' || value === '0' || value === 'false'
+    || value === 'disabled';
+}
+
+// Best effort: guidance injection must never block or break the gate hook
+// registration below. Primary surface is `session.hook("context")`; when a
+// host build lacks it, append the instruction to the primary agents'
+// in-memory `system` field through `agent.transform` instead of touching
+// owner configuration files. Set SCOPEGRAIN_BOOTSTRAP=off to disable.
+async function registerBootstrap(ctx) {
+  if (bootstrapDisabled()) return;
+  const sessionHook = ctx?.session?.hook;
+  if (typeof sessionHook === 'function') {
+    try {
+      await sessionHook.call(ctx.session, 'context', (event) => {
+        if (!event || !Array.isArray(event.system)) return;
+        const present = event.system.some((part) =>
+          part && typeof part.text === 'string'
+          && part.text.includes(BOOTSTRAP_MARKER));
+        if (present) return;
+        event.system.push({ type: 'text', text: BOOTSTRAP_INSTRUCTION });
+      });
+      return;
+    } catch {
+      // Fall through to the in-memory agent prompt fallback.
+    }
+  }
+  const agentTransform = ctx?.agent?.transform;
+  if (typeof agentTransform !== 'function') return;
+  try {
+    await agentTransform.call(ctx.agent, (editor) => {
+      const append = (agent) => {
+        if (!agent) return;
+        const current = typeof agent.system === 'string' ? agent.system : '';
+        if (current.includes(BOOTSTRAP_MARKER)) return;
+        agent.system = current
+          ? `${current}\n\n${BOOTSTRAP_INSTRUCTION}`
+          : BOOTSTRAP_INSTRUCTION;
+      };
+      const list = typeof editor?.list === 'function' ? editor.list() : [];
+      if (Array.isArray(list) && list.length > 0) {
+        for (const agent of list) {
+          if (agent && agent.mode === 'primary' && !agent.hidden) append(agent);
+        }
+      } else if (typeof editor?.get === 'function') {
+        append(editor.get('build'));
+      }
+    });
+  } catch {
+    // Bootstrap is guidance, never a gate failure.
+  }
+}
+
 export default {
   id: 'scopegrain.gate',
   async setup(ctx) {
+    await registerBootstrap(ctx);
     const permissionHook = ctx?.permission?.hook;
     let permissionError = null;
     if (typeof permissionHook === 'function') {

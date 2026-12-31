@@ -88,13 +88,100 @@ sesiones:
   `host activate` y en `AGENTS.md`/`instructions.md`/`agent-manual.md`, y que
   la documentacion y el limite quedan declarados.
 
+## Prototipo nativo: bootstrap de sesion en el plugin OpenCode (2026-12-31)
+
+Rama/worktree `spike/opencode-native` (tarea
+`968c82bb-788f-411f-b6b2-376729516a78`). Objetivo: inyectar la primera accion
+en el prompt de sistema del agente por defecto sin esperar mencion del
+usuario y sin sobrescribir configuracion del propietario.
+
+### API real de plugins de OpenCode v2.7 (verificacion offline, sin red)
+
+Inspeccion de `opencode v2.7.0` y `@opencode/plugin@2.0.15`
+(`dist/promise/plugin.d.ts`, `session.d.ts`, `tool.d.ts`,
+`permission.d.ts`, `agent.d.ts`, `registration.d.ts`):
+
+- Un plugin es `{ id, setup(ctx) }`; `ctx` expone `session`, `permission`,
+  `tool`, `agent`, `skill`, `command`, `event`, entre otros dominios. Los
+  nombres de hooks se tomaron de esos `.d.ts`, no se inventaron.
+- Hooks reales observados en `SessionHooks` (`session.d.ts`): `context`,
+  `prompt`, `compaction`, `generate`, `title`, `model.request`,
+  `http.request`, `http.response`, `experimental.ws.handshake`,
+  `experimental.ws.send`, `experimental.ws.receive`, `retry`; en concreto
+  `ctx.session.hook("context", cb)` recibe `SessionContext` con
+  `system: Array<{type:"text",text}>` mutable antes de cada request del
+  modelo y `ctx.session.hook("prompt", cb)` un `SessionPrompt` mutable.
+  Tambien `ctx.permission.hook("evaluate", cb)`,
+  `ctx.tool.hook("execute.before"|"execute.after", cb)`,
+  `ctx.agent.transform(editor)` (muta en memoria `agent.system`), y
+  transform de `skill`, `command` y `tool`, mas `ctx.event.subscribe`.
+- No existe hook `session.start`/`session.created` de plugin ni hook que
+  edite archivos de instrucciones al iniciar sesion: `context` es el punto
+  mas temprano de inyeccion de prompt y corre por request del modelo, no
+  antes de guardar el prompt del usuario. `permission.evaluate` y
+  `execute.before` corren en la llamada de herramienta, demasiado tarde para
+  bootstrapear la sesion.
+- Evidencia local sin red: en un fixture desechable, OpenCode descubre
+  automaticamente `.opencode/plugins/*.js` y `opencode --standalone debug
+  agents` ejecuto `setup(ctx)` con `ctx.session.hook` y
+  `ctx.permission.hook` reales (ambos `function`); el plugin generado
+  registro `session:context` y `permission:evaluate`. `opencode plugin list`
+  solo lista plugins declarados en la configuracion global, no los
+  project-local.
+
+### Implementacion
+
+- `src/hosts/opencode-bootstrap.mjs`: instruccion compacta con marcador
+  `[SCOPEGRAIN_BOOTSTRAP_V1]` y declaracion `OPENCODE_PLUGIN_API_V2_7`.
+- `templates/hosts/opencode-gate-plugin.js` genera
+  `.opencode/plugins/scopegrain-gate.js` (el unico plugin, sin archivo de
+  plugin nuevo ni tool MCP nueva; las 79 tools siguen intactas): en
+  `setup(ctx)` registra `session.hook("context")` best-effort y hace
+  `event.system.push({type:"text",text})` una sola vez (idempotente por
+  marcador); si el hook no existe usa el fallback `agent.transform` sobre
+  agentes primarios; un fallo de bootstrap nunca bloquea el gate
+  `permission.evaluate`. `SCOPEGRAIN_BOOTSTRAP=off` lo desactiva. No toca
+  `agent.build.prompt` ni `instructions` del propietario.
+- `src/hosts/gate-proposal.mjs` inyecta texto y marcador al renderizar el
+  plugin; `host activate`/`init --install-hooks` lo instalan igual que antes.
+- Tests `tests/opencode-native-bootstrap.test.mjs`.
+
+### Prueba local con modelo (1 sesion minima)
+
+En el fixture desechable `sg-oc-bootstrap-fixture`, prompt
+`Reply with exactly OK.` (no menciona Scopegrain), `opencode run --format
+json`, modelo gratuito `opencode/deepseek-v4.1-flash-free`, sesion
+`ses_d31fccb1cffewWzRvkqIPwXYPi`, coste 0: el primer tool fue `execute` con
+`return await tools.scopegrain.scopegrain_context({});` (el primer intento
+respondio "Unknown tool" por carrera de arranque del MCP; el reintento
+devolvio el paquete de sesion); el `reasoning` registrado dice "there's a
+mandatory harness instruction to load session-start packet before first...";
+la respuesta final fue `OK`. Adopcion espontanea 1/1 en este fixture.
+
+### Limites del prototipo
+
+- Sigue siendo guia, no enforcement (not a sandbox): el plugin inyecta en el
+  system prompt, pero no puede obligar al modelo ni impedir ediciones; eso
+  depende del gate contra la tarea activa.
+- El hook `context` corre en cada request del modelo, no una sola vez por
+  sesion ni antes de que el prompt del usuario se guarde; la idempotencia es
+  por marcador en `event.system`.
+- No existe hook `session.start` en el API v2.7; forzar la primera tool call
+  exigiria cambio de host o un gate mas estricto.
+- `opencode plugin list` no enumera plugins project-local; la evidencia de
+  carga es que `setup` se ejecuto con `opencode --standalone debug agents`.
+- Una sola sesion no mide tasa; repetir la evaluacion controlada con A1/A3.
+
 ## Limites
 
 - Es una mejora de instruccion, no de enforcement: un modelo puede seguir
   ignorandola; el gate actual no puede forzar la primera llamada.
-- Queda pendiente repetir la evaluacion controlada con modelo real para medir
-  la nueva tasa de adopcion (no se ejecuto red ni modelo aqui).
+- La mejora de system prompt del plugin se probo en 1 sesion (1/1); queda
+  pendiente repetir la evaluacion controlada con modelo real para medir tasa
+  (no se ejecuto red aqui, la prueba local de modelo fue con el proveedor
+  gratuito y coste 0).
 - Si se necesita refuerzo de sistema, el propietario puede anadir
   manualmente `agent.build.prompt` o `instructions` en la configuracion raiz;
   el `.opencode/opencode.json` generado no lo hace para no sobrescribir
-  configuracion propia.
+  configuracion propia. El plugin project-local si inyecta en system prompt
+  sin tocar esa configuracion.

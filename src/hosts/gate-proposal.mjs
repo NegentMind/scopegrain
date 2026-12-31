@@ -26,6 +26,9 @@ import { INSTALL_ROOT } from '../core/catalog.mjs';
 import { GATE_COVERAGE_DEFAULT, loadLimits } from '../core/policy.mjs';
 import { classifyHookTool, runtimeHookSurface } from '../core/hooks-policy.mjs';
 import { decodeHostText } from './host-text.mjs';
+import {
+  OPENCODE_BOOTSTRAP_MARKER, opencodeBootstrapInstruction,
+} from './opencode-bootstrap.mjs';
 
 // Hosts whose native pre-edit interception surface has a documented,
 // machine-decidable contract. Runtime coverage (task 606, owner decision
@@ -827,6 +830,12 @@ function renderOpencodePlugin({ bridgeAbs, installRoot }) {
     // Task 1fdebdcd/606: same single-source classifier as the bridge, so
     // the plugin can never filter out a tool the bridge would evaluate.
     hookClassifierSource: classifyHookTool.toString() + '\n',
+    // Native session bootstrap (opencode v2.7 plugin API): the same
+    // generated plugin registers `session.hook("context")` best-effort and
+    // injects this compact instruction into the model system prompt. The
+    // instruction text and marker are single-sourced in opencode-bootstrap.
+    bootstrapMarker: jsStringContent(OPENCODE_BOOTSTRAP_MARKER),
+    bootstrapInstruction: jsStringContent(opencodeBootstrapInstruction()),
   }, 'opencode gate plugin');
 }
 

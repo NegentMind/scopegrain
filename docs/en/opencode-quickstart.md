@@ -227,6 +227,20 @@ configuration; if stronger system-level reinforcement is needed, add it by
 hand in the root configuration. The diagnosis and limits are in
 [docs/internal/en/opencode-adoption-diagnosis.md](../internal/en/opencode-adoption-diagnosis.md).
 
+The project-local plugin `.opencode/plugins/scopegrain-gate.js` (the single
+plugin, installed by `host activate --apply` or `init --install-hooks
+--apply`) also registers `ctx.session.hook("context")` best-effort: on every
+model request it appends a compact instruction with the same Code Mode
+`scopegrain_context` call to the system prompt (`event.system.push({ type:
+"text", text })`), idempotent by the `[SCOPEGRAIN_BOOTSTRAP_V1]` marker.
+There is no `session.start` hook in OpenCode v2.7; if `session.hook` is
+absent it falls back to the in-memory `agent.transform` on primary agents.
+Set `SCOPEGRAIN_BOOTSTRAP=off` to disable it. It remains guidance, not
+enforcement, and never modifies owner configuration files. In a local
+`opencode run` probe (free model, 1 session, prompt that never mentioned
+Scopegrain) the first tool was `execute` with
+`tools.scopegrain.scopegrain_context`.
+
 ## 7. First task
 
 Create a task with a contract and scope, walk it with evidence and close it.

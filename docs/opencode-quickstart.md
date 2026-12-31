@@ -226,6 +226,20 @@ configuracion del propietario; si hace falta refuerzo a nivel de sistema,
 anadelos a mano en la configuracion raiz. El diagnostico y los limites estan
 en [docs/internal/opencode-adoption-diagnosis.md](internal/opencode-adoption-diagnosis.md).
 
+El plugin project-local `.opencode/plugins/scopegrain-gate.js` (el unico
+plugin, instalado por `host activate --apply` o `init --install-hooks
+--apply`) registra ademas `ctx.session.hook("context")` best-effort: en cada
+request del modelo anade al system prompt una instruccion compacta con el
+mismo `scopegrain_context` de Code Mode (`event.system.push({ type: "text",
+text })`), idempotente por marcador `[SCOPEGRAIN_BOOTSTRAP_V1]`. No existe
+hook `session.start` en OpenCode v2.7; si `session.hook` faltara, usa el
+fallback en memoria `agent.transform` sobre agentes primarios. Pon
+`SCOPEGRAIN_BOOTSTRAP=off` para desactivarlo. Sigue siendo guia, no
+enforcement, y no modifica archivos de configuracion del propietario. En una
+prueba local con `opencode run` (modelo gratuito, 1 sesion, prompt que no
+mencionaba Scopegrain) el primer tool fue `execute` con
+`tools.scopegrain.scopegrain_context`.
+
 ## 7. Primera tarea
 
 Crea una tarea con contrato y alcance, recorrela con evidencia y cierrala.
