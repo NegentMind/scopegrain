@@ -453,12 +453,20 @@ sessions (`scopegrain-reviewer` and `scopegrain-lead`, Code Mode) invoked
 `scopegrain_status` and `scopegrain_skills_status`. Full evidence lives in
 that VantaDB project's `.scopegrain/evidence/opencode-validation-2026-12-29.md`
 (Git-ignored) and is summarized in `docs/internal/verification.md`. Limits: self-run,
-Windows, single project; it did not revalidate hook/plugin registration,
-`event` mutability, blocking when `setup()` throws, or live denial of the
-expanded `readOnlyMcpDeny` list. `opencode v2.7.0` was validated locally on
-2026-12-31 without network or model through `scripts/opencode-smoke.mjs`
-(see the local smoke below); firing hooks/permissions inside a real model
-session on `v2.6.7`/`v2.7.0` and off Windows remains pending.
+Windows, single project; the `v2.6.7` revalidation alone does not prove
+hook/plugin registration, `event` mutability, behaviour when `setup()`
+throws, or live denial of `readOnlyMcpDeny`. The `v2.7.0` local smoke without
+network/model through `scripts/opencode-smoke.mjs` (below) covers config,
+read-only agents, MCP and `find_tool`. On 2026-12-31 a live check with
+`opencode v2.7.0` and a free model in disposable fixtures was also recorded
+(see `docs/internal/opencode-host-harden-validation.md`): real
+`permission.evaluate` for edit/shell, `event.effect`/`event.message` mutation
+with effective denial, `tool.execute.before`, `session.hook("context")` with
+mutable `event.system`, and effective denial of the 30 mutating MCP tools in
+the read-only agent with the prefixed rules. It also observed that a plugin
+whose `setup()` throws does NOT block the session: the host logs
+`WARN failed to load plugin`, skips the plugin and continues (plugin-startup
+fail-open). Still pending: hook firing on `v2.6.7` and off Windows.
 
 ### Local smoke 2026-12-31 with `opencode v2.7.0` (no network/model)
 
@@ -489,11 +497,14 @@ stdout, exit 0 when every exercised check passes). Run in this repository:
   `.opencode/scopegrain-gate-bridge.mjs`, so doctor (`opencode-gate`) and
   `context` (`hostGates.opencode`) report `installed: false`,
   `status: "not-installed"` (optional, doctor does not block).
-- **Honest limit**: `permission.evaluate` and `execute.before` did not fire
-  live because they require a model turn (no network/model in this smoke);
-  their contract is covered by fixture tests
-  `opencode-gate-bypass-1fdebdcd.test.mjs` and `gate-channel.test.mjs`. The
-  `v2.6.7` evidence with a model remains the 2026-12-29 self-run.
+- **Honest limit**: in this offline smoke `permission.evaluate` and
+  `execute.before` do not fire because they require a model turn; their
+  offline contract is covered by the fixture tests
+  `opencode-gate-bypass-1fdebdcd.test.mjs` and `gate-channel.test.mjs`. Live
+  firing was recorded separately on 2026-12-31 with `opencode v2.7.0` and a
+  free model in disposable fixtures
+  (`docs/internal/opencode-host-harden-validation.md`); `v2.6.7` hooks remain
+  unvalidated.
 
 ### Read-only role scope in OpenCode V2
 
@@ -504,18 +515,21 @@ table as `edit`, `shell` and `subagent` denied with the rest inheriting
 rule for the **30 mutating Scopegrain MCP tools** (`WRITE_LOCAL`/
 `WRITE_DISCARD` in `src/mcp/server.mjs`, including `scopegrain_memory_add`,
 `scopegrain_task_transition`, `scopegrain_verify_run`,
-`scopegrain_migration_apply`...). The generated effective table is,
-abbreviated:
+`scopegrain_migration_apply`...). OpenCode v2.7 evaluates MCP tools under the
+full action name `<server>_<tool>`: with the `scopegrain` server key from the
+generated configuration, `scopegrain_note_create` is evaluated as
+`scopegrain_scopegrain_note_create`. The policy list therefore carries the 30
+prefixed names. The generated effective table is, abbreviated:
 
 ```text
-action                          resource   effect
-*                               *          allow  <- host base policy, inherited
-read                            *.env      ask
-edit                            *          deny   <- proposal
-shell                           *          deny   <- proposal
-subagent                        *          deny   <- proposal
-scopegrain_approval_answer      *          deny   <- proposal (readOnlyMcpDeny)
-... (other 29 exact actions)    *          deny   <- proposal (readOnlyMcpDeny)
+action                                resource   effect
+*                                     *          allow  <- host base policy, inherited
+read                                  *.env      ask
+edit                                  *          deny   <- proposal
+shell                                 *          deny   <- proposal
+subagent                              *          deny   <- proposal
+scopegrain_scopegrain_approval_answer *          deny   <- proposal (readOnlyMcpDeny)
+... (other 29 exact actions)          *          deny   <- proposal (readOnlyMcpDeny)
 ```
 
 `edit`, `shell`, `subagent` and the 30 mutating MCP actions are effectively
@@ -528,23 +542,29 @@ the MCP resource tools and every external or third-party mutating MCP tool
 effects through the network or a third-party MCP server. This is the same
 class of finding the 2026-11-19 Antigravity pilot recorded for
 `call_mcp_tool`: a read-only proposal does not isolate third-party MCP or
-network effects.
+network effects. Renaming the MCP server in the OpenCode configuration (a key
+other than `scopegrain`) invalidates the prefixed deny rules.
 
-The closed 30-action list is checked against the MCP server annotations and
-the effective table by `tests/security-wave-readonly-mcp.test.mjs`; a new
-write tool without a rule, or a wildcard/malformed entry in `readOnlyMcpDeny`,
-fails the test or rendering (`POLICY_MALFORMED`). The effective denial of the
-expanded list was verified only at contract/static level: it was **not
-revalidated in a live `opencode v2.6.7`/`v2.7.0` session**, and third-party
-permission behavior stays outside scope. A real child session launched as
-`scopegrain-reviewer` on 2026-11-23 (before this list) measured the concrete
-effect: the `edit` and `shell` tools **do not exist** in the child context
-(they do not ask for approval, they are unavailable) and the loader denies
-`fs`, `node:fs`, `node:child_process`, `path` and `os`. Neither `todowrite`
-nor the subagent tool appeared. What remained available is `read`, `glob`,
-`grep`, `webfetch`, `websearch`, `skill`, `question` and the MCP catalog.
-The read-only posture holds for disk, shell and Scopegrain MCP writes; it is
-not a read-only sandbox over third-party MCP or network.
+The closed 30-action list is checked by
+`tests/security-wave-readonly-mcp.test.mjs` against the MCP server
+annotations (prefixing each WRITE tool name with `scopegrain_`) and against
+the effective table; a new write tool without a rule, or a wildcard/malformed
+entry in `readOnlyMcpDeny`, fails the test or rendering (`POLICY_MALFORMED`).
+Effective denial was checked live on 2026-12-31 with `opencode v2.7.0`
+(Windows, disposable fixture, free model): with the prefixed rules, the
+`scopegrain-reviewer` agent's Code Mode toolset exposes no mutating tools and
+exposes the read-only ones; with the previous unprefixed rules the real action
+`scopegrain_scopegrain_note_create` matched nothing and the mutating tool
+stayed available. Third-party and network permission behavior stays outside
+scope. A real child session launched as `scopegrain-reviewer` on 2026-11-23
+(before this list) measured the concrete effect: the `edit` and `shell` tools
+**do not exist** in the child context (they do not ask for approval, they are
+unavailable) and the loader denies `fs`, `node:fs`, `node:child_process`,
+`path` and `os`. Neither `todowrite` nor the subagent tool appeared. What
+remained available is `read`, `glob`, `grep`, `webfetch`, `websearch`,
+`skill`, `question` and the MCP catalog. The read-only posture holds for disk,
+shell and Scopegrain MCP writes; it is not a read-only sandbox over
+third-party MCP or network.
 
 ### Cross-host skill discovery
 
@@ -927,11 +947,14 @@ are not host acceptance.
 For the three hosts with a documented hook surface and a validated adapter
 pilot, consented activation can install a bounded pre-edit gate. Live
 evidence for the hook itself is limited: the OpenCode pilot is `opencode
-v2.3.2` on Windows (2026-11-23) and the 2026-12-29 revalidation with `opencode
+v2.3.2` on Windows (2026-11-23); the 2026-12-29 revalidation with `opencode
 v2.6.7` on VantaDB validated merged configuration, agents, MCP and tool
-invocation, **not** the plugin API (`permission.evaluate` / `execute.before`),
-the mutability of `event` or the behavior when `setup()` throws. Devin and
-Antigravity still need a live enforcement pilot:
+invocation; and on 2026-12-31 a live check with `opencode v2.7.0` (Windows,
+disposable fixture, free model) validated real `permission.evaluate` for
+edit/shell, `event.effect`/`event.message` mutability, `tool.execute.before`
+and `session.hook("context")`. The same check observed that a plugin whose
+`setup()` throws is left unloaded while the session continues (plugin-startup
+fail-open). Devin and Antigravity still need a live enforcement pilot:
 
 | Host | Installed file | Mechanism |
 | --- | --- | --- |
@@ -1006,10 +1029,17 @@ in that project) proved merged configuration, `scopegrain-*` agents,
 connected MCP and live `scopegrain_status`/`scopegrain_skills_status` calls,
 but not hook registration, `event` mutability or that the host blocks when
 `setup()` throws. Treat the stability of hook names and event fields as a
-host surface not guaranteed by any source cited here: if a host build exposes
-neither surface, the plugin fails at registration instead of degrading
-to running without a gate. A live hook smoke on `v2.6.7`/`v2.7.0` and off
-Windows remains pending.
+host surface not guaranteed by any source cited here. In `opencode v2.7.0`
+observed on 2026-12-31 (`docs/internal/opencode-host-harden-validation.md`):
+when a plugin throws during `setup()`, the host logs `WARN failed to load
+plugin`, skips it and the session continues (plugin-startup fail-open); it is
+not a hard block. The fail-closed guarantee therefore applies to the bridge
+once the plugin is loaded (any unexpected decision or error denies), and the
+operator must verify the installed state (`doctor`, `opencode-gate`) and that
+the plugin loads in their build. Real `permission.evaluate`,
+`tool.execute.before` and `session.hook("context")` hooks were observed on
+`v2.7.0` with effective event mutation; `v2.6.7` and off Windows remain
+pending.
 
 ### Tool-risk hold (opt-in)
 
@@ -1019,16 +1049,19 @@ The tool-risk hold (task 370) is enabled only explicitly, for OpenCode:
   minRisk: 'medium'|'high'|'critical' } })`, `renderGateArtifacts(...,
   toolRisk)` and `buildActivation/prepareActivation/applyActivation(...,
   toolRisk)`.
+- Through the CLI: `--min-risk medium|high|critical` on `host gate` and
+  `host activate` (preview and `--apply`). The explicit flag maps to
+  `toolRisk: { minRisk }`, wins over the project file, and an invalid value
+  fails closed with `INVALID_ARGS` before planning writes.
 - From the project: a `.scopegrain/policy/tool-risk.json` file with closed
   shape `{"schemaVersion":1,"minRisk":"medium|high|critical"}`. `host gate`
-  and `host activate` read it without a CLI change; an absent file leaves the
-  hold disabled (`RISK_MIN_RISK = null`), a malformed file fails closed
-  (`POLICY_MALFORMED`) and an explicit `toolRisk: null` disables it even
-  when the file opts in. This slice does not expose a `--min-risk` CLI flag
-  (separately owned layer); the project file is the control reachable from
-  `host gate`/`host activate`. The installed bridge reflects
-  `RISK_MIN_RISK` and byte parity with `host gate` is tested in
-  `tests/security-wave-tool-risk.test.mjs`.
+  and `host activate` read it when `--min-risk` is absent; an absent file
+  leaves the hold disabled (`RISK_MIN_RISK = null`), a malformed file fails
+  closed (`POLICY_MALFORMED`) and an explicit `toolRisk: null` disables it
+  even when the file opts in. The installed bridge reflects `RISK_MIN_RISK`
+  and byte parity with `host gate` is tested in
+  `tests/security-wave-tool-risk.test.mjs`, including the `--min-risk` ->
+  installed bridge wiring.
 
 The hold is opt-in hardening: at medium/high it holds as `ask`, at critical
 it denies, it records in `<paths.state>/gate-holds.jsonl` and release needs a

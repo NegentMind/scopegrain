@@ -1640,8 +1640,15 @@ exponen `actionHooks` + `gate`.
 
 ```text
 scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
-scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]
+scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh] [--min-risk medium|high|critical]
 ```
+
+`host gate` y `host activate` aceptan `--min-risk medium|high|critical` para
+el hold opt-in de riesgo de herramienta (tarea 370): el bridge instalado
+refleja ese `minRisk` y el flag explicito manda sobre
+`.scopegrain/policy/tool-risk.json` (ver [Formatos nativos](native-hosts.md)).
+Un valor fuera de ese conjunto falla con `INVALID_ARGS` antes de planificar
+escrituras.
 
 `task gate` es el endpoint de decision que un hook de host puede llamar
 antes de una accion: evalua el chequeo completo (estado + metodologia +

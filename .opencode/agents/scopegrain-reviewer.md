@@ -12,94 +12,94 @@ permissions:
   - action: subagent
     resource: "*"
     effect: deny
-  - action: scopegrain_approval_answer
+  - action: scopegrain_scopegrain_approval_answer
     resource: "*"
     effect: deny
-  - action: scopegrain_approval_create
+  - action: scopegrain_scopegrain_approval_create
     resource: "*"
     effect: deny
-  - action: scopegrain_checklist_create
+  - action: scopegrain_scopegrain_checklist_create
     resource: "*"
     effect: deny
-  - action: scopegrain_checklist_mark
+  - action: scopegrain_scopegrain_checklist_mark
     resource: "*"
     effect: deny
-  - action: scopegrain_design_create
+  - action: scopegrain_scopegrain_design_create
     resource: "*"
     effect: deny
-  - action: scopegrain_goal_create
+  - action: scopegrain_scopegrain_goal_create
     resource: "*"
     effect: deny
-  - action: scopegrain_goal_transition
+  - action: scopegrain_scopegrain_goal_transition
     resource: "*"
     effect: deny
-  - action: scopegrain_goal_update
+  - action: scopegrain_scopegrain_goal_update
     resource: "*"
     effect: deny
-  - action: scopegrain_memory_add
+  - action: scopegrain_scopegrain_memory_add
     resource: "*"
     effect: deny
-  - action: scopegrain_migration_apply
+  - action: scopegrain_scopegrain_migration_apply
     resource: "*"
     effect: deny
-  - action: scopegrain_migration_create
+  - action: scopegrain_scopegrain_migration_create
     resource: "*"
     effect: deny
-  - action: scopegrain_next_task
+  - action: scopegrain_scopegrain_next_task
     resource: "*"
     effect: deny
-  - action: scopegrain_note_create
+  - action: scopegrain_scopegrain_note_create
     resource: "*"
     effect: deny
-  - action: scopegrain_outcome_create
+  - action: scopegrain_scopegrain_outcome_create
     resource: "*"
     effect: deny
-  - action: scopegrain_plan_update
+  - action: scopegrain_scopegrain_plan_update
     resource: "*"
     effect: deny
-  - action: scopegrain_specification_create
+  - action: scopegrain_scopegrain_specification_create
     resource: "*"
     effect: deny
-  - action: scopegrain_task_authorize
+  - action: scopegrain_scopegrain_task_authorize
     resource: "*"
     effect: deny
-  - action: scopegrain_task_create
+  - action: scopegrain_scopegrain_task_create
     resource: "*"
     effect: deny
-  - action: scopegrain_task_disposition
+  - action: scopegrain_scopegrain_task_disposition
     resource: "*"
     effect: deny
-  - action: scopegrain_task_link
+  - action: scopegrain_scopegrain_task_link
     resource: "*"
     effect: deny
-  - action: scopegrain_task_meta
+  - action: scopegrain_scopegrain_task_meta
     resource: "*"
     effect: deny
-  - action: scopegrain_task_reassess
+  - action: scopegrain_scopegrain_task_reassess
     resource: "*"
     effect: deny
-  - action: scopegrain_task_repair
+  - action: scopegrain_scopegrain_task_repair
     resource: "*"
     effect: deny
-  - action: scopegrain_task_transition
+  - action: scopegrain_scopegrain_task_transition
     resource: "*"
     effect: deny
-  - action: scopegrain_task_unlink
+  - action: scopegrain_scopegrain_task_unlink
     resource: "*"
     effect: deny
-  - action: scopegrain_tools_register
+  - action: scopegrain_scopegrain_tools_register
     resource: "*"
     effect: deny
-  - action: scopegrain_tools_remove
+  - action: scopegrain_scopegrain_tools_remove
     resource: "*"
     effect: deny
-  - action: scopegrain_verify_add
+  - action: scopegrain_scopegrain_verify_add
     resource: "*"
     effect: deny
-  - action: scopegrain_verify_approve
+  - action: scopegrain_scopegrain_verify_approve
     resource: "*"
     effect: deny
-  - action: scopegrain_verify_run
+  - action: scopegrain_scopegrain_verify_run
     resource: "*"
     effect: deny
 metadata:

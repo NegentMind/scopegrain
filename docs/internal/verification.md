@@ -96,6 +96,30 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   386 shadowed, 0 invalid). Evidencia en el proyecto VantaDB
   `.scopegrain/evidence/opencode-validation-2026-12-29.md`.
 
+### Endurecimiento del host OpenCode (2026-12-31)
+
+- **Prueba viva `opencode v2.7.0` (Windows, fixtures desechables, modelo gratuito):**
+  detalle y limites en
+  [opencode-host-harden-validation.md](opencode-host-harden-validation.md).
+  Observado: `permission.evaluate` real para edit/shell, mutacion de
+  `event.effect`/`event.message` con denegacion efectiva, `tool.execute.before`,
+  `session.hook("context")` con `system` mutable; `--min-risk high` llego al
+  bridge instalado (`RISK_MIN_RISK = "high"`) y el gate real permitio un write
+  dentro de `src` y denego uno fuera de scope; el agente `scopegrain-reviewer`
+  expuso 49 tools MCP de solo lectura y 0 de las 30 mutantes con las reglas
+  prefijadas `scopegrain_scopegrain_*` (las reglas sin prefijo no coincidian
+  con la accion real `scopegrain_scopegrain_note_create`); un `setup()` que
+  lanza deja el plugin sin cargar (`WARN failed to load plugin`) y la sesion
+  continua (fail-open del arranque de plugin).
+- **Tests deterministas:** `tests/security-wave-tool-risk.test.mjs` (CLI
+  `--min-risk` -> bridge instalado, precedencia y `INVALID_ARGS`),
+  `tests/security-wave-readonly-mcp.test.mjs` (acciones prefijadas contra
+  anotaciones WRITE, perfil normal sin denies), `tests/opencode-host-harden.test.mjs`
+  (guardas de claims ES/EN y superficie CLI) y el resto de la suite focalizada
+  de host OpenCode. `npm run lint:core`, `npm run typecheck:core`,
+  `node scripts/generate-docs.mjs --check` y `node scripts/check-doc-claims.mjs`
+  en verde.
+
 ### Presupuesto de contexto, compresion y aislamiento de memoria (2026-12-31)
 
 - **Porciones offline de `3fde81a8` y `9e465b01` (VantaDB fuera de alcance):**

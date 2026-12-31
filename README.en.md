@@ -332,7 +332,7 @@ hosts (15) are experimental legacy with no commitment. See the
 
 | Host/surface | Status | Evidence and limit |
 |---|---|---|
-| OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB; local smoke 2026-12-31 with `opencode v2.7.0` without network/model (config, read-only agents, MCP, `find_tool`) |
+| OpenCode V2 | `supported` (primary) | Real self-run session 2026-11-23 (`opencode v2.3.2`); revalidated 2026-12-29 against `opencode v2.6.7` on VantaDB; local smoke 2026-12-31 with `opencode v2.7.0` without network/model (config, read-only agents, MCP, `find_tool`); live check 2026-12-31 with `opencode v2.7.0` and a free model (hooks, mutable event, 30 effective MCP denies; throwing `setup()` leaves the plugin unloaded) |
 | `generic` MCP scaffold | `experimental` (minimal optional) | Local scaffold only; no validated binary |
 | Devin Local/CLI | `legacy` | Real self-run session 2026-11-17; no maintenance promised; Devin Cloud is not equivalent |
 | Antigravity App/CLI | `legacy` | Real self-run session 2026-11-19; no maintenance promised |
@@ -386,7 +386,15 @@ Self-run native pilots: Devin Local (2026-11-17), Antigravity App/CLI
 (VantaDB): merged root + `.opencode/opencode.jsonc` config, resolved
 `scopegrain-*` and `vanta-*` agents, connected `scopegrain` MCP, and a live
 `scopegrain_status` invocation from `opencode run` with the
-`scopegrain-reviewer` agent. All other host integrations remain experimental
+`scopegrain-reviewer` agent. On 2026-12-31 a bounded live check with
+`opencode v2.7.0` and a free model in disposable fixtures (Windows) was
+recorded: real `permission.evaluate`, `event.effect` mutability,
+`tool.execute.before`, `session.hook("context")`, `--min-risk` reflected in
+the installed bridge, effective denial of the 30 mutating MCP tools in the
+read-only agent, and that a throwing `setup()` leaves the plugin unloaded
+without blocking the session
+([internal validation](docs/internal/en/opencode-host-harden-validation.md)).
+All other host integrations remain experimental
 legacy with no promised support (OpenCode is the primary supported host;
 `generic` is the optional minimal adapter). The tests do not validate every
 host or a real execution of the declared work.

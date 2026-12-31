@@ -410,10 +410,22 @@ export async function cmdHelper(sub, flags) {
   throw err('INVALID_ARGS', `unknown helper subcommand '${sub}'`);
 }
 
+function parseMinRiskFlag(flags) {
+  if (!Object.hasOwn(flags, '--min-risk')) return undefined;
+  const raw = flags['--min-risk'];
+  if (!['medium', 'high', 'critical'].includes(raw)) {
+    throw err('INVALID_ARGS',
+      `--min-risk must be medium|high|critical; got '${raw}'`);
+  }
+  return { minRisk: raw };
+}
+
 export async function cmdHost(sub, flags) {
   if (sub === 'gate') {
     const { gateProposal } = await import('../hosts/gate-proposal.mjs');
     const options = { host: requireFlag(flags, '--host') };
+    const minRisk = parseMinRiskFlag(flags);
+    if (minRisk) options.toolRisk = minRisk;
     if (Object.hasOwn(flags, '--shell')) {
       const shell = flags['--shell'];
       if (!['cmd', 'posix', 'powershell', 'pwsh'].includes(shell)) {
@@ -447,6 +459,8 @@ export async function cmdHost(sub, flags) {
   if (Object.hasOwn(flags, '--surface')) options.surface = flags['--surface'];
   if (Object.hasOwn(flags, '--entry')) options.select = flags['--entry'];
   if (flags['--gate-only']) options.gateOnly = true;
+  const minRisk = parseMinRiskFlag(flags);
+  if (minRisk) options.toolRisk = minRisk;
   const ctx = lifecycleCtx(flags);
   return flags['--apply']
     ? applyActivation(ctx, options) : prepareActivation(ctx, options);

@@ -1631,8 +1631,14 @@ Matching entries are traced on `packet.actionHooks.applied` and
 
 ```text
 scopegrain task gate --project PATH ID|SLUG|- ACTION [--path PATH] [--host HOST]
-scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh]
+scopegrain host gate --project PATH --host NAME [--shell cmd|posix|powershell|pwsh] [--min-risk medium|high|critical]
 ```
+
+`host gate` and `host activate` accept `--min-risk medium|high|critical` for
+the opt-in tool-risk hold (task 370): the installed bridge reflects that
+`minRisk` and the explicit flag wins over
+`.scopegrain/policy/tool-risk.json` (see [Native host projections](native-hosts.md)).
+A value outside that set fails with `INVALID_ARGS` before planning writes.
 
 `task gate` is the decision endpoint a host hook can call before an
 action: it runs the full check (state + methodology + `preAction`) and
