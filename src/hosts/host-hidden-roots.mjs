@@ -181,8 +181,9 @@ export const HOST_HIDDEN_ROOT_VERDICTS = Object.freeze([
   row('.qoder-plugin', 2, 'renderer', {
     adapters: ['587'],
     reason: 'Qoder plugin manifest and README. No SG host today; 587 ' +
-      'renders the native Qoder plugin (hooks/MCP limited by 583/604-607) ' +
-      'and never a second registry.',
+      'rendered a native Qoder plugin proposal, retired in ADR 0013 ' +
+      'phase 2 (no renderer remains). Classification/fixture kept for ' +
+      'historical census reconciliation; never a second registry.',
   }),
   row('.qwen', 1, 'renderer', {
     adapters: ['593'],

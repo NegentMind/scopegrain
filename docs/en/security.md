@@ -284,12 +284,14 @@ the code and pinned by `tests/airgap.test.mjs`.
 - The local core (tasks, plans, journal, `doctor`, `context`,
   structure, metrics, local memory and the other record verbs) opens
   no outbound connections: category (a), **no egress in normal
-  execution**. `src/` contains exactly two outbound call sites, both
+  execution**. `src/` contains exactly one outbound call site,
   explicit: the VantaDB downloader (`https.get` in
   `src/integrations/vantadb-runtime.mjs`, used only by
-  `vantadb setup --apply` on a cache miss) and the Devin library
-  helper (`fetchImpl` in `src/telemetry/devin.mjs`, with no CLI/MCP/
-  viewer caller today). There is no WebSocket, `net.connect`,
+  `vantadb setup --apply` on a cache miss). The former Devin library
+  helper (`src/telemetry/devin.mjs`) was retired in phase 2 of
+  ADR 0013; declared session-consumption aggregation now lives in
+  `src/telemetry/sessions.mjs` and is purely local, with no network
+  and no credentials. There is no WebSocket, `net.connect`,
   `dns.lookup` or `http.request` client in `src/`; no external
   telemetry and no update checks either: derived telemetry is folded
   locally (task 427) and the pilot export is a local file written
@@ -320,7 +322,7 @@ the code and pinned by `tests/airgap.test.mjs`.
 | `vantadb status` (without `--probe`) | Yes | Reads the local config and journal; spawns nothing. |
 | `vantadb get/search/list/recall/context/sync/...` verbs with an enrolled backend | Scopegrain opens no socket | They spawn the enrolled local binary over stdio (`--mcp`); whether that binary uses the network is the external binary's guarantee (digest-pinned), outside this matrix — avoid them if the VPC requires zero external processes. |
 | `vantadb setup --apply` without `--binary` and without a cached binary | **No** | Downloads over HTTPS from GitHub releases (host allowlist + sha256). In a VPC: pre-provision with `--binary` or seed the cache outside before closing the network. |
-| Devin helper `getSessionConsumption` (library only, no caller today) | **No if wired up with credentials** | It would `fetch` `api.devin.ai`; without `DEVIN_API_KEY` it resolves `unavailable/no_credentials` without calling. In a VPC: do not wire it up or export the key. |
+| Devin helper `getSessionConsumption` | **Retired** | Removed in phase 2 of ADR 0013 together with `src/telemetry/devin.mjs`; no outbound telemetry call remains in `src/`. |
 | `dist` with an `https://` `source.uri` or catalog | No-op with a clear error | Fails locally with `REMOTE_CATALOG_UNSUPPORTED` (and `PIN_REQUIRED` without a sha256): it never attempts a download. Use `file://`. |
 | `host activate`/`host gate`, `verify run`, `worktree` | Local, except what the operator approves | They write local files / run git or the approved argv; if that argv uses the network, that is the approved command's responsibility, not the core's. `update` re-projects local files, with no package registry. |
 
@@ -341,8 +343,7 @@ the code and pinned by `tests/airgap.test.mjs`.
    representative suite: `node --test tests/airgap.test.mjs` requires
    zero outbound calls across `doctor`, `task list`, `context
    --no-vantadb` and `journal verify`, zero fetch for a remote
-   catalog, zero fetch for a cached VantaDB setup, and silence
-   without credentials from the Devin helper. The full suite
+   catalog and zero fetch for a cached VantaDB setup. The full suite
    (`npm test`) must pass the same way in an egress-free VPC.
 
 ## Federated identity (OIDC/OAuth): consumed, never issued

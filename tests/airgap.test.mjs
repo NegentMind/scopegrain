@@ -20,7 +20,6 @@ import {
   DEFAULT_VANTADB_VERSION, ensureVantaDBBinary, releaseAsset,
   resolveDownloadTarget,
 } from '../src/integrations/vantadb-runtime.mjs';
-import { getSessionConsumption } from '../src/telemetry/devin.mjs';
 import {
   bootstrappedMiniCtx, cleanup, fakeIO, makeTempDir,
 } from './helpers.mjs';
@@ -76,19 +75,18 @@ function blockOutbound() {
   };
 }
 
-test('static inventory: exactly two outbound call sites exist in src/', () => {
+test('static inventory: exactly one outbound call site exists in src/', () => {
   const outbound = /(?:^|[^\w.])fetch\s*\(|fetchImpl\s*\(|https\.get\s*\(|https\.request\s*\(|http\.request\s*\(|net\.connect\s*\(|new WebSocket\s*\(|dns\.(?:lookup|resolve)\s*\(/;
   const hits = srcFiles().filter((rel) => {
     const text = fs.readFileSync(path.join(SRC, rel), 'utf8');
     return outbound.test(text);
   });
-  // (b) explicit paths only: the VantaDB release downloader (used solely
-  // by `vantadb setup --apply` on a cache miss) and the opt-in Devin
-  // library helper (no CLI/MCP/view caller). Everything else in the core
-  // is category (a): no outbound attempt by construction.
+  // Explicit path only: the VantaDB release downloader (used solely by
+  // `vantadb setup --apply` on a cache miss). The Devin library helper was
+  // retired with the legacy hosts in phase 2 (ADR 0013). Everything else
+  // in the core is category (a): no outbound attempt by construction.
   assert.deepEqual(hits, [
     'integrations/vantadb-runtime.mjs',
-    'telemetry/devin.mjs',
   ]);
 });
 
@@ -197,18 +195,6 @@ test('vantadb setup cache hit and redirect guard need no network', async () => {
   }
 });
 
-test('devin library helper stays silent without credentials', async () => {
-  const net = blockOutbound();
-  try {
-    const r = await getSessionConsumption({ sessionId: 's1', env: {} });
-    assert.equal(r.posture, 'unavailable');
-    assert.equal(r.reason, 'no_credentials');
-    assert.deepEqual(net.calls, []);
-  } finally {
-    net.restore();
-  }
-});
-
 test('security.md ES/EN publish the air-gap matrix and offline install', () => {
   const es = fs.readFileSync(path.join(ROOT, 'docs/security.md'), 'utf8');
   const en = fs.readFileSync(path.join(ROOT, 'docs/en/security.md'), 'utf8');
@@ -219,7 +205,7 @@ test('security.md ES/EN publish the air-gap matrix and offline install', () => {
     assert.ok(text.includes(heading), `${label}: missing air-gap section`);
     for (const needle of [
       'journal verify', 'doctor',
-      'vantadb setup', 'api.devin.ai', 'REMOTE_CATALOG_UNSUPPORTED',
+      'vantadb setup', 'REMOTE_CATALOG_UNSUPPORTED',
       '127.0.0.1', 'network: ask', 'tarball',
     ]) {
       assert.ok(text.includes(needle), `${label}: matrix/doc missing ${needle}`);

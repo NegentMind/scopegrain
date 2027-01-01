@@ -51,6 +51,37 @@ one machine and one project); no Linux or macOS evidence is recorded. The
 recorded; no parity or support is claimed for Linux/macOS, and hook/permission
 behavior on those platforms remains pending live evidence.
 
+## Phase 2: retirement of non-shared legacy code (2026-12-31)
+
+ADR 0013 phase 2 retired the legacy-host modules and tests that sustain
+neither OpenCode nor `generic`:
+
+- Removed modules: `src/hosts/qoder.mjs` and `src/adapters/qoder.mjs`
+  (Qoder plugin renderer, never an admitted host); `src/hosts/claude-ecc.mjs`
+  (extra Claude Code ECC projection); `src/hosts/codex.mjs` and
+  `src/adapters/codex.mjs` (Codex ECC marketplace plugin); the Cursor ECC
+  block in `src/hosts/native.mjs` (`CURSOR_ECC_NEVER_DESTINATIONS`,
+  `CURSOR_LOADING_VARIABILITY`, `cursorEccHookAdapter`,
+  `cursorEccInstructions`); and `src/telemetry/devin.mjs` (legacy Devin
+  HTTP helper). Declared session-consumption aggregation moved to
+  `src/telemetry/sessions.mjs`, purely local with no network.
+- Removed tests: `tests/host-qoder-plugin.test.mjs`,
+  `tests/fixtures/qoder-cli.mjs`, `tests/host-claude-ecc-585.test.mjs`,
+  `tests/host-codex-ecc-586.test.mjs`, `tests/host-cursor-ecc.test.mjs` and
+  `tests/telemetry-devin.test.mjs`.
+- Retained as frozen compatibility: the shared engine
+  (`native.mjs`, `render.mjs`, `activation.mjs`, `gate-proposal.mjs`),
+  `minimal-profile.mjs`, legacy host policy tables and projections,
+  `host-hidden-roots.mjs` (classification), `mcp-proposals.mjs`,
+  `home.mjs`, `host-text.mjs`, `host-manifest.mjs` and `parity.mjs`.
+  OpenCode keeps its ECC map (task 588); mounted ECC skills, commands and
+  agents still flow through the generic resource loop for any host. The
+  retired extra blocks are promised on no legacy host.
+- No `policy/*` changes: the phase-1 `supportedTierHosts: ["opencode"]`
+  matrix and the adapter, variant and ECC-matrix contracts remain the source
+  of truth; legacy rows stay so compatible activation and historical snapshots
+  do not break.
+
 ## Status
 
 Documented formats and local fixture tests are not native validation.
@@ -289,69 +320,6 @@ under the project, create-only and without global writes — like any
 other host. No pilot: there is no certification that any binary
 discovers or enforces these roots.
 
-## Qoder: Plugin Renderer Without an Admitted Host (experimental)
-
-Qoder is not a Scopegrain host today: it is absent from `KNOWN_HOSTS` and
-has no block in `policy/native-adapters.json`, so `host activate` cannot
-select it. What exists is a proposal renderer, `src/hosts/qoder.mjs`
-(re-exported in `src/adapters/qoder.mjs`), which produces a reviewable
-native plugin for CLI and IDE under
-`.scopegrain/integrations/native/qoder/`. Admitting `qoder` as a host is
-the owner's decision (literal question at the end of this section).
-
-- **Root.** `.qoder-plugin` is the manifest root (reconciled host-hidden
-  root table). Manifest pointers resolve against the bundle root, not
-  against `.qoder-plugin/`: the ECC evidence is its own manifest, which
-  declares `./hooks/qoder-hooks.json` while its hooks live at the
-  repository root. For a Scopegrain project the bundle root would be the
-  project root, which is why the projection declares no `skills`,
-  `commands`, `agents` or `mcpServers`.
-- **`SessionStart` hook in exec form.** `command` is the Node executable
-  and `args` is a literal array: no shell, no `${...}` expansion, no stdin
-  read and no network. The command loads the context packet (`context`,
-  read-only) with `--compact`, `--no-vantadb` and a bounded `--timeout`.
-  There is no permission decision and no tool interception: this is
-  context loading, not a gate. The matcher
-  `startup|resume|clear|compact|new` is ECC-observed usage, not
-  independently verified.
-- **Declared limited scope.** Only ECC's reviewed `SessionStart` is
-  projected. The Claude hook profile is not ported: no blocking
-  `PreToolUse`, no `PostToolUse`, no asynchronous `Stop`/`SubagentStop`
-  jobs, no Claude-specific matchers or tool vocabulary, and no ECC hook
-  profiles with their consent runtime. The failure policy is unasserted:
-  the exit code is passed through, but how Qoder treats a failing
-  `SessionStart` (warn or block) is not verified.
-- **`chrome-devtools` MCP pinned, never wired.** The launch comes from the
-  external inventory (task 583) and must be an exact pin
-  (`chrome-devtools-mcp@1.10.1`); without an exact pin the render fails.
-  It stays a review document with `enabled: false`, `autoEnable: false`
-  and `activation: manual-review-only`, with no pointer from the
-  manifest: Qoder documents no per-server switch, so wiring it would
-  enable it at install time and `npx` would download it on first use
-  (network).
-- **CLI and IDE.** One projection serves both surfaces; the IDE installs
-  the same bundle as a ZIP (per ECC's README), so no surface selector is
-  emitted.
-- **Pilot.** Tier `experimental`: no real Qoder CLI/IDE session has
-  validated the projection. The repository tests model only the
-  structural contract of `qoder plugins validate/install/list` with a
-  fixture CLI (`tests/fixtures/qoder-cli.mjs`, which is NOT Qoder) in
-  temporary directories; that is not host acceptance. A real pilot
-  follows this guide's seven-step procedure and remains queued for the
-  owner.
-
-Owner decision pending (recorded, not adjudicated):
-
-> Do we admit qoder as a host in `KNOWN_HOSTS` with `.qoder-plugin` as the
-> canonical project-local root (hooks and proposed MCP only), or do we wait
-> for a verified specification of its skills/commands/agents roots before
-> projecting content?
-
-Closed options: `admit-hooks-only` (recommended), `wait-for-spec`,
-`full-plugin`. The recommendation is to admit hooks only while no verified
-specification exists: projecting skills would require writing the project
-root, which the harness never occupies with host content.
-
 ## Permissions And Models
 
 Selected read-only roles receive host-specific restrictions:
@@ -468,9 +436,9 @@ sessions (`scopegrain-reviewer` and `scopegrain-lead`, Code Mode) invoked
 `scopegrain_status` and `scopegrain_skills_status`. Full evidence lives in
 that VantaDB project's `.scopegrain/evidence/opencode-validation-2026-12-29.md`
 (Git-ignored) and is summarized in `docs/internal/verification.md`. Limits: self-run,
-Windows, single project; the `v2.6.7` revalidation alone does not prove
-hook/plugin registration, `event` mutability, behaviour when `setup()`
-throws, or live denial of `readOnlyMcpDeny`. The `v2.7.0` local smoke without
+Windows, single project; hook/plugin registration, `event` mutability,
+behaviour when `setup()` throws and live denial of `readOnlyMcpDeny` were
+not revalidated on `v2.6.7`. The `v2.7.0` local smoke without
 network/model through `scripts/opencode-smoke.mjs` (below) covers config,
 read-only agents, MCP and `find_tool`. On 2026-12-31 a live check with
 `opencode v2.7.0` and a free model in disposable fixtures was also recorded
@@ -898,64 +866,6 @@ generated proposal: `host activate` keeps classifying it `conflict` and
 doctor's `host-fragments` check lists it as divergent. That is expected,
 not a regression — do not rerun `--apply` for that host without reviewing
 the destination.
-
-### ECC content on Cursor (experimental)
-
-When ECC content is mounted through the converter's bundle id
-(`ecc-integration`), the Cursor adapter also projects it locally: ECC agents
-and skills through the normal `.cursor/agents/` and `.cursor/skills/` bridges
-(ids stay `scopegrain-ecc-<raw>`), and each ECC rule as an agent-requested
-`.cursor/rules/<name>.mdc` (`alwaysApply: false`). It also generates a
-declarative hook descriptor (`hooks-adapter.json`) that maps ECC's Cursor hook
-events without copying a single command: `.cursor/hooks.json` is never
-written, and Cursor exposes no pre-edit event, so no Cursor event is wired to
-the edit-class gate. Cursor's loading behavior varies by build and none is
-verified against a live build here, so the host stays `experimental` until a
-native pilot exists. The root `AGENTS.md` stays at the project root: the
-adapter never installs `AGENTS.md` inside `.cursor`.
-
-### ECC content on Claude Code (experimental, task 585)
-
-When ECC content is mounted (single `ecc-integration` bundle or per-domain
-`ecc-<kind>`/`ecc-<kind>-N` packs, 568/569), the Claude adapter projects
-the `ecc@ecc` plugin as equivalent native Scopegrain fragments, never as the
-plugin: ECC skills, agents and commands through the normal `.claude/skills/`
-and `.claude/agents/` bridges (ids `scopegrain-ecc-<raw>`; commands in skill
-form with `disable-model-invocation`), and each ECC rule — only through a
-rule-bearing route (the separate `ecc-rule` pack, or rules in the single
-bundle) — as a description-matched skill bridge
-under `.claude/skills/` (no Claude rules directory is documented in this
-repository: such a rule is NOT always-on memory). It also generates a
-projection descriptor (`claude-ecc-projection.json`) and a declarative hook
-adapter (`hooks-adapter.json`) mapping the 8 Claude events of the 604 matrix
-(28 ECC command hooks) without copying a single command: the plugin
-`hooks.json` is never duplicated (prohibited in 606), and the only executable
-gate remains the separate 606 manual proposal (`host gate --host claude`,
-merged by hand into `.claude/settings.json`).
-
-Stacking this installation with the `ecc@ecc` plugin enabled — or with a
-full manual ECC install — is prohibited: it would duplicate ids and hooks
-(562 §5). The guided `configure-ecc` flow (step 1: the owner confirms the
-plugin is not enabled; the harness never edits user-global configuration under
-`~/.claude`; step 2: dry-run `scopegrain update` (no `--apply`) reports any
-preexisting `ecc.install.v1` state read-only via the `eccLifecycleReport`
-warnings — `doctor` does not diagnose it) precedes the usual
-`host activate --host claude`, and a renderer
-guard fails closed if a proposal ever claims a `.claude-plugin/` path or a
-copy of the ECC `hooks.json`.
-
-Honest tier: Claude stays `experimental`, declared as such in the descriptor
-and the generated instructions. No real-session pilot exists: the 585
-implementation runtime had no `claude` binary on PATH (`claude --version`: not
-found), so there is no pilot evidence to quote and none is fabricated. The
-declared minimum version is a capability floor (discovery of
-`.claude/skills/<name>/SKILL.md` skills and `.claude/agents/<name>.md`
-subagents, `/scopegrain-*` invocation), not a numeric version: no numeric
-floor is claimed until a live pilot records the literal `claude --version`
-output together with per-surface discovery/invocation evidence and the
-no-stacking confirmation (protocol in `CLAUDE_MINIMUM`,
-`src/hosts/claude-ecc.mjs`). The projection fixtures pin the contract; they
-are not host acceptance.
 
 ## Native Enforcement Hooks
 

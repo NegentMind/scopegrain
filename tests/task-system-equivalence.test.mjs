@@ -42,7 +42,7 @@ const MEMORY = ['lessons-decisions', 'sessions', 'verify-log'];
 const DOCS = [
   {
     lang: 'es',
-    file: ['docs', 'legacy-task-system-equivalence.md'],
+    file: ['docs', 'internal', 'legacy-task-system-equivalence.md'],
     headings: {
       states: '## Estados C0',
       templates: '## Plantillas por tipo',
@@ -57,7 +57,7 @@ const DOCS = [
   },
   {
     lang: 'en',
-    file: ['docs', 'en', 'legacy-task-system-equivalence.md'],
+    file: ['docs', 'internal', 'en', 'legacy-task-system-equivalence.md'],
     headings: {
       states: '## C0 states',
       templates: '## Per-type templates',

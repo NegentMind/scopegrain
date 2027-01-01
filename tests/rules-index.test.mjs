@@ -28,13 +28,13 @@ const aliasOf = (id) => manifest.aliases
   .find((a) => a.kind === 'rule' && a.id === id);
 const DOCS = [
   {
-    file: ['docs', 'legacy-rules-mapping.md'],
+    file: ['docs', 'internal', 'legacy-rules-mapping.md'],
     mapping: '## Tabla de mapeo',
     lazy: '## Carga lazy por consumidor',
     none: '(sin referencia directa)',
   },
   {
-    file: ['docs', 'en', 'legacy-rules-mapping.md'],
+    file: ['docs', 'internal', 'en', 'legacy-rules-mapping.md'],
     mapping: '## Mapping table',
     lazy: '## Lazy loading per consumer',
     none: '(no direct reference)',

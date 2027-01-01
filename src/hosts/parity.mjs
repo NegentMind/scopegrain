@@ -31,10 +31,14 @@ const SOURCE_BODY_HTML =
 export function fileSource(content) {
   const text = Buffer.isBuffer(content)
     ? content.toString('utf8') : String(content);
-  const head = text.slice(0, 2000);
-  const m = SOURCE_FM.exec(head);
+  // Frontmatter metadata can be long (e.g. OpenCode read-only agents carry
+  // the full readOnlyMcpDeny permission list before `metadata:`), so parse
+  // the complete leading fence instead of a fixed prefix. Body HTML stamps
+  // (Devin agents) remain bounded to the head after the fence.
+  const fence = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text);
+  const m = SOURCE_FM.exec(fence ? fence[0] : text.slice(0, 2000));
   if (m) return m[1];
-  const html = SOURCE_BODY_HTML.exec(head);
+  const html = SOURCE_BODY_HTML.exec(text.slice(0, 2000));
   return html ? html[1] : null;
 }
 

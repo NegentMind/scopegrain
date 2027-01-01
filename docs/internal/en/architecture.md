@@ -105,7 +105,7 @@ src/core/operations.mjs   Shared operation descriptors (CLI/MCP parity)
 src/core/active.mjs       Active-task pointer: SCOPEGRAIN_TASK env over state
 src/core/activity.mjs     Retroactive activity registration: worklog, never unclosable tasks
 src/core/worklog.mjs      Bounded JSONL logs (lessons/outcomes/progress/goals/activity) with rotation
-src/telemetry/devin.mjs   Devin ACU/token adapter with real/estimated/declared/unavailable postures
+src/telemetry/sessions.mjs Local session-consumption aggregate (declared/estimated/unavailable postures), no network
 src/core/converge.mjs     Typed findings spec/plan/tasks vs code + verdict
 src/core/checklists.mjs   Reviewer-owned CHK### checklists with CAS
 src/core/analyze.mjs      Cross-artifact coverage and drift analysis

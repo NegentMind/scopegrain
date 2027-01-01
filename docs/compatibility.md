@@ -14,6 +14,14 @@ la superficie estable tiene ventana; los hosts experimentales/legacy pueden
 cambiar o retirarse sin ella. La compatibilidad
 documental no certifica comportamiento equivalente entre productos.
 
+Fase 2 (2026-12-31) retiro los modulos y tests legacy exclusivos
+listados en [ADR 0013](adr/0013-opencode-only-host-scope.md) y en
+[proyecciones de hosts nativos](native-hosts.md): el renderer Qoder, las
+proyecciones ECC extra de Claude Code y Cursor, el plugin ECC de Codex y el
+helper HTTP de Devin (`src/telemetry/devin.mjs`, reemplazado por
+`src/telemetry/sessions.mjs` sin red). Las proyecciones legacy restantes
+siguen congeladas por compatibilidad; no hay soporte ni mantenimiento.
+
 ## Matriz por anfitrion
 
 La matriz siguiente resume el punto de entrada y la propuesta MCP de los
