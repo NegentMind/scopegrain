@@ -235,6 +235,9 @@ adoptarlo o de retirar conclusiones de él.
 - [Smoke UX real: viewer y TUI 2026-12-31](internal/ux-smoke-viewer-tui-2026-12-31.md) -
   checklist real de las 18 vistas del visor y arranque/render de la TUI con
   corpus copiado; defectos de planes archivados, CSP, Mapa y latencias.
+- [Smoke interactivo real de la TUI con plugins 2027-01-01](internal/tui-smoke-interactive-2027-01-01.md) -
+  sesion PTY real con OpenCode v2.7.0 y los 6 plugins activos: navegacion,
+  `/quota`, toast, sidebar/dashboard de Ensemble y defectos observados.
 - [Afirmaciones públicas: matriz claim → evidencia](internal/public-claims-evidence.md) —
   cada afirmación pública material del README/docs mapeada a evidencia en el
   repo o etiquetada como hipótesis/pendiente (697).

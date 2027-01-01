@@ -38,6 +38,7 @@ moved here without deleting content and with links updated.
 - [Verification](verification.md) — recorded local operational evidence.
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
 - [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.
+- [Real interactive TUI smoke with plugins 2027-01-01](tui-smoke-interactive-2027-01-01.md) - PTY session with OpenCode v2.7.0 and the 6 plugins: navigation, `/quota`, toast, Ensemble sidebar/dashboard and limits.
 - [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.
 - [Backlog triage](backlog-triage.md) — rule and triage buckets.
 - [Workflows and continuity](workflows.md) — project parameters and cross-session continuity.

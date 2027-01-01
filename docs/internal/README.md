@@ -37,6 +37,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Verificación](verification.md) — evidencia operativa local registrada.
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
 - [Smoke UX real: viewer y TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - checklist real de visor y TUI con corpus copiado; defectos observados.
+- [Smoke interactivo real de la TUI con plugins 2027-01-01](tui-smoke-interactive-2027-01-01.md) - sesion PTY con OpenCode v2.7.0 y los 6 plugins: navegacion, `/quota`, toast, sidebar/dashboard de Ensemble y limites.
 - [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
 - [Triaje del backlog](backlog-triage.md) — regla y cubos de triaje.
 - [Workflows y continuidad](workflows.md) — parámetros de proyecto y continuidad entre sesiones.
