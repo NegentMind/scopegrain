@@ -3,7 +3,7 @@ name: "scopegrain-backlog"
 description: "Compatibility alias: backlog"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "command/backlog"
 ---
 

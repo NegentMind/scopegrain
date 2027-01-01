@@ -31,15 +31,15 @@ session; see
 Requirement: Node.js 22 or later. The MCP server needs the dependencies
 declared in `package.json` (`npm install` in the origin).
 
-From npm (published release `0.3.0`):
+From npm (published release `0.3.1`):
 
 ```powershell
-npm install -g @negent-mind/scopegrain@0.3.0
+npm install -g @negent-mind/scopegrain@0.3.1
 scopegrain --version
 ```
 
 ```bash
-npm install -g @negent-mind/scopegrain@0.3.0
+npm install -g @negent-mind/scopegrain@0.3.1
 scopegrain --version
 ```
 
@@ -52,7 +52,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version   # expected: 0.3.0
+scopegrain --version   # expected: 0.3.1
 ```
 
 Without `npm link`, use `node .\bin\scopegrain.mjs` (Windows) or

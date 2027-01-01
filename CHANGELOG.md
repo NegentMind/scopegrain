@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.1] - 2027-01-01
+
+### Fixed
+
+- **MCP Registry namespace casing** - `server.json` name and `package.json` `mcpName` now use the exact GitHub organization namespace `io.github.NegentMind/scopegrain`, matching the MCP Registry namespace ownership check and the validated `2025-12-11` server schema (`packageArguments`/`runtimeHint`). No runtime behavior change.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "name": "scopegrain-viewer",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Read-only-by-default local viewer for Scopegrain stores with governed opt-in write editors and API PUT routes (viewer block G)",
   "scripts": {

@@ -104,7 +104,7 @@ permissions:
     effect: deny
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "agent/architect"
 ---
 

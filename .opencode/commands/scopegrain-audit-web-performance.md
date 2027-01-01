@@ -2,7 +2,7 @@
 description: "Assess an authorized web workload with reproducible performance evidence."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "command/audit-web-performance"
 ---
 

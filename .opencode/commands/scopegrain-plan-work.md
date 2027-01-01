@@ -2,7 +2,7 @@
 description: "Prepare a dependency graph for settled formal work without executing it."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "command/plan-work"
 ---
 

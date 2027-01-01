@@ -2,7 +2,7 @@
 description: "Prepare a recovery plan from observed state without applying it."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "command/plan-recovery"
 ---
 

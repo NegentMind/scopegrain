@@ -1,6 +1,6 @@
 # Scopegrain
 
-[![Version](https://img.shields.io/badge/version-0.3.0-1f6feb?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.1-1f6feb?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-2da44e?style=flat-square)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![OpenCode](https://img.shields.io/badge/host-OpenCode%20V2-6e56cf?style=flat-square)](docs/en/native-hosts.md)
@@ -150,17 +150,17 @@ Details: [Architecture](docs/internal/en/architecture.md),
 Requires **Node.js 22 or later**. The CLI uses native modules; the optional
 MCP server requires the dependencies declared in `package.json`.
 
-### From npm (0.3.0 release)
+### From npm (0.3.1 release)
 
 ```powershell
-npm install -g @negent-mind/scopegrain@0.3.0
+npm install -g @negent-mind/scopegrain@0.3.1
 scopegrain --version
 ```
 
 On Unix (bash/zsh):
 
 ```bash
-npm install -g @negent-mind/scopegrain@0.3.0
+npm install -g @negent-mind/scopegrain@0.3.1
 scopegrain --version
 ```
 
@@ -182,7 +182,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version   # expected: 0.3.0
+scopegrain --version   # expected: 0.3.1
 ```
 
 The viewer build is required for `view` to serve the UI (without it only the
@@ -212,7 +212,7 @@ scopegrain view --project "path/to/my-project"
 ```
 
 Expected result in a clean destination: `scopegrain --version` reports
-`0.3.0` and `doctor` finishes with `"status": "ready"` and `"failures": 0`.
+`0.3.1` and `doctor` finishes with `"status": "ready"` and `"failures": 0`.
 Over time `doctor` may report `needs-attention` with `"failures": 0` for legacy
 warnings; that state is non-blocking. See
 [Verification](docs/internal/en/verification.md) and the

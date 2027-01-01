@@ -4,7 +4,7 @@ description: "Test failure handling in explicitly disposable environments."
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.0"
+  scopegrain-version: "0.3.1"
   source: "agent/resilience-tester"
 ---
 
