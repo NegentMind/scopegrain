@@ -26,7 +26,7 @@
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: Node 22/24 × ubuntu/windows matrix + viewer lane (lint, typecheck, test, build). `.github/workflows/release.yml` exists and is the only publish path: exclusive `v*` tag trigger, single `publish` job that verifies the tag signature, asserts tag/version and tarball, and publishes with `npm publish --provenance` under pure OIDC (no classic token) | `.github/workflows/` |
 | Branches (measured 2026-12-12) | No local `main` branch in the measured clone: `origin/main` is used. Remote: `main` `3adb693` (2026-11-08) vs `develop` `75bc51c` (2026-12-05) = **383** commits in `origin/main..origin/develop`, **0** the other way; local `develop` `b642069` (2026-12-12) is **190** ahead of `origin/develop`, so `origin/main..develop` = **573** / **0**. Full method in §2.5 | §2.5; `.github/dependabot.yml` (`target-branch: develop`) |
-| MCP Registry | `server.json` at root + `"mcpName": "io.github.negentmind/scopegrain"` in `package.json` (registry validation) | `server.json` |
+| MCP Registry | `server.json` at root + `"mcpName": "io.github.NegentMind/scopegrain"` in `package.json` (registry validation) | `server.json` |
 
 ## 1. One-time setup
 

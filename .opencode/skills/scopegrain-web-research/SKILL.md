@@ -3,7 +3,7 @@ name: "scopegrain-web-research"
 description: "Use for an explicit external research question after network access has been authorized"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/web-research"
 ---
 

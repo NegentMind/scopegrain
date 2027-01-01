@@ -3,7 +3,7 @@ name: "scopegrain-documentation-and-adrs"
 description: "Use when documenting actual APIs, changing architecture records or explaining a consequential design choice"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/documentation-and-adrs"
 ---
 

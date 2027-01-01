@@ -3,7 +3,7 @@ name: "scopegrain-code-simplification"
 description: "Use to remove demonstrated duplication or complexity from an approved change scope"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/code-simplification"
 ---
 

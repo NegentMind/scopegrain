@@ -2,7 +2,7 @@
 description: "Implement one authorized dependency-ready task using its selected light or SDD route."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/implement-task"
 ---
 

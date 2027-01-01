@@ -3,7 +3,7 @@ name: "scopegrain-resolve-ambiguity"
 description: "Use when a consequential ambiguity remains after inspecting the project and available decisions"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/resolve-ambiguity"
 ---
 

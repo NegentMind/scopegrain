@@ -3,7 +3,7 @@ name: "scopegrain-api-and-interface-design"
 description: "Use when establishing a public interface or module boundary before implementation"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/api-and-interface-design"
 ---
 

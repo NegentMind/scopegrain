@@ -3,7 +3,7 @@ name: "scopegrain-deprecation-and-migration"
 description: "Use when replacing behavior, configuration or stored data while preserving a recoverable upgrade path"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/deprecation-and-migration"
 ---
 

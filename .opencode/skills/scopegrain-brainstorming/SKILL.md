@@ -3,7 +3,7 @@ name: "scopegrain-brainstorming"
 description: "Use before choosing a feature design when requirements or tradeoffs remain unsettled"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/brainstorming"
 ---
 

@@ -4,7 +4,7 @@ description: "Implement approved host adapters with explicit version and permiss
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/integration-engineer"
 ---
 

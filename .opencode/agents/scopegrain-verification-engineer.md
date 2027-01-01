@@ -4,7 +4,7 @@ description: "Produce scoped verification evidence without changing the acceptan
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/verification-engineer"
 ---
 

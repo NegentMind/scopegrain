@@ -3,7 +3,7 @@ name: "scopegrain-git-workflow-and-versioning"
 description: "Use when preparing a local commit, applying versioning or ignore policy, or deciding what generated artifacts may be shared"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/git-workflow-and-versioning"
 ---
 

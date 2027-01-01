@@ -3,7 +3,7 @@ name: "scopegrain-unified-review"
 description: "Use to choose quick verification, certification, focused review or wider inspection proportional to evidenced risk, without duplicating audit procedures"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/unified-review"
 ---
 

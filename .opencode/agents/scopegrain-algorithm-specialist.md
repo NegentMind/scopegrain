@@ -4,7 +4,7 @@ description: "Design domain algorithms with stated invariants and complexity."
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/algorithm-specialist"
 ---
 

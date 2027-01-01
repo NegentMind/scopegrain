@@ -1,10 +1,14 @@
 # Runbook de distribucion externa (skills.sh, MCP Registry, awesome-opencode)
 
-> Preparacion local para la release 0.3.0. Nada de este runbook se ha
-> ejecutado contra servicios externos: no hay credenciales, no se ha
-> creado el repositorio espejo, no se ha publicado en npm/MCP Registry y
-> no se ha abierto ningun PR. Los comandos que requieren red se ejecutan
-> solo cuando el propietario confirme credenciales y remoto.
+> Estado 2027-01-01 (publicado con autorizacion del owner): el espejo
+> publico `NegentMind/scopegrain-skills` existe con `Validate skills` en
+> verde y `npx skills add` verificado; npm publico `@negent-mind/scopegrain`
+> en `0.3.0` y `0.3.1` (provenance OIDC); el MCP Registry muestra
+> `io.github.NegentMind/scopegrain` `0.3.1` activo (workflow
+> `.github/workflows/publish-mcp-registry.yml`, OIDC); GitHub Pages sirve
+> `https://negentmind.github.io/scopegrain/` con `llms.txt`. El PR a
+> awesome-opencode no se ha ejecutado: el repo exige >=25 stars y el
+> proyecto tiene 0, por lo que un PR seria rechazado automaticamente.
 
 ## Estado y decision
 
@@ -15,10 +19,10 @@
 - El owner pidio preparar la distribucion skills.sh/MCP Registry con la
   release 0.3.0 y publicar al confirmar credenciales/remoto. El benchmark
   publico no se publica todavia.
-- No consta una decision literal registrada entre B y C. Esta preparacion
-  deja B lista como artefacto local (generador reproducible) y C sigue
-  siendo valida sin accion externa; la publicacion externa espera la
-  confirmacion del owner.
+- El owner eligio ejecutar la distribucion externa con la release
+  (2026-12-31): se publico el espejo B (`NegentMind/scopegrain-skills`) y se
+  mantuvo C como canal nativo documentado. La publicacion externa se
+  ejecuto el 2027-01-01 con credenciales confirmadas.
 - La evaluacion tiene cifras historicas (2026-11-24: 44 skills en
   `resources/skills/`). El estado vigente esta en la seccion 6 de la
   evaluacion: 316 skills por tiers, 15 core portables seleccionadas para el
@@ -121,9 +125,9 @@ mcp-publisher publish
 ```
 
 `mcp-publisher publish` valida `server.json` contra `package.json`
-(`mcpName: io.github.negentmind/scopegrain`) y contra el tarball npm
+(`mcpName: io.github.NegentMind/scopegrain`) y contra el tarball npm
 publicado; el registro npm debe ir primero. Verificacion posterior: buscar
-`io.github.negentmind/scopegrain` en el MCP Registry y comprobar que la
+`io.github.NegentMind/scopegrain` en el MCP Registry y comprobar que la
 version del listing y la del paquete coinciden con `package.json`.
 
 ## PR a awesome-opencode
@@ -150,21 +154,26 @@ El PR no se ha abierto.
 
 ## Verificacion posterior (checklist del owner)
 
-- [ ] `npm view @negent-mind/scopegrain version` devuelve 0.3.0 y la
-      instalacion limpia funciona.
-- [ ] El listing del MCP Registry muestra `io.github.negentmind/scopegrain`
-      en 0.3.0 con el paquete npm correcto.
-- [ ] El espejo `NegentMind/scopegrain-skills` existe (si se eligio B), su
-      workflow `Validate skills` esta en verde y `npx skills add` instala.
-- [ ] El PR a awesome-opencode esta abierto con un enlace comprobable.
-- [ ] Registrar enlaces y fecha en la evidencia de la tarea; no publicar
+- [x] `npm view @negent-mind/scopegrain version` devuelve 0.3.1
+      (`latest`), con provenance OIDC; instalacion limpia verificada.
+- [x] El listing del MCP Registry muestra `io.github.NegentMind/scopegrain`
+      en 0.3.1 activo con el paquete npm correcto.
+- [x] El espejo `NegentMind/scopegrain-skills` existe, su workflow
+      `Validate skills` esta en verde y `npx skills add` instaló
+      `code-review-and-quality` en un directorio temporal.
+- [ ] El PR a awesome-opencode no se ha ejecutado: requisito >=25 stars y
+      el repositorio tiene 0; no se abre un PR que seria rechazado.
+- [x] Registrar enlaces y fecha en la evidencia de la tarea; no publicar
       benchmark ni claims de adopcion.
 
 ## Limites
 
-- Preparacion local: ningun servicio externo fue contactado ni modificado.
-- El espejo no existe en remoto; solo se genera en `skills-mirror-dist/`.
-- Las skills advanced (287) y las core acopladas (14) quedan fuera.
-- Los comandos de `mcp-publisher`, `npx skills add`, skills.sh y
-  awesome-opencode no se han ejecutado; su sintaxis/version vigente debe
-  confirmarse contra la documentacion oficial al ejecutar.
+- Publicado: npm 0.3.0/0.3.1, MCP Registry 0.3.1, GitHub Pages y espejo de
+  skills. El benchmark publico sigue sin publicar; el PR de awesome-opencode
+  no se ha ejecutado por el requisito de traccion (0 stars).
+- El espejo se genera con `scripts/build-skills-mirror.mjs`; las skills
+  advanced (287) y las core acopladas (14) quedan fuera.
+- La sintaxis/version de `mcp-publisher`, `npx skills add`, skills.sh y
+  awesome-opencode se verifico contra la documentacion oficial el
+  2027-01-01; el flujo OIDC de MCP Registry quedo fijado en
+  `.github/workflows/publish-mcp-registry.yml`.

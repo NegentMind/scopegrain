@@ -4,7 +4,7 @@ description: "Implement the approved scope in small verified slices."
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/implementer"
 ---
 

@@ -35,7 +35,7 @@
 - It authenticates neither identity nor evidence: they are recorded declarations.
 - There is no multi-user server or synchronization: state is local (single operator) and does not travel in a clone by default; sharing evidence is an [opt-in read-only export](evidence-export.md).
 - **No outcome-improvement claim**: the paired benchmarks v1/v2 with a real model saturated and do not discriminate; the demonstrable value today is process, evidence and continuity.
-- The npm release `0.3.1` is published; changes after that release that follow the repo's open guide appear in [CHANGELOG](../../CHANGELOG.md) under `Unreleased`.
+- The npm release `0.3.2` is published; changes after that release that follow the repo's open guide appear in [CHANGELOG](../../CHANGELOG.md) under `Unreleased`.
 
 ## How the MVP is validated
 

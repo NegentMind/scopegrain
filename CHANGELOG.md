@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.2] - 2027-01-01
+
+### Fixed
+
+- **Installed package missing ADR records** - `package.json` `files` now includes `docs/adr/*.md`, so a clean `npm install` has the experimental-module ADR (ADR 0009) that `doctor` verifies and a fresh project reports `failures: 0`. No runtime behavior change.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed

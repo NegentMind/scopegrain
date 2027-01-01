@@ -3,7 +3,7 @@ name: "scopegrain-discernment-nudge"
 description: "Use when a plausible request or proposed solution risks being accepted without checking its premise"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/discernment-nudge"
 ---
 

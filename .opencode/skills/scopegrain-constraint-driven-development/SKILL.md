@@ -3,7 +3,7 @@ name: "scopegrain-constraint-driven-development"
 description: "Use when a change must preserve explicit product, security, compatibility or operational invariants"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/constraint-driven-development"
 ---
 

@@ -3,7 +3,7 @@ name: "scopegrain-release-notes-one-pager"
 description: "Use when preparing release communication to describe actual delivered changes and upgrade risks without inventing a release"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/release-notes-one-pager"
 ---
 

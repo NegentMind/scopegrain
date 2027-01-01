@@ -4,7 +4,7 @@ description: "Document actual behavior, public contracts and limitations."
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/documentation"
 ---
 

@@ -3,7 +3,7 @@ name: "scopegrain-doubt-driven-development"
 description: "Use when a consequential technical claim remains uncertain or contradictory"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/doubt-driven-development"
 ---
 

@@ -2,7 +2,7 @@
 description: "Report actual progress, verification gaps and the next decision."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/report-status"
 ---
 

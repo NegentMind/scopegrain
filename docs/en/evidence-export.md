@@ -41,7 +41,7 @@ only with an explicit destination.
   "exportedAt": "2026-12-31T00:00:00.000Z",
   "source": {
     "projectName": "example",
-    "toolVersion": "0.3.1",
+    "toolVersion": "0.3.2",
     "workspaceId": null,
     "repositoryId": null,
     "localOnly": true

@@ -3,7 +3,7 @@ name: "scopegrain-incremental-implementation"
 description: "Use for changes that can be delivered as small vertical slices without broad unrelated churn"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/incremental-implementation"
 ---
 

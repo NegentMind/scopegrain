@@ -3,7 +3,7 @@ name: "scopegrain-api-design-principles"
 description: "Use to review an existing HTTP or GraphQL API for consistency, authority boundaries and evolution"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/api-design-principles"
 ---
 

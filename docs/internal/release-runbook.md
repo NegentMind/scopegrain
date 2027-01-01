@@ -22,7 +22,7 @@
 | Engines | `node >=22`, `packageManager: npm@11.6.0` | `package.json` |
 | CI | `.github/workflows/verify.yml`: matriz Node 22/24 × ubuntu/windows + lane de viewer (lint, typecheck, test, build). `.github/workflows/release.yml` existe y es el único camino de publish: disparo exclusivo por tag `v*`, job único `publish` que verifica la firma del tag, hace asserts de tag/versión y de tarball, y publica con `npm publish --provenance` en OIDC puro (sin token clásico) | `.github/workflows/` |
 | Ramas (medido 2026-12-12) | Sin rama local `main` en el clon medido: se usa `origin/main`. Remoto: `main` `3adb693` (2026-11-08) vs `develop` `75bc51c` (2026-12-05) = **383** commits en `origin/main..origin/develop`, **0** al revés; `develop` local `b642069` (2026-12-12) va **190** por delante de `origin/develop`, así que `origin/main..develop` = **573** / **0**. Método completo en §2.5 | §2.5; `.github/dependabot.yml` (`target-branch: develop`) |
-| MCP Registry | `server.json` en raíz + `"mcpName": "io.github.negentmind/scopegrain"` en `package.json` (validación del registry) | `server.json` |
+| MCP Registry | `server.json` en raíz + `"mcpName": "io.github.NegentMind/scopegrain"` en `package.json` (validación del registry) | `server.json` |
 
 ## 1. Preparación única (una vez)
 

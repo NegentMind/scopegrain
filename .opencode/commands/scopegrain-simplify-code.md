@@ -2,7 +2,7 @@
 description: "Simplify demonstrated complexity while preserving observable behavior."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/simplify-code"
 ---
 

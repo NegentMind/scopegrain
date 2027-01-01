@@ -2,7 +2,7 @@
 description: "Classify each user request into no-record, capture, task or plan per the project's intake.mode."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/intake"
 ---
 

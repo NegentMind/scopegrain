@@ -3,7 +3,7 @@ name: "scopegrain-review-feedback"
 description: "Use when evaluating review feedback and preparing a coherent response and correction batch"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/review-feedback"
 ---
 

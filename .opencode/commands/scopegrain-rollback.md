@@ -3,7 +3,7 @@ name: "scopegrain-rollback"
 description: "Compatibility alias: rollback"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/rollback"
 ---
 

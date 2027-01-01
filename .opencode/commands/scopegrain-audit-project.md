@@ -2,7 +2,7 @@
 description: "Assess an agreed project surface and report evidence-based risks."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "command/audit-project"
 ---
 

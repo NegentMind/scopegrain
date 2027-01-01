@@ -3,7 +3,7 @@ name: "scopegrain-session-handoff"
 description: "Use at session boundaries and task completion to report evidence-backed progress and next work"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "skill/session-handoff"
 ---
 

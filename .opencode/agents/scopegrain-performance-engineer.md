@@ -4,7 +4,7 @@ description: "Measure and explain performance without confusing estimates with r
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.1"
+  scopegrain-version: "0.3.2"
   source: "agent/performance-engineer"
 ---
 
