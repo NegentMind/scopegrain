@@ -244,6 +244,9 @@ before adopting it or drawing conclusions from it.
 - [Real UX smoke: viewer and TUI 2026-12-31](../internal/en/ux-smoke-viewer-tui-2026-12-31.md) -
   real checklist of the 18 viewer views and TUI startup/render with copied
   corpus; archived-plan, CSP, Graph and latency defects.
+- [Real interactive TUI smoke with plugins 2027-01-01](../internal/en/tui-smoke-interactive-2027-01-01.md) -
+  real PTY session with OpenCode v2.7.0 and the 6 plugins active: navigation,
+  `/quota`, toast, Ensemble sidebar/dashboard and observed defects.
 - [Public claims: claim → evidence matrix](../internal/en/public-claims-evidence.md) — every
   material public claim in the README/docs mapped to in-repo evidence or
   labelled hypothesis/pending (697).
