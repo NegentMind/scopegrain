@@ -159,10 +159,14 @@ independent validation or an endorsement by the host vendor.
   `npm run lint:suite` -> 0 errors (2 pre-existing unrelated warnings);
   `npm run lint:core` -> 1 unrelated error in `src/core/doctor.mjs:20`
   (restricted import from another lane, untouched in this wave).
-- **Honest limits:** no real-model or tokenizer A/B was run (no network or
-  credentials, and the harness does not observe the host tokenizer); the
-  real-model compression A/B remains pending and the evidence is the
-  deterministic fixture. VantaDB stays frozen and optional: `memory_recall`
+- **Honest limits (updated 2026-12-31):** the real paid-model A/B was later run
+  in [real-token-ab-2026-12-31.md](real-token-ab-2026-12-31.md): 12 OpenCode
+  v2.7.0 sessions with `openrouter/deepseek/deepseek-v4.1-flash-1214`, total
+  spend USD 0.037, 3fde81a8 first request -39.85% and 9e465b01 compression
+  -8.09% in clean 2-step sessions (with one 5-step outlier); compression was
+  only exercised with a fixture-local MCP server because the public CLI/MCP
+  does not expose `compress`, and budgets still have deterministic offline
+  evidence. VantaDB stays frozen and optional: `memory_recall`
   and global pools were not tested against a real backend; namespace tests
   are pure functions and the docs keep stating that a namespace is not an
   ACL. `src/mcp/server.mjs` was untouched (no MCP schema change in this

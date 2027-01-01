@@ -45,6 +45,7 @@ moved here without deleting content and with links updated.
 - [Tier-2 host adapter evaluation](host-adapters-tier2.md) — uncertified candidates.
 - [MCP HTTP evaluation](mcp-http-eval.md) - opt-in loopback transport.
 - [MCP profile evaluation in OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: session tokens, calls and friction (2026-12-31).
+- [Real token and cost A/B with a paid model](real-token-ab-2026-12-31.md) - curated projection and worklog compression: real tokens, cost and limits (2026-12-31).
 - [External anchoring evaluation](external-anchoring-eval.md) — checkpoint deletion gap.
 - [Skills distribution evaluation](skills-distribution-eval.md) — publishing via skills.sh.
 

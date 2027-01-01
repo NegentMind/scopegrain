@@ -343,8 +343,12 @@ projections derive pure namespaces from project identity
 isolation is not an authenticated ACL, the global `memory_recall` pool
 remains a documented hazard and VantaDB stays optional and frozen outside the
 stable surface. Offline validation is deterministic (packet/index fixture
-and pure namespace functions); there is no real-model or tokenizer A/B and no
-backend spawn in these tests. Full limits in
+and pure namespace functions); there is no backend spawn in these tests. The
+real paid-model A/B of curated projection (3fde81a8) and compression
+(9e465b01) was recorded afterwards in
+[real-token-ab-2026-12-31.md](real-token-ab-2026-12-31.md) (12 sessions,
+USD 0.037, compression only through a fixture MCP; variance and limits in the
+report). Full limits in
 [VantaDB as the memory backend](../../en/vantadb.md).
 
 ## Single planner, verification and subagents
