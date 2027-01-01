@@ -244,8 +244,18 @@ function validateArchiveManifest(parsed, layout, projectRoot) {
   return parsed;
 }
 
-export function readArchiveManifest(ctx) {
-  const layout = archiveLayout(ctx);
+// Process-local manifest cache keyed by path + stat signature: the manifest
+// is read once per plan-status/member pass instead of re-reading and
+// re-validating the whole manifest (hundreds of entries) for every archived
+// member resolved. Writers replace the manifest atomically (rename), so a
+// changed stat signature always misses; errors are never cached.
+let manifestCache = null;
+
+function manifestSignature(st) {
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+}
+
+function readArchiveManifestFor(ctx, layout) {
   const st = lstatOrNull(layout.manifestAbs);
   if (!st) {
     return {
@@ -258,6 +268,11 @@ export function readArchiveManifest(ctx) {
   if (st.isSymbolicLink() || !st.isFile()) {
     throw err('ARCHIVE_MALFORMED',
       'archive manifest is not a regular file');
+  }
+  const signature = manifestSignature(st);
+  if (manifestCache !== null && manifestCache.abs === layout.manifestAbs
+      && manifestCache.signature === signature) {
+    return manifestCache.info;
   }
   const limited = readFileLimited(layout.manifestAbs, MAX_MANIFEST_BYTES);
   if (limited.exceeded) {
@@ -273,7 +288,13 @@ export function readArchiveManifest(ctx) {
     throw err('ARCHIVE_MALFORMED', 'archive manifest contains malformed JSON');
   }
   validateArchiveManifest(parsed, layout, ctx.projectRoot);
-  return { exists: true, layout, manifest: parsed, entries: parsed.entries };
+  const info = { exists: true, layout, manifest: parsed, entries: parsed.entries };
+  manifestCache = { abs: layout.manifestAbs, signature, info };
+  return info;
+}
+
+export function readArchiveManifest(ctx) {
+  return readArchiveManifestFor(ctx, archiveLayout(ctx));
 }
 
 function writeArchiveManifest(ctx, layout, entries, updatedAt) {
@@ -317,23 +338,65 @@ function hashInfo(rel, bytes) {
   return { path: rel, sha256: sha256Hex(bytes), bytes: bytes.length };
 }
 
+// Process-local parsed-record cache for archived tasks, keyed by file path +
+// stat signature + the manifest hash it was verified against. A repeat read
+// (plan status + readiness + waves + breakdown over the same members) still
+// re-lstats the file and re-checks the manifest signature; only unchanged
+// bytes skip re-hash/re-parse. Tampering changes the stat and fails closed
+// through the full verification path; errors are never cached.
+const MAX_ARCHIVED_TASK_CACHE = 4096;
+const archivedTaskCache = new Map();
+
+function archivedTaskFileSignature(st) {
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`
+    + `:${st.isSymbolicLink() ? 'L' : st.isFile() ? 'F' : 'O'}`;
+}
+
+function rememberArchivedTask(abs, entry) {
+  archivedTaskCache.delete(abs);
+  archivedTaskCache.set(abs, entry);
+  if (archivedTaskCache.size > MAX_ARCHIVED_TASK_CACHE) {
+    archivedTaskCache.delete(archivedTaskCache.keys().next().value);
+  }
+}
+
 // Read one archived task record. When the manifest names the record its
 // stored hash is enforced (tampering fails closed with ARCHIVE_INTEGRITY).
-export function getArchivedTaskInfo(ctx, id) {
+function readArchivedTaskInfoFor(ctx, layout, id, verifiedDirs = null) {
   if (typeof id !== 'string' || !UUID_RE.test(id)) {
     throw err('INVALID_ID', `task id must be a UUID, got: ${String(id)}`);
   }
   const lower = id.toLowerCase();
-  const layout = archiveLayout(ctx);
   const rel = `${layout.archiveTasksRel}/${lower}.json`;
-  const abs = resolveInside(ctx.projectRoot, rel, 'archived task');
-  const bytes = readRegularFileOrNull(abs, `archived task ${lower}`,
-    loadLimits().maxDocumentBytes);
-  if (bytes === null) {
+  const abs = resolveInside(ctx.projectRoot, rel, 'archived task',
+    verifiedDirs === null ? null : { verifiedDirs });
+  const st = lstatOrNull(abs);
+  if (st === null) {
     throw err('TASK_NOT_FOUND', `task not found: ${lower}`);
   }
-  const info = readArchiveManifest(ctx);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('SYMLINK_REJECTED', `archived task ${lower} is not a regular file`);
+  }
+  // The manifest is checked on every read (cache-backed): an unlisted
+  // record has no expected hash, a listed one binds the cached parse to
+  // the exact expected digest.
+  const info = readArchiveManifestFor(ctx, layout);
   const entry = info.entries.find((e) => e.id.toLowerCase() === lower) ?? null;
+  const expectedSha = entry?.files.json.sha256 ?? null;
+  const expectedBytes = entry?.files.json.bytes ?? null;
+  const signature = archivedTaskFileSignature(st);
+  const hit = archivedTaskCache.get(abs);
+  if (hit !== undefined && hit.signature === signature
+      && hit.expectedSha === expectedSha
+      && hit.expectedBytes === expectedBytes) {
+    return { task: hit.task, entry };
+  }
+  const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
+  if (limited.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE',
+      `archived task ${lower} exceeds ${loadLimits().maxDocumentBytes} bytes`);
+  }
+  const bytes = limited.content;
   if (entry !== null) {
     const sha256 = sha256Hex(bytes);
     if (sha256 !== entry.files.json.sha256
@@ -343,11 +406,48 @@ export function getArchivedTaskInfo(ctx, id) {
     }
   }
   const task = parseTaskDocument(bytes, lower, abs);
+  rememberArchivedTask(abs, { signature, expectedSha, expectedBytes, task });
   return { task, entry };
+}
+
+export function getArchivedTaskInfo(ctx, id) {
+  const layout = archiveLayout(ctx);
+  return readArchivedTaskInfoFor(ctx, layout, id);
 }
 
 export function getArchivedTask(ctx, id) {
   return getArchivedTaskInfo(ctx, id).task;
+}
+
+// Per-operation archived-record reader: resolves the archive layout once
+// and shares the verified-directory cache across member reads (plan status,
+// readiness, breakdowns) so a plan with many archived members does not
+// re-validate the same path chain for every member. Entries are memoized
+// for this reader's lifetime; create a fresh reader per request/derivation
+// so changes surface on the next read.
+export function createArchivedTaskResolver(ctx) {
+  const layout = archiveLayout(ctx);
+  const verifiedDirs = new Set();
+  const cache = new Map();
+  return {
+    layout,
+    resolve(id) {
+      const key = typeof id === 'string' ? id.toLowerCase() : '';
+      const hit = cache.get(key);
+      if (hit !== undefined) {
+        if (hit.error !== undefined) throw hit.error;
+        return hit.value;
+      }
+      try {
+        const value = readArchivedTaskInfoFor(ctx, layout, id, verifiedDirs);
+        cache.set(key, { value });
+        return value;
+      } catch (error) {
+        cache.set(key, { error });
+        throw error;
+      }
+    },
+  };
 }
 
 export function listArchivedTasks(ctx) {

@@ -470,6 +470,9 @@ export interface PlanMemberTask extends PlanMemberBriefFields {
   triageReason: string | null;
   rationale?: string | null;
   error?: { code: string; message: string } | null;
+  // Present when the member was resolved from archive/tasks (terminal
+  // record moved out of the live task store).
+  archived?: boolean;
 }
 
 export type PlanStatus = 'empty' | 'pending' | 'in_progress' | 'completed';

@@ -377,6 +377,37 @@ The Memory view's "Notes" panel consumes this endpoint with a debounced
 search box, the note list (title, body excerpt, tags, date and copyable
 id) and empty/loading/error states. It adds no new navigation view.
 
+### Read performance
+
+Hot read-only endpoints share the process scan cache (`createScanCache`): a
+cheap directory/file fingerprint plus a 12 s TTL backstop, so an atomic write
+(directory mtime or entry names) invalidates immediately and an in-place edit
+surfaces at most one TTL later. `/api/journal/operations`,
+`/api/journal/pending` and `/api/vantadb` now use that cache; the journal
+kernel also resolves/validates the workspace binding once per read call
+(previously once per event, ~3 ms each on Windows) and reads the journal head
+once per batch. Archived plan members resolve through a stat-signature cached
+manifest and parsed-record cache, so derived plan status does not re-read the
+~878 KB manifest for every member.
+
+Reference budget measured locally on the real reference corpus (48-53 active
+tasks, 20 plans, 139 journal operations, 137 pending) through
+`createApiQueries`; first call is cold, warm reuses the cache:
+
+| Route | Before (2026-12-31 smoke) | Measured now (cold / warm) | Budget |
+| --- | --- | --- | --- |
+| `/api/metrics` | 3,390 ms | 660 ms / 25 ms | <= 1,500 ms cold, <= 100 ms warm |
+| `/api/journal/operations?limit=5` | 944 ms | 86 ms / 19 ms | <= 500 ms cold, <= 100 ms warm |
+| `/api/journal/pending?limit=5` | 624 ms | 274 ms / 20 ms | <= 1,000 ms cold, <= 100 ms warm |
+| `/api/vantadb` | 779 ms | 267 ms / 16 ms | <= 1,000 ms cold, <= 100 ms warm |
+| `/api/workspace` | 370 ms | 283 ms / 5 ms | <= 750 ms cold, <= 100 ms warm |
+| `/api/plans` (with archived members) | 197 ms unresolvable | 807 ms / 2 ms | <= 2,000 ms cold, <= 100 ms warm |
+
+Archived-member resolution in `/api/plans` pays one read the first time per
+process; later polls (cache TTL/fingerprint) serve the cached scan. The cold
+`/api/metrics` cost still includes the verify-runs artifact scan (~0.3 s).
+The budget is a local reference ceiling, not a cross-machine promise.
+
 ## Bounds
 
 - `limit` defaults to 200, max 500; `offset` is a non-negative integer.
@@ -460,7 +491,7 @@ The viewer is **read-only by default** (loopback-only, no authentication): its o
 | **Proposals** | Selective capture notes with ownership proof status (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) and area scopes. |
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links, plus a read-only Notes panel with search over the project's proven notes. |
 | **Reports** | Historical status snapshots saved via `report save` (legacy alias; the canonical report is `outcome create` / report V2). |
-| **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. |
+| **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. The `N of M tasks linked` counter counts active tasks only; archived plan members stay visible in their plan DAGs and are reported on a separate line. |
 | **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status, approved/discovered verification commands and, with the opt-in API, the governed project-configuration editor (safe fields with preview and confirmation; dangerous fields are listed as non-editable), the governed global user-configuration editor (only onboarding defaults allowed by the contract, never touching workspaces; excluded keys declared) and the governed project-data editor (owner context.md with a diff, note correction through `supersedes`, task disposition/priority/backlog/metadata; everything previewed, CAS-checked and confirmed, with non-editable surfaces declared). |

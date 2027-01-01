@@ -685,6 +685,8 @@ const DICT: Record<Locale, Record<string, string>> = {
       '{linked} of {total} tasks linked · {plans} plan DAGs · {edges} edges',
     'graph.droppedEdges':
       '{n} dependency edges point to tasks outside the loaded page and are not drawn.',
+    'graph.archivedMembers':
+      '{n} archived plan member(s) shown in plan DAGs, not counted as active tasks.',
     'graph.moreFiles': 'more',
     'graph.taskLinks': 'Declared task links',
     'graph.legend.dep': 'dependsOn (gate-enforced inside plans)',
@@ -1819,6 +1821,8 @@ const DICT: Record<Locale, Record<string, string>> = {
       '{linked} de {total} tareas enlazadas · {plans} DAGs de plan · {edges} aristas',
     'graph.droppedEdges':
       '{n} aristas de dependencia apuntan a tareas fuera de la página cargada y no se dibujan.',
+    'graph.archivedMembers':
+      '{n} miembro(s) archivado(s) de plan mostrados en los DAGs, no cuentan como tareas activas.',
     'graph.moreFiles': 'más',
     'graph.taskLinks': 'Enlaces declarados entre tareas',
     'graph.legend.dep': 'dependsOn (exigido por el gate dentro de planes)',

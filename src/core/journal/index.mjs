@@ -19,8 +19,10 @@ import {
 } from './retention.mjs';
 import { isJournalOperation, validateUpdateChange } from '../record-history.mjs';
 import { SECRET_INGEST_CODE, secretPatternTag } from '../secret-patterns.mjs';
-import { authorizeScope, resolveWorkspaceState, workspaceProjectionEnrolled }
-  from '../workspaces.mjs';
+import {
+  authorizeScope, createScopeAuthorizer, resolveWorkspaceState,
+  workspaceProjectionEnrolled,
+} from '../workspaces.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
@@ -658,11 +660,21 @@ function operationOrResidue(loc, operationId, policy, head = null) {
   return operation(loc, operationId, policy, head);
 }
 
-function authorizeEvent(bound, event) {
-  return authorizeScope(bound, {
+/**
+ * @param {any} authorize
+ * @param {any} event
+ */
+function authorizeEventWith(authorize, event) {
+  return authorize({
     workspaceId: event.workspaceId, projectId: event.projectId,
     repositoryId: event.repositoryId, areaIds: event.areaIds,
   });
+}
+
+// Single-event authorizer kept for callers outside the bulk paths; each
+// public journal call below reuses one authorizer for all its events.
+function authorizeEvent(bound, event) {
+  return authorizeEventWith(createScopeAuthorizer(bound), event);
 }
 
 function selectEvent(loaded, eventId) {
@@ -756,24 +768,64 @@ function indexedOperation(loc, operationId, policy, head = null) {
 
 export function getJournalOperation(bound, operationId) {
   const loc = location(bound);
+  const authorize = createScopeAuthorizer(bound);
   const loaded = operation(loc, operationId, loadJournalPolicy());
-  for (const event of loaded.intent.events) authorizeEvent(bound, event);
+  for (const event of loaded.intent.events) authorizeEventWith(authorize, event);
   return loaded;
+}
+
+// Batch read for listings and telemetry scans: resolves the journal
+// location, policy, head and scope authorization once for all requested
+// operations instead of revalidating the workspace binding per operation
+// (and per event). Returns a Map operationId -> { loaded } | { error } so
+// callers keep their per-item error surfacing.
+/**
+ * @param {any} bound
+ * @param {string[]} operationIds
+ */
+export function getJournalOperations(bound, operationIds) {
+  if (!Array.isArray(operationIds)) {
+    throw err('INVALID_JOURNAL_INPUT', 'operationIds must be an array');
+  }
+  const loc = location(bound);
+  const policy = loadJournalPolicy();
+  const authorize = createScopeAuthorizer(bound);
+  const head = readHead(loc);
+  const out = new Map();
+  for (const operationId of operationIds) {
+    if (typeof operationId !== 'string' || !uuid(operationId)) {
+      out.set(operationId,
+        { error: err('INVALID_JOURNAL_INPUT', 'operationId must be a UUID') });
+      continue;
+    }
+    try {
+      const loaded = operation(loc, operationId, policy, head);
+      for (const event of loaded.intent.events) {
+        authorizeEventWith(authorize, event);
+      }
+      out.set(operationId, { loaded });
+    } catch (error) {
+      out.set(operationId, { error });
+    }
+  }
+  return out;
 }
 
 export function getJournalEvent(bound, operationId, eventId) {
   const loc = location(bound);
+  const authorize = createScopeAuthorizer(bound);
   const loaded = operation(loc, operationId, loadJournalPolicy());
   const event = selectEvent(loaded, eventId);
-  authorizeEvent(bound, event);
+  authorizeEventWith(authorize, event);
   return { event, intentDigest: loaded.intentDigest, state: loaded.state };
 }
 
 export function readJournalSnapshot(bound, operationId, eventId) {
   const loc = location(bound);
+  const authorize = createScopeAuthorizer(bound);
   const loaded = operation(loc, operationId, loadJournalPolicy());
   const event = selectEvent(loaded, eventId);
-  authorizeEvent(bound, event);
+  authorizeEventWith(authorize, event);
   return verifiedSnapshot(loc, event);
 }
 
@@ -783,9 +835,10 @@ export function readJournalSnapshot(bound, operationId, eventId) {
 // enumerate or address arbitrary journal files directly.
 export function readJournalUpdatePreimage(bound, operationId, eventId) {
   const loc = location(bound);
+  const authorize = createScopeAuthorizer(bound);
   const loaded = operation(loc, operationId, loadJournalPolicy());
   const event = selectEvent(loaded, eventId);
-  authorizeEvent(bound, event);
+  authorizeEventWith(authorize, event);
   if (event.operation !== 'update') {
     throw err('INVALID_JOURNAL_INPUT', 'journal event has no update preimage');
   }
@@ -808,6 +861,7 @@ export function listJournalPending(bound, options = {}) {
     throw err('INVALID_JOURNAL_INPUT', 'invalid pending cursor or limit');
   }
   const head = readHead(loc);
+  const authorize = createScopeAuthorizer(bound);
   const pending = outbox(loc, policy, { failAtCapacity: false });
   if (head.activeOperation && !pending.includes(head.activeOperation.operationId)) {
     throw err('JOURNAL_RECOVERY_REQUIRED', 'active operation is missing from outbox');
@@ -832,7 +886,7 @@ export function listJournalPending(bound, options = {}) {
       }
       if (ack || event.journalSequence <= after) continue;
       try {
-        authorizeEvent(bound, event);
+        authorizeEventWith(authorize, event);
       } catch (e) {
         if (e.code === 'SCOPE_DENIED') continue;
         throw e;
@@ -863,6 +917,7 @@ export function listJournalAcked(bound, options = {}) {
     throw err('INVALID_JOURNAL_INPUT', 'invalid acked cursor or limit');
   }
   const head = readHead(loc);
+  const authorize = createScopeAuthorizer(bound);
   const ids = new Set();
   for (const baseRel of ['operations', 'archive/operations']) {
     // R-02: an archive larger than maxPendingOperations must not fail
@@ -900,7 +955,7 @@ export function listJournalAcked(bound, options = {}) {
       const ack = readAck(loc, operationId, event);
       if (!ack) continue;
       try {
-        authorizeEvent(bound, event);
+        authorizeEventWith(authorize, event);
       } catch {
         continue;
       }
