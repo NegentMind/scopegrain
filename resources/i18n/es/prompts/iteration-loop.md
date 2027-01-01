@@ -232,6 +232,13 @@ siguiente iteración arranca perdida.
 
 No proceder a la siguiente tarea ni iteración.
 
+La reinvocación entre turnos pertenece al host/scheduler: llamar
+`scopegrain plan continue KEY` (preview) y repetir con `--apply` una vez
+por turno mientras devuelva `decision:"continue"`, ejecutando una iteración
+de `iteration-loop` por turno. Parar cuando devuelva `decision:"stop"`
+(`hooks halt`, estado terminal del plan, espera de Gate V/aprobación,
+techo de presupuesto o límite de estancamiento sin progreso).
+
 ## Apéndice — contratos
 
 La tabla de contrato vago-vs-verificable es canónica en `task-brief`

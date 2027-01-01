@@ -532,9 +532,9 @@ rule for the **30 mutating Scopegrain MCP tools** (`WRITE_LOCAL`/
 `scopegrain_task_transition`, `scopegrain_verify_run`,
 `scopegrain_migration_apply`...). OpenCode v2.7 evaluates MCP tools under the
 full action name `<server>_<tool>`: with the `scopegrain` server key from the
-generated configuration, `scopegrain_note_create` is evaluated as
-`scopegrain_scopegrain_note_create`. The policy list therefore carries the 30
-prefixed names. The generated effective table is, abbreviated:
+generated configuration, `scopegrain_note_create` is evaluated with a doubled
+prefix (`scopegrain_` + `scopegrain_note_create`). The policy list therefore
+carries the 30 prefixed names. The generated effective table is, abbreviated:
 
 ```text
 action                                resource   effect
@@ -543,7 +543,7 @@ read                                  *.env      ask
 edit                                  *          deny   <- proposal
 shell                                 *          deny   <- proposal
 subagent                              *          deny   <- proposal
-scopegrain_scopegrain_approval_answer *          deny   <- proposal (readOnlyMcpDeny)
+scopegrain_ + scopegrain_approval_answer *          deny   <- proposal (readOnlyMcpDeny)
 ... (other 29 exact actions)          *          deny   <- proposal (readOnlyMcpDeny)
 ```
 
@@ -569,8 +569,8 @@ Effective denial was checked live on 2026-12-31 with `opencode v2.7.0`
 (Windows, disposable fixture, free model): with the prefixed rules, the
 `scopegrain-reviewer` agent's Code Mode toolset exposes no mutating tools and
 exposes the read-only ones; with the previous unprefixed rules the real action
-`scopegrain_scopegrain_note_create` matched nothing and the mutating tool
-stayed available. Third-party and network permission behavior stays outside
+(`scopegrain_` + `scopegrain_note_create`) matched nothing and the mutating
+tool stayed available. Third-party and network permission behavior stays outside
 scope. A real child session launched as `scopegrain-reviewer` on 2026-11-23
 (before this list) measured the concrete effect: the `edit` and `shell` tools
 **do not exist** in the child context (they do not ask for approval, they are

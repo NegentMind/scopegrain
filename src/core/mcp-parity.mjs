@@ -18,6 +18,13 @@ export const MCP_PARITY_CLI_ONLY = Object.freeze([
     reason: 'Plan creation has no MCP tool; use the CLI plan create verb.',
   }),
   Object.freeze({
+    capability: 'plan continue driver',
+    command: 'scopegrain plan continue --project PATH KEY [--apply]',
+    needsShell: true,
+    whenRequired: 'advancing a plan across host turns from its run-state checkpoint (hooks halt, budgets, fail modes, Gate V/approval waits)',
+    reason: 'The between-turn continuation decision is a CLI verb with no MCP tool; the host/scheduler invokes it once per turn and repeats until decision=stop.',
+  }),
+  Object.freeze({
     capability: 'session create for schema v2 review contexts',
     command: 'scopegrain session create --task UUID --limit N --apply',
     needsShell: true,

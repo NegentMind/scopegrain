@@ -119,7 +119,7 @@ test('extractCliVerbs reads the real COMMANDS table', () => {
   const src = fs.readFileSync(
     path.join(INSTALL_ROOT, 'src', 'cli.mjs'), 'utf8');
   const verbs = extractCliVerbs(src);
-  assert.equal(verbs.length, 207);
+  assert.equal(verbs.length, 208);
   for (const v of ['doctor', 'init', 'task create', 'task check-action',
     'catalog legacy-show', 'verify run', 'view', 'mcp']) {
     assert.ok(verbs.includes(v), `missing verb ${v}`);

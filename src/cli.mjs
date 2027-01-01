@@ -107,6 +107,7 @@ export const COMMANDS = {
   'task analyze': COMMAND_SPECS['task analyze'],
   'task checklist': COMMAND_SPECS['task checklist'],
   'plan run': COMMAND_SPECS['plan run'],
+  'plan continue': COMMAND_SPECS['plan continue'],
   'plan stories': COMMAND_SPECS['plan stories'],
   'plan doc': COMMAND_SPECS['plan doc'],
   'specification clarify': COMMAND_SPECS['specification clarify'],

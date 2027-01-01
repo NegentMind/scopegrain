@@ -212,6 +212,13 @@ command), contract, next task. Without it the next iteration starts lost.
 
 Do not proceed to the next task or iteration.
 
+Between-turn re-invocation belongs to the host/scheduler: call
+`scopegrain plan continue KEY` (preview) and repeat with `--apply` once per
+turn while it returns `decision:"continue"`, running one `iteration-loop`
+iteration per turn. Stop when it returns `decision:"stop"` (`hooks halt`,
+terminal plan state, Gate V/approval wait, budget ceiling or no-progress
+stall bound).
+
 ## Appendix — contracts
 
 The vague-vs-verifiable contract table is canonical in `task-brief`

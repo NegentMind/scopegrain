@@ -25,6 +25,7 @@
 //   inspect.mjs      previewPlan + validatePlan (stored-plan inspection)
 //   conclude.mjs     planConclusionRel + concludePlan records
 //   plan-run.mjs     planRunRel/planRunState/recordPlanRun checkpoints
+//   continuation.mjs planContinuationRel/planContinue between-turn driver
 export {
   OWNER_DECISION_BLOCKING_CLASS, validateDag, validatePlanShape,
 } from './validation.mjs';
@@ -44,3 +45,6 @@ export {
 export { previewPlan, validatePlan } from './inspect.mjs';
 export { planConclusionRel, concludePlan } from './conclude.mjs';
 export { planRunRel, planRunState, recordPlanRun } from './plan-run.mjs';
+export {
+  planContinuationRel, planContinue,
+} from './continuation.mjs';

@@ -28,6 +28,14 @@ Parameters: `FAIL_MODE = stop | skip | parallel` (declared per run). `stop`:
 halt on first failure. `skip`: record and continue. `parallel`: run
 independent tasks in dependency waves.
 
+Between-turn driver: `scopegrain plan continue KEY` reads the run-state
+checkpoint and live member records and returns the next decision. A host
+loop calls it once per turn (`--apply` records the tick) and runs the
+returned iteration while `decision:"continue"`; it stops on `hooks halt`,
+a terminal plan state, a Gate V or approval wait without response, a
+declared/default budget ceiling, or the no-progress stall bound. The
+harness decides and records; the host schedules and executes.
+
 1. **Read the plan** through the runtime: plan identity, summary
    (completed/failed/pending), continuation block, next ready task. No plan
    → report and stop.

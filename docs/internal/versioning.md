@@ -30,7 +30,7 @@ ejecuta con `--tag`.
 
 `resources/manifest.json` lleva su propia `version`, **independiente**
 de la versión de paquete. No hay lockstep: que el paquete vaya en
-`0.2.1` y el catálogo en `0.2.6` (verificado a 2026-12-30) es el
+`0.2.1` y el catálogo en `0.2.7` (verificado a 2026-12-31) es el
 diseño correcto, no una inconsistencia.
 
 La versión de catálogo solo sube cuando cambia el contenido de

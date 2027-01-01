@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "locale": "es",
   "canonicalRoot": "resources",
-  "manifestVersion": "0.2.6",
+  "manifestVersion": "0.2.7",
   "policy": {
     "stale": "warn-and-fall-back-to-canonical",
     "note": "Anchors pin the canonical resource hash each translation mirrored at translation time. Refresh after retranslating; never mark fresh without a verified hash."
@@ -198,7 +198,7 @@
     },
     "prompts/iteration-loop.md": {
       "sourcePath": "resources/core/prompts/iteration-loop.md",
-      "sourceSha256": "516fa692c29aa367a053536b66b76c1e3e47142730df0adc0cec879043923187"
+      "sourceSha256": "b2fb08e26615ba49636c8f127ae2f81fd0d11a515ada01011241790b13a22d1b"
     },
     "prompts/plan-brief.md": {
       "sourcePath": "resources/core/prompts/plan-brief.md",
@@ -206,7 +206,7 @@
     },
     "prompts/plan-execution.md": {
       "sourcePath": "resources/core/prompts/plan-execution.md",
-      "sourceSha256": "5b3aa364ad35bf5a415060fa403d82f59e0ce90f6658013e185548782d6a4ae1"
+      "sourceSha256": "f531c1c57694e1a6f33443c24b45ed6484060f59591dc5a2283da87c8ec42164"
     },
     "prompts/recovery-brief.md": {
       "sourcePath": "resources/core/prompts/recovery-brief.md",
@@ -278,7 +278,7 @@
     },
     "references/external-runner-contract.md": {
       "sourcePath": "resources/experimental/references/external-runner-contract.md",
-      "sourceSha256": "b2d072b501bcdf683e710faef8872526f8e2e05c10c326207278eb8b05d06a6a"
+      "sourceSha256": "a6702ccf3b99ed037f38576bccd06177b4bb163125eb9e3feb23f11065fbc5d4"
     },
     "references/fresh-judge.md": {
       "sourcePath": "resources/core/references/fresh-judge.md",

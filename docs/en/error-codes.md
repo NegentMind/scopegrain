@@ -12,7 +12,7 @@
 
 ## Live error-code inventory
 
-Extracted from literal `err('CODE', ...)` calls in `src/`: **345 distinct codes** across **2894 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
+Extracted from literal `err('CODE', ...)` calls in `src/`: **346 distinct codes** across **2922 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
 
 | Family | n | Meaning | Codes |
 |---|---|---|---|
@@ -63,6 +63,7 @@ Extracted from literal `err('CODE', ...)` calls in `src/`: **345 distinct codes*
 | `NATIVE_` | 1 | Codes emitted by this domain. | `NATIVE_UNSAFE_LITERAL` |
 | `NOT_` | 2 | Generic absence: not found, or not a git repository. | `NOT_A_GIT_REPO`, `NOT_FOUND` |
 | `NOTE_` | 1 | Codes emitted by this domain. | `NOTE_MALFORMED` |
+| `OPENCODE_` | 1 | Codes emitted by this domain. | `OPENCODE_USAGE_LOG_MALFORMED` |
 | `OTROS_` | 4 | Codes emitted by this domain. | `CONFLICT`, `EADDRINUSE`, `INTERNAL`, `MALFORMED` |
 | `OUTCOME_` | 2 | Outcomes: malformed or invalid data. | `OUTCOME_DATA_MALFORMED`, `OUTCOME_INVALID` |
 | `OUTSIDE_` | 1 | Codes emitted by this domain. | `OUTSIDE_ROOT` |

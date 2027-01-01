@@ -1944,6 +1944,43 @@ atomicamente un checkpoint acotado (max 50) en
 `<paths.state>/plan-runs/<KEY>.json` bajo lock verificado para reanudar
 corridas multi-tarea interrumpidas.
 
+### plan continue (driver de continuacion entre turnos)
+
+```text
+scopegrain plan continue --project PATH KEY [--apply]
+```
+
+Decision determinista de continuacion entre turnos para un plan, equivalente
+al `loop-goal` del host sin bucle embebido: lee el checkpoint de run-state y
+los registros vivos de miembros y responde si la campana puede avanzar y que
+iteracion viene despues. Sin `--apply` es solo lectura; con `--apply`
+persiste un checkpoint de run-state acotado y avanza el registro acotado de
+continuacion en `<paths.state>/plan-continuations/<KEY>.json` bajo lock
+verificado. Salida: `{plan, decision, reason, next, gate, halt, budgets,
+checkpoint, continuation, applied}`.
+
+- `decision:"continue"` indica la siguiente iteracion (`next.prompt:
+  "iteration-loop"`, `next.task` y `next.tasks` listos o activos); el
+  host/scheduler repite la invocacion una vez por turno mientras continue.
+  El harness decide y registra; nunca despacha agentes ni ejecuta trabajo.
+- Para en `decision:"stop"` con `reason` estable: `halted` (kill switch
+  `hooks halt`, tanto `block` como `require-gate`), `plan-completed`,
+  `plan-failed`, `plan-empty`, `plan-complete`, `stalled`/`abandon`/
+  `needs-human` (miembro en `STALL` segun su `fallback.onFail`, Gate V),
+  `gate-v-pending` (bloqueo `owner-decision` pendiente), `approval-pending`
+  (aprobacion pendiente del plan, de un miembro o de su spec/design),
+  `budget-exhausted`, `no-progress` (limite de estancamiento) o `blocked`/
+  `gate-check-failed` (fail-closed).
+- Presupuestos: `plan.budget` sobre los defaults de
+  `policy/operation-limits.json` (`maxIterations`, `maxRecordedOperations`,
+  `maxSubAgentDispatches`, `maxConsecutiveFails`, `maxDurationMinutes`);
+  `budgets.exhausted` lista las medidas agotadas. Solo se contabilizan ticks
+  registrados por el driver, nunca llamadas nativas del host.
+- Sin bucles infinitos ni efectos duplicados: una decision de parada no
+  escribe estado y se repite identica; el limite de sin-progreso es
+  `min(maxConsecutiveFails declarado, 2)` y corta invocaciones repetidas
+  sobre la misma firma de progreso. No tiene tool MCP (CLI-only).
+
 ### plan status (estado derivado)
 
 ```text

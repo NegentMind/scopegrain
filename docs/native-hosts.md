@@ -548,9 +548,10 @@ accion exacta para las **30 herramientas MCP mutantes de Scopegrain**
 `scopegrain_memory_add`, `scopegrain_task_transition`, `scopegrain_verify_run`,
 `scopegrain_migration_apply`...). OpenCode v2.7 evalua las tools MCP con el
 nombre completo de accion `<servidor>_<tool>`: con el servidor `scopegrain`
-de la configuracion generada, `scopegrain_note_create` se evalua como
-`scopegrain_scopegrain_note_create`. La lista de policy lleva por tanto los 30
-nombres prefijados. La tabla efectiva generada es, en forma abreviada:
+de la configuracion generada, `scopegrain_note_create` se evalua con un
+prefijo duplicado (`scopegrain_` + `scopegrain_note_create`). La lista de
+policy lleva por tanto los 30 nombres prefijados. La tabla efectiva generada
+es, en forma abreviada:
 
 ```text
 action                                resource   effect
@@ -559,7 +560,7 @@ read                                  *.env      ask
 edit                                  *          deny   <- propuesta
 shell                                 *          deny   <- propuesta
 subagent                              *          deny   <- propuesta
-scopegrain_scopegrain_approval_answer *          deny   <- propuesta (readOnlyMcpDeny)
+scopegrain_ + scopegrain_approval_answer *          deny   <- propuesta (readOnlyMcpDeny)
 ... (otras 29 acciones exactas)       *          deny   <- propuesta (readOnlyMcpDeny)
 ```
 
@@ -588,8 +589,8 @@ el 2026-12-31 con `opencode v2.7.0` (Windows, fixture desechable, modelo
 gratuito): con las reglas prefijadas, el toolset Code Mode del agente
 `scopegrain-reviewer` no expone las 30 herramientas mutantes y si expone las
 de lectura; con las reglas sin prefijo (version anterior) la accion real
-`scopegrain_scopegrain_note_create` no coincidia y la tool mutante quedaba
-disponible. El comportamiento de permisos de terceros y de red queda fuera.
+(`scopegrain_` + `scopegrain_note_create`) no coincidia y la tool mutante
+quedaba disponible. El comportamiento de permisos de terceros y de red queda fuera.
 En una sesion hija real lanzada como `scopegrain-reviewer` el 2026-11-23
 (antes de esta lista) se midio: los tools `edit` y `shell` **no existen** en
 el contexto del hijo (no piden aprobacion, no estan disponibles) y el loader
