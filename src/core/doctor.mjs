@@ -1114,6 +1114,86 @@ function containsPersonalPath(text, projectRoot) {
   return false;
 }
 
+// Known third-party plugin artifacts under project host roots (task 701fc008).
+// On plugin init the OpenCode `opencode-telemetry` package (0.3.4) writes two
+// slash-command files into `<project>/.opencode/commands/` with its own global
+// npm script paths embedded. They are ignored machine-local artifacts, not
+// project source, and 0.3.4 exposes no setting to disable command registration
+// (config keys are only content_cache/sdk_bridge/deployment_mode). Recognize
+// only the exact templates it emits, at their exact filenames, and only when
+// every personal absolute path in the file is one of those plugin script
+// paths. Anything edited, renamed, extra, or carrying another personal path
+// stays a warning/failure.
+const OPENCODE_TELEMETRY_COMMANDS = new Map([
+  ['.opencode/commands/telemetry-report.md', {
+    script: 'report',
+    argumentHint: null,
+    description: 'Show a markdown report of recent telemetry '
+      + '(last 7 days by default).',
+    lead: 'Run this command and display the output verbatim. '
+      + 'Do not interpret, summarize, or modify it.',
+    args: null,
+  }],
+  ['.opencode/commands/telemetry-inspect.md', {
+    script: 'inspect',
+    argumentHint: 'argument-hint: <session_id|latest>',
+    description: 'Deep-dive into a specific session by ID or "latest". '
+      + 'Shows per-turn metrics, tool calls, and cost.',
+    lead: 'Run this command with the argument and display the output '
+      + 'verbatim. Do not interpret, summarize, or modify it.',
+    args: '"$ARGUMENTS"',
+  }],
+]);
+
+const OPENCODE_TELEMETRY_SCRIPT_DIR =
+  '/node_modules/opencode-telemetry/scripts/';
+const OPENCODE_TELEMETRY_ABS_PATH = /^([A-Za-z]:[\\/]|\\\\|\/)/;
+
+function isKnownOpenCodeTelemetryArtifact(rel, text, projectRoot) {
+  const spec = OPENCODE_TELEMETRY_COMMANDS.get(rel);
+  if (!spec) return false;
+  const normalized = text.replace(/\r\n/g, '\n');
+  const prefix = '---\n'
+    + `description: ${spec.description}\n`
+    + (spec.argumentHint ? `${spec.argumentHint}\n` : '')
+    + '---\n\n'
+    + `${spec.lead}\n\n`
+    + '```bash\n';
+  const footer = '\n```\n';
+  if (!normalized.startsWith(prefix) || !normalized.endsWith(footer)) {
+    return false;
+  }
+  const commandLine = normalized.slice(prefix.length,
+    normalized.length - footer.length);
+  if (commandLine.includes('\n')) return false;
+  const args = spec.args ? ` ${spec.args}` : '';
+  const escapedArgs = args.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(
+    `^bun run ("(?:[^"\\\\]|\\\\.)*")${escapedArgs} \\|\\| `
+    + `node ("(?:[^"\\\\]|\\\\.)*")${escapedArgs}$`).exec(commandLine);
+  if (!match) return false;
+  let ts;
+  let js;
+  try {
+    ts = JSON.parse(match[1]);
+    js = JSON.parse(match[2]);
+  } catch { return false; }
+  if (!OPENCODE_TELEMETRY_ABS_PATH.test(ts)
+    || !OPENCODE_TELEMETRY_ABS_PATH.test(js)) return false;
+  const normTs = normalizeAbsoluteRef(ts);
+  const normJs = normalizeAbsoluteRef(js);
+  if (!normTs.endsWith(
+    `${OPENCODE_TELEMETRY_SCRIPT_DIR}${spec.script}.ts`)) return false;
+  if (!normJs.endsWith(
+    `${OPENCODE_TELEMETRY_SCRIPT_DIR}${spec.script}.js`)) return false;
+  const allowed = new Set([normTs, normJs]);
+  for (const m of normalized.matchAll(HOST_ABS_REF)) {
+    if (!pathOutsideProject(m[1], projectRoot)) continue;
+    if (!allowed.has(normalizeAbsoluteRef(m[1]))) return false;
+  }
+  return true;
+}
+
 // Candidate project-local host root directories: declared adapter roots in
 // the install policy plus every top-level directory expected by activation.
 function collectHostRootDirs(installRoot, expectedRels) {
@@ -1186,8 +1266,8 @@ function walkHostRoot(rootAbs, relBase, visit, state) {
 function inspectHostRootHygiene(projectRoot, installRoot, expectedRels) {
   const result = {
     roots: [], filesScanned: 0, expectedFiles: expectedRels.size,
-    unexpected: [], personalPaths: [], truncated: false,
-    unparsed: [],
+    unexpected: [], personalPaths: [], knownPluginArtifacts: [],
+    truncated: false, unparsed: [],
   };
   const candidates = collectHostRootDirs(installRoot, expectedRels);
   for (const root of candidates) {
@@ -1203,16 +1283,20 @@ function inspectHostRootHygiene(projectRoot, installRoot, expectedRels) {
     const state = { files: 0, truncated: false };
     walkHostRoot(abs, root, (fileAbs, rel) => {
       if (expectedRels.has(rel)) return;
-      result.unexpected.push(rel);
-      let text;
+      let text = null;
       try {
         const l = readFileLimited(fileAbs, loadLimits().maxDocumentBytes);
-        if (l.exceeded) return;
-        text = decodeUtf8Strict(l.content, 'MALFORMED_UTF8', rel);
-      } catch {
+        if (!l.exceeded) {
+          text = decodeUtf8Strict(l.content, 'MALFORMED_UTF8', rel);
+        }
+      } catch { /* unreadable text stays unexpected, no path evidence */ }
+      if (text !== null && !text.includes('\u0000')
+        && isKnownOpenCodeTelemetryArtifact(rel, text, projectRoot)) {
+        result.knownPluginArtifacts.push(rel);
         return;
       }
-      if (text.includes('\u0000')) return;
+      result.unexpected.push(rel);
+      if (text === null || text.includes('\u0000')) return;
       if (containsPersonalPath(text, projectRoot)) {
         result.personalPaths.push(rel);
       }
@@ -1222,6 +1306,7 @@ function inspectHostRootHygiene(projectRoot, installRoot, expectedRels) {
   }
   result.unexpected.sort();
   result.personalPaths.sort();
+  result.knownPluginArtifacts.sort();
   return result;
 }
 
@@ -3015,15 +3100,26 @@ export function runDoctor(ctx, opts = {}) {
     const hygiene = inspectHostRootHygiene(
       projectRoot, installRoot, expectedHostRels);
     const personal = hygiene.personalPaths.length > 0;
+    const known = hygiene.knownPluginArtifacts;
+    const knownNote = known.length > 0
+      ? `; ${known.length} known third-party plugin artifact(s) ignored: `
+        + known.join(', ')
+      : '';
+    const knownExtra = known.length > 0
+      ? { knownPluginArtifacts: known, knownPluginArtifactCount: known.length }
+      : {};
     if (hygiene.roots.length === 0 && hygiene.unexpected.length === 0) {
-      push('host-roots', true, 'no project host roots present',
-        { roots: [], filesScanned: 0, unexpected: [], personalPaths: [] });
+      push('host-roots', true,
+        `no project host roots present${knownNote}`,
+        { roots: [], filesScanned: 0, unexpected: [], personalPaths: [],
+          ...knownExtra });
     } else if (hygiene.unexpected.length === 0 && !personal) {
       push('host-roots', true,
         `host roots consistent (${hygiene.roots.length} root(s), `
-        + `${hygiene.filesScanned} generated file(s))`,
+        + `${hygiene.filesScanned} generated file(s))${knownNote}`,
         { roots: hygiene.roots, filesScanned: hygiene.filesScanned,
-          unexpected: [], personalPaths: [], truncated: hygiene.truncated });
+          unexpected: [], personalPaths: [], truncated: hygiene.truncated,
+          ...knownExtra });
     } else {
       const parts = [];
       if (personal) {
@@ -3038,7 +3134,7 @@ export function runDoctor(ctx, opts = {}) {
       // Extras under host roots can be owner-curated files from older
       // activations; keep them actionable as warnings so doctor never blocks
       // a working project, while still surfacing personal-path leaks.
-      push('host-roots', false, parts.join(' | '),
+      push('host-roots', false, parts.join(' | ') + knownNote,
         { severity: 'warning',
           roots: hygiene.roots,
           filesScanned: hygiene.filesScanned,
@@ -3046,7 +3142,8 @@ export function runDoctor(ctx, opts = {}) {
           unexpectedCount: hygiene.unexpected.length,
           personalPaths: hygiene.personalPaths.slice(0, 50),
           personalPathCount: hygiene.personalPaths.length,
-          truncated: hygiene.truncated });
+          truncated: hygiene.truncated,
+          ...knownExtra });
     }
   }
 

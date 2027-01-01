@@ -71,7 +71,10 @@ journal/outbox (137 pending), `structure-index` stale in the copy,
 run also showed `host-roots` for two command files written by the OpenCode
 telemetry plugin during the TUI smoke; that is documented in
 `docs/internal/en/ux-smoke-viewer-tui-2026-12-31.md` and both ignored files
-were removed from the worktree.
+were removed from the worktree. After task 701fc008, `doctor` recognizes
+those two exact templates as known plugin artifacts without warning
+(`knownPluginArtifacts`), with the contract and limits in
+`docs/en/native-hosts.md`.
 
 ## Before/after comparison
 
