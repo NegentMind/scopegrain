@@ -38,7 +38,11 @@ export function fileSource(content) {
   const fence = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text);
   const m = SOURCE_FM.exec(fence ? fence[0] : text.slice(0, 2000));
   if (m) return m[1];
-  const html = SOURCE_BODY_HTML.exec(text.slice(0, 2000));
+  // Body stamps follow the full frontmatter fence; read-only OpenCode
+  // agents can exceed 2 KB of permissions before the stamp, so bound the
+  // search from the body start rather than the file start.
+  const bodyStart = fence ? fence[0].length : 0;
+  const html = SOURCE_BODY_HTML.exec(text.slice(bodyStart, bodyStart + 2000));
   return html ? html[1] : null;
 }
 
