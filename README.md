@@ -443,6 +443,8 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 - [Visor y API](docs/viewer.md)
 - [Seguridad y modelo de confianza](docs/security.md)
 - [Compatibilidad y fuentes oficiales](docs/compatibility.md)
+- [Política de deprecación y congelación de superficie](docs/deprecation-policy.md)
+  - congelación pre-1.0, ventana de deprecación y criterios de salida a 1.0 (ADR 0014).
 - [Migración y limitaciones conocidas](docs/internal/migration.md)
 - [Ciclo de vida: adopt, update, backup, restore, uninstall](docs/lifecycle.md)
 - [Recuperación explícita del journal](docs/journal-recovery.md)

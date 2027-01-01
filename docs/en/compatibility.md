@@ -10,7 +10,12 @@ consultative CLI/MCP and native bridge proposals for the 17 known hosts (the
 OpenCode V2 is the only `supported` host, `generic` is the optional minimal
 adapter and the other 15 hosts are experimental legacy with no promised
 support ([ADR 0013](../adr/0013-opencode-only-host-scope.md),
-[native host projections](native-hosts.md)). Documented compatibility does
+[native host projections](native-hosts.md)). The pre-1.0 freeze and
+deprecation policy
+([ADR 0014](../adr/0014-deprecation-policy-and-feature-freeze.md),
+[deprecation policy](deprecation-policy.md)) apply per tier: only the
+stable surface has a window; experimental/legacy hosts may change or be
+removed without one. Documented compatibility does
 not certify equivalent behavior across products.
 
 ## Host matrix

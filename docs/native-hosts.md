@@ -27,6 +27,12 @@ como soportado. OpenCode V2 tiene piloto self-run 2026-11-23
 (`opencode v2.3.2`) y revalidacion 2026-12-29 contra `opencode v2.6.7` en un
 proyecto real (VantaDB). Ver [ADR 0013](adr/0013-opencode-only-host-scope.md).
 
+La congelacion pre-1.0 y la politica de deprecacion
+([ADR 0014](adr/0014-deprecation-policy-and-feature-freeze.md),
+[politica de deprecacion](deprecation-policy.md)) se aplican por tier:
+OpenCode V2 es superficie soportada y estable con ventana; `generic` y los
+15 hosts legacy son experimentales sin ventana de deprecacion prometida.
+
 | Host | Tier de producto | Promesa |
 | --- | --- | --- |
 | OpenCode V2 (`opencode`) | `supported` | unico host soportado (principal; evidencia Windows) |

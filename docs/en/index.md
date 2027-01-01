@@ -50,6 +50,9 @@ stamp-only refreshes do not move the date.
   limits and dated document-only landscape review.
 - [Opt-in evidence export](evidence-export.md) — read-only portable format for
   sharing evidence without multi-user synchronization.
+- [Deprecation policy and surface freeze (pre-1.0)](deprecation-policy.md) -
+  what is frozen, exceptions, deprecation window, experimental surfaces and
+  1.0 exit criteria.
 - [Daily-flow dogfood: metrics and findings](../internal/en/dogfood-daily-flow.md) — real
   internal use from 2026-12-11 to 2026-12-21 (445 closed tasks, time to
   `CLOSE`, friction and context-packet `estTok`); no external validation.

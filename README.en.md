@@ -438,6 +438,8 @@ and `legacy/provenance/` are tracked).
 - [Viewer and API](docs/en/viewer.md)
 - [Security and trust model](docs/en/security.md)
 - [Compatibility and official sources](docs/en/compatibility.md)
+- [Deprecation policy and surface freeze](docs/en/deprecation-policy.md)
+  - pre-1.0 freeze, deprecation window and 1.0 exit criteria (ADR 0014).
 - [Migration and known limitations](docs/internal/en/migration.md)
 - [Lifecycle: adopt, update, backup, restore, uninstall](docs/en/lifecycle.md)
 - [Explicit journal recovery](docs/en/journal-recovery.md)

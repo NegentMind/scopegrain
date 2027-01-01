@@ -155,7 +155,9 @@ Contrato completo y ejemplos en [native-hosts](native-hosts.md).
   obsoleto— vive en el
   [contrato del producto](internal/product-contract.md#politica-publica-de-compatibilidad-y-deprecacion);
   en caso de conflicto sobre promesas de compatibilidad, esa seccion
-  prevalece sobre esta.
+  prevalece sobre esta. El resumen operativo de congelacion pre-1.0,
+  ventana de deprecacion y criterios de salida a 1.0 vive en la
+  [politica de deprecacion](deprecation-policy.md) (ADR 0014).
 - Los numeros de conteo (verbos, tools MCP, entradas de catalogo) son
   informativos: la fuente autoritativa es `scopegrain --help` y el
   registro vivo, no cifras fijas en prosa.

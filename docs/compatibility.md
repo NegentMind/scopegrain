@@ -6,7 +6,12 @@ conocidos (registro `KNOWN_HOSTS`). La matriz de soporte de producto vigente
 es 1 + opcional: OpenCode V2 es el unico host `supported`, `generic` es el
 adaptador minimo opcional y los otros 15 hosts son legado experimental sin
 soporte prometido ([ADR 0013](adr/0013-opencode-only-host-scope.md),
-[proyecciones de hosts nativos](native-hosts.md)). La compatibilidad
+[proyecciones de hosts nativos](native-hosts.md)). La congelacion pre-1.0
+y la politica de deprecacion
+([ADR 0014](adr/0014-deprecation-policy-and-feature-freeze.md),
+[politica de deprecacion](deprecation-policy.md)) se aplican por tier: solo
+la superficie estable tiene ventana; los hosts experimentales/legacy pueden
+cambiar o retirarse sin ella. La compatibilidad
 documental no certifica comportamiento equivalente entre productos.
 
 ## Matriz por anfitrion
