@@ -3,8 +3,8 @@
 > Estado 2027-01-01 (publicado con autorizacion del owner): el espejo
 > publico `NegentMind/scopegrain-skills` existe con `Validate skills` en
 > verde y `npx skills add` verificado; npm publico `@negent-mind/scopegrain`
-> en `0.3.0` y `0.3.1` (provenance OIDC); el MCP Registry muestra
-> `io.github.NegentMind/scopegrain` `0.3.1` activo (workflow
+> en `0.3.0`, `0.3.1` y `0.3.2` (provenance OIDC); el MCP Registry muestra
+> `io.github.NegentMind/scopegrain` `0.3.2` activo (workflow
 > `.github/workflows/publish-mcp-registry.yml`, OIDC); GitHub Pages sirve
 > `https://negentmind.github.io/scopegrain/` con `llms.txt`. El PR a
 > awesome-opencode no se ha ejecutado: el repo exige >=25 stars y el
@@ -154,10 +154,10 @@ El PR no se ha abierto.
 
 ## Verificacion posterior (checklist del owner)
 
-- [x] `npm view @negent-mind/scopegrain version` devuelve 0.3.1
+- [x] `npm view @negent-mind/scopegrain version` devuelve 0.3.2
       (`latest`), con provenance OIDC; instalacion limpia verificada.
 - [x] El listing del MCP Registry muestra `io.github.NegentMind/scopegrain`
-      en 0.3.1 activo con el paquete npm correcto.
+      en 0.3.2 activo con el paquete npm correcto.
 - [x] El espejo `NegentMind/scopegrain-skills` existe, su workflow
       `Validate skills` esta en verde y `npx skills add` instaló
       `code-review-and-quality` en un directorio temporal.
@@ -168,7 +168,7 @@ El PR no se ha abierto.
 
 ## Limites
 
-- Publicado: npm 0.3.0/0.3.1, MCP Registry 0.3.1, GitHub Pages y espejo de
+- Publicado: npm 0.3.0/0.3.1/0.3.2, MCP Registry 0.3.2, GitHub Pages y espejo de
   skills. El benchmark publico sigue sin publicar; el PR de awesome-opencode
   no se ha ejecutado por el requisito de traccion (0 stars).
 - El espejo se genera con `scripts/build-skills-mirror.mjs`; las skills
