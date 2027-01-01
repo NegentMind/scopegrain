@@ -1,4 +1,4 @@
-<!-- translated-from: docs/viewer.md @ 2026-12-30 -->
+<!-- translated-from: docs/viewer.md @ 2027-01-01 -->
 # Viewer (block G)
 
 > English translation. The canonical Spanish document is
@@ -377,6 +377,24 @@ The Memory view's "Notes" panel consumes this endpoint with a debounced
 search box, the note list (title, body excerpt, tags, date and copyable
 id) and empty/loading/error states. It adds no new navigation view.
 
+## Static mount, CSP and theme
+
+The viewer's static mount serves `viewer/dist` with a strict CSP:
+`default-src 'self'`, `script-src 'self'` (no inline scripts, no
+`eval`), `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`,
+`frame-ancestors 'none'` and `base-uri 'none'`. Only content-addressed
+assets under `assets/` are cached immutably; `index.html` and other
+root entries (such as `/theme-boot.js`) use `no-store` so a new build is
+picked up immediately.
+
+The initial theme (light/dark/system, with dark as the product default)
+is applied before first paint by an external same-origin classic script,
+`/theme-boot.js`, copied from `viewer/public/theme-boot.js` by Vite and
+loaded in `<head>` before the application module. There is no inline
+`<script>`: loading the page records no CSP violations and the stored
+theme does not flash. The script mirrors `initialTheme()` in
+`viewer/src/lib/theme.ts` and a parity test pins both decisions.
+
 ## Bounds
 
 - `limit` defaults to 200, max 500; `offset` is a non-negative integer.
@@ -515,6 +533,7 @@ tests and code cover; they do not replace a manual screen-reader audit:
 
 ```text
 viewer/
+  public/theme-boot.js external theme boot script (CSP script-src 'self')
   src/lib/api.ts       typed client for the API surface used by the viewer
   src/lib/i18n.ts      EN/ES dictionaries with 100% key parity
   src/lib/useApi.ts    loading/error/reload fetch hook

@@ -138,16 +138,25 @@ function sendStatic(res, segments) {
   const body = readFileSync(file);
   const type = STATIC_TYPES[path.extname(file).toLowerCase()]
     ?? 'application/octet-stream';
+  // Only Vite's content-addressed build output under assets/ can be
+  // cached immutably. Root entries such as index.html and the theme boot
+  // script keep stable URLs across builds and must be revalidated so a
+  // new build is picked up immediately.
+  const relFromRoot = path.relative(root, file).split(path.sep).join('/');
+  const cacheControl = relFromRoot.startsWith('assets/')
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store';
   res.writeHead(200, {
     'Content-Type': type,
     'Content-Length': body.length,
-    // Hashed assets are content-addressed; index.html is not.
-    'Cache-Control': path.basename(file) === 'index.html'
-      ? 'no-store' : 'public, max-age=31536000, immutable',
+    'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'X-Frame-Options': 'DENY',
+    // Strict script policy: no inline scripts, no eval. index.html loads
+    // only same-origin external scripts (the module bundle plus the theme
+    // boot classic script at /theme-boot.js).
     'Content-Security-Policy':
       "default-src 'self'; img-src 'self' data:; "
       + "style-src 'self' 'unsafe-inline'; script-src 'self'; "

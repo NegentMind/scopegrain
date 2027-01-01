@@ -29,8 +29,9 @@ export function resolveTheme(
   return choice;
 }
 
-// Initial paint decision, shared by the store and the inline boot script
-// in index.html (no flash of the wrong theme before React mounts).
+// Initial paint decision, shared by the store and the external boot script
+// (viewer/public/theme-boot.js, loaded by index.html before first paint)
+// so the shell never flashes the wrong theme before React mounts.
 export function initialTheme(
   stored: string | null,
   prefersDark: boolean,
