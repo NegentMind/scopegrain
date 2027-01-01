@@ -9,6 +9,25 @@
 > `docs/quality-scorecard.baseline.json`; this document invents no figures and
 > separates what was measured from what was not.
 
+## Fix wave 2027-01-01
+
+Local measurement after the wave of UX defects, performance, onboarding, support and the `0.3.2` release (Windows, Node v26.8.1, real checkout state):
+
+| Metric | 2027-01-01 value | Note |
+| --- | --- | --- |
+| `doctor` | 57 ok / 1 legacy warning / 0 failures, ~7.6 s in one loaded run | `doctor` is still above 5 s; the only warning is the declared legacy `verification-evidence` |
+| Pending outbox | 0 (137 retired with `journal compact --retire-pending --reason`) | journal warning removed; VantaDB frozen/optional |
+| `context` | CLI cold median 836 ms (721-989) and warm 845 ms with `--no-vantadb`; in-process cold 652 ms / warm 288 ms; `lstat` 15,224 -> 3,726 | with slow enrolled VantaDB its 15 s timeout dominates; <1 s achieved in controlled medians |
+| Plans with archived members | 19/20 plans with `readinessError` -> 0; example 65/65, 100% | `ec1a52b3` fixed; the API keeps TASK_NOT_FOUND only for truly missing IDs |
+| Viewer endpoints (cold / warm) | `/api/metrics` 660/25 ms; journal operations 86/19 ms; journal pending 274/20 ms; vantadb 267/16 ms; workspace 283/5 ms | budgets in `docs/viewer.md`; previously 3,390/944/624/779/370 ms in the smoke |
+| Viewer | strict CSP with external `/theme-boot.js`; GraphView 25/25 tests; lint/typecheck green | no inline script or CSP console error; map excludes archived members from the count |
+| Interactive TUI | OpenCode v2.7 with 6 plugins over real PTY; OK session, `/quota`, toasts, Ensemble dashboard, clean reporter | smoke documented in `docs/internal/tui-smoke-interactive-2027-01-01.md`; OpenCode agent metadata moved to body comment |
+| Onboarding | `init`/`doctor` nextSteps; copyable quickstart without manual UUID; scripted before/after measurement and human protocol | real-human measurement was not executed; it remains an explicit limit |
+| Support and contribution | Discussions enabled; issues 11-14 open; SUPPORT.md/FAQ queue; CONTRIBUTING maintainer checklist | guide not validated by an external human contributor; good first issue/help wanted/needs-info labels created |
+| Release and distribution | npm 0.3.2, GitHub Release, MCP Registry 0.3.2 (OIDC), Pages and skills mirror published | see internal runbooks; public benchmark remains unpublished |
+
+Open gaps after the wave: `doctor` <5 s (not reached), `task list` <100 KB (active state with 53 task files is still ~300 KB), `src/**` coverage unmeasured in this wave, and qualitative scores below 9/10 in several dimensions. Task `66e857e0` remains open with these gaps; concrete defect tasks (`ec1a52b3`, `f587ae6b`, `130965b3`, `e6221965`, `701fc008`, `c358c131`) and onboarding/support tasks were closed with evidence.
+
 ## Reproducible baseline
 
 The raw report regenerates with:

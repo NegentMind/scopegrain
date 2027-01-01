@@ -8,6 +8,25 @@
 > `docs/quality-scorecard.baseline.json`; este documento no inventa cifras y
 > separa lo medido de lo no medido.
 
+## Ola de arreglos 2027-01-01
+
+Medicion local posterior a la ola de fallos UX, rendimiento, onboarding, soporte y release `0.3.2` (Windows, Node v26.8.1, estado real del checkout):
+
+| Metrica | Valor 2027-01-01 | Nota |
+| --- | --- | --- |
+| `doctor` | 57 ok / 1 warning legacy / 0 failures, ~7,6 s en una corrida bajo carga | `doctor` sigue por encima de 5 s; el unico warning es `verification-evidence` legacy declarado |
+| Outbox pendiente | 0 (137 retiradas con `journal compact --retire-pending --reason`) | warning de journal eliminado; VantaDB congelado/opcional |
+| `context` | CLI frio mediana 836 ms (721-989) y caliente 845 ms con `--no-vantadb`; en proceso frio 652 ms / caliente 288 ms; `lstat` 15.224 -> 3.726 | con VantaDB inscrito y lento domina su timeout de 15 s; objetivo <1 s logrado en medianas controladas |
+| Planes con archivados | 19/20 planes con `readinessError` -> 0; ejemplo 65/65, 100% | `ec1a52b3` corregido; API mantiene TASK_NOT_FOUND solo para IDs inexistentes |
+| Endpoints viewer (frio / caliente) | `/api/metrics` 660/25 ms; journal operations 86/19 ms; journal pending 274/20 ms; vantadb 267/16 ms; workspace 283/5 ms | presupuestos en `docs/viewer.md`; antes 3.390/944/624/779/370 ms en smoke |
+| Viewer | CSP estricta con `/theme-boot.js` externo; GraphView 25/25 tests; lint/typecheck verdes | sin script inline ni error de consola por CSP; mapa excluye archivados del conteo |
+| TUI interactiva | OpenCode v2.7 con 6 plugins por PTY real; sesion OK, `/quota`, toasts, dashboard Ensemble y reporter sin contaminar | smoke interactivo documentado en `docs/internal/tui-smoke-interactive-2027-01-01.md`; metadata de agentes OpenCode movida a comentario de cuerpo |
+| Onboarding | `init`/`doctor` con `nextSteps`; quickstart copiable sin UUID manual; medicion scriptada antes/despues y protocolo humano | la medicion con personas reales no se ejecuto; queda como limite explicito |
+| Soporte y contribucion | Discussions activado; ISSUES 11-14 abiertas; SUPPORT.md/FAQ en cola; CONTRIBUTING con checklist de mantenedor | guia no validada por contribuidor humano externo; etiquetas good first issue/help wanted/needs-info creadas |
+| Release y distribucion | npm 0.3.2, GitHub Release, MCP Registry 0.3.2 (OIDC), Pages y espejo de skills publicados | ver runbooks internos; benchmark publico sigue sin publicar |
+
+Brechas abiertas tras la ola: `doctor` <5 s (no alcanzado), `task list` <100 KB (el estado activo con 53 ficheros de tarea sigue ~300 KB), cobertura `src/**` sin medir en esta ola, y notas cualitativas por debajo de 9/10 en varias dimensiones. La tarea `66e857e0` permanece abierta con estas brechas; las tareas de fallos concretos (`ec1a52b3`, `f587ae6b`, `130965b3`, `e6221965`, `701fc008`, `c358c131`) y de onboarding/soporte quedaron cerradas con evidencia.
+
 ## Linea base reproducible
 
 El informe crudo se regenera con:
