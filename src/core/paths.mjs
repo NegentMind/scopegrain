@@ -253,14 +253,24 @@ export function isInside(rootAbs, abs) {
 // lstat'ed again; the leaf is always re-checked and the set never outlives
 // the API call that created it.
 export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null) {
-  const root = lstatOrNull(rootAbs);
-  if (root?.isSymbolicLink()) {
-    throw err('SYMLINK_REJECTED',
-      `approved root was replaced with a symlink/junction: ${displayPath(rootAbs)}`);
-  }
-  if (root && !root.isDirectory()) {
-    throw err('FILE_ANCESTOR',
-      `approved root is not a directory: ${displayPath(rootAbs)}`);
+  // The root itself is a directory prefix of the same operation: once
+  // validated as a real directory it joins the per-operation set, so a
+  // multi-path operation (structure stat walk, catalog listing) checks it
+  // once instead of running lstat on every resolve. A symlink/non-directory
+  // root still throws on the first validation and is never cached.
+  if (verifiedDirs === null || !verifiedDirs.has(rootAbs)) {
+    const root = lstatOrNull(rootAbs);
+    if (root?.isSymbolicLink()) {
+      throw err('SYMLINK_REJECTED',
+        `approved root was replaced with a symlink/junction: ${displayPath(rootAbs)}`);
+    }
+    if (root && !root.isDirectory()) {
+      throw err('FILE_ANCESTOR',
+        `approved root is not a directory: ${displayPath(rootAbs)}`);
+    }
+    if (root && root.isDirectory() && verifiedDirs !== null) {
+      verifiedDirs.add(rootAbs);
+    }
   }
   const rel = path.relative(rootAbs, absPath);
   if (rel === '') return;

@@ -299,6 +299,12 @@ export async function assembleContextPacket(ctx, opts = {}) {
   let pendingJournal = 0;
   let pendingJournalOldest = null;
   let pendingJournalError = null;
+  // One authenticated binding per packet: the journal count and the
+  // savepoint read share it instead of re-reading workspace.json and
+  // re-statting the root a second time (every journal read still
+  // revalidates the descriptor through the binding, so freshness and the
+  // tamper checks are unchanged).
+  let workspaceBound = null;
   const journalPolicy = loadJournalPolicy();
   const journalWarnThreshold = outboxWarningThreshold(
     journalPolicy.maxPendingOperations, opts.outboxWarnThreshold);
@@ -315,6 +321,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
     try {
       const bound = bindWorkspace(ctx,
         { areaIds: workspace.areas.map((a) => a.id) });
+      workspaceBound = bound;
       pendingJournal = countJournalPending(bound);
       if (pendingJournal > 0) {
         pendingJournalOldest = oldestOutboxIndex(
@@ -464,7 +471,7 @@ export async function assembleContextPacket(ctx, opts = {}) {
       if (workspace === null) return null;
       try {
         const { readVerifiedSavepoint } = await import('./savepoints.mjs');
-        const bound = bindWorkspace(ctx,
+        const bound = workspaceBound ?? bindWorkspace(ctx,
           { areaIds: workspace.areas.map((a) => a.id) });
         const current = readVerifiedSavepoint(ctx, bound);
         return current === null ? null : current.savepoint;

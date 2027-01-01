@@ -14,10 +14,8 @@ import {
   OWNER_DECISION_BLOCKING_CLASS, isUUID, requireKey, validatePlanShape,
 } from './validation.mjs';
 
-export function getPlan(ctx, key) {
-  requireKey(key, 'plan key');
-  const file = planFileAbs(ctx, key);
-  const st = lstatOrNull(file);
+function readPlanFile(file, key, stat = null) {
+  const st = stat ?? lstatOrNull(file);
   if (!st) throw err('PLAN_NOT_FOUND', `plan not found: ${key}`);
   if (st.isSymbolicLink() || !st.isFile()) {
     throw err('SYMLINK_REJECTED', `plan file may not be a link: ${key}`);
@@ -46,6 +44,11 @@ export function getPlan(ctx, key) {
   return plan;
 }
 
+export function getPlan(ctx, key) {
+  requireKey(key, 'plan key');
+  return readPlanFile(planFileAbs(ctx, key), key);
+}
+
 export function listPlans(ctx) {
   const dir = plansDirAbs(ctx);
   const out = { plans: [], malformed: [] };
@@ -61,7 +64,9 @@ export function listPlans(ctx) {
     if (!fst || fst.isSymbolicLink() || !fst.isFile()) continue;
     const key = name.slice(0, -'.json'.length);
     try {
-      out.plans.push(getPlan(ctx, key));
+      // P-04: reuse the listing lstat and the already-resolved directory
+      // instead of re-resolving the plans path and re-lstat'ing each file.
+      out.plans.push(readPlanFile(file, key, fst));
     } catch (e) {
       out.malformed.push({
         file: name,

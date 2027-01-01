@@ -36,6 +36,7 @@ moved here without deleting content and with links updated.
 - [Free core and Pro](core-vs-pro.md) — boundary without prices.
 - [Organic and SDD](methodology.md) — lightweight and formal route.
 - [Verification](verification.md) — recorded local operational evidence.
+- [`context` performance wave (2027-01-01)](context-perf-wave.md) — profiling, changes and before/after measurements (task c358c131).
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
 - [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.
 - [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.
