@@ -464,6 +464,14 @@ export function scanStructure(projectRoot,
   };
   const files = [];
   const relPaths = new Set();
+  // P-03/P-04: one verifiedDirs set for the whole walk (same per-operation
+  // pattern as catalog/doctor): every directory segment is symlink-checked
+  // ONCE per scan instead of once per file path, which used to multiply
+  // lstat calls by the tree depth (~15k for a 2k-file tree). Directories
+  // are resolved through resolveInside; their direct entries are joined by
+  // name after toCanonicalRelative validation (readdir never yields a
+  // separator) and lstat'ed exactly once for the fingerprint stat.
+  const verifiedDirs = new Set();
 
   // Pass 1: inventory (lstat-only) — always needed for the fingerprint.
   while (queue.length > 0) {
@@ -472,12 +480,16 @@ export function scanStructure(projectRoot,
       break;
     }
     const { rel, depth } = queue.shift();
-    const abs = rel === '' ? root : resolveInside(root, rel, 'scan');
+    const abs = rel === '' ? root
+      : resolveInside(root, rel, 'scan', { verifiedDirs });
     let dirents;
     try {
       dirents = [];
       const dh = lstatOrNull(abs);
-      if (!dh || !dh.isDirectory()) continue;
+      if (!dh || dh.isSymbolicLink() || !dh.isDirectory()) continue;
+      // The directory was just validated as a real directory in this
+      // operation: cache it so child resolutions skip re-lstat'ing it.
+      verifiedDirs.add(abs);
       for (const e of readdirSyncBound(abs)) dirents.push(e);
     } catch (e2) {
       warn('SCAN_DIR_UNREADABLE', `${rel}: ${e2.message}`);
@@ -509,8 +521,8 @@ export function scanStructure(projectRoot,
         warn('SCAN_BUDGET', 'file budget reached');
         break;
       }
-      const st = lstatOrNull(resolveInside(root, childRel, 'scan'));
-      if (!st || !st.isFile()) continue;
+      const st = lstatOrNull(path.join(abs, e.name));
+      if (!st || st.isSymbolicLink() || !st.isFile()) continue;
       relPaths.add(childRel);
       files.push({
         rel: childRel,
@@ -811,7 +823,26 @@ export function writeStructureIndex(ctx, index) {
   } finally {
     try { if (lstatOrNull(tmp)) fs.unlinkSync(tmp); } catch { /* noop */ }
   }
+  forgetStructureIndex(abs);
   return rel;
+}
+
+// Process-local memo of the parsed index under its cheap stat signature
+// (size, mtime, ctime, ino): status probes, the context packet's relevant
+// slice and doctor used to re-open and re-parse the same document on every
+// call. Same cache contract as task-registry.mjs: the signature covers the
+// bytes; explicit writers invalidate; the returned document is shared and
+// must be treated as immutable; failures are never cached.
+let indexMemo = null;
+
+function indexSignature(st) {
+  return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+}
+
+export function forgetStructureIndex(abs = null) {
+  if (abs === null || (indexMemo !== null && indexMemo.abs === abs)) {
+    indexMemo = null;
+  }
 }
 
 export function readStructureIndex(ctx) {
@@ -819,9 +850,16 @@ export function readStructureIndex(ctx) {
   const abs = resolveInside(resolveOperationalForContext(ctx).rootAbs, rel,
     'structure index');
   const st = lstatOrNull(abs);
-  if (!st) return null;
+  if (!st) {
+    if (indexMemo !== null && indexMemo.abs === abs) indexMemo = null;
+    return null;
+  }
   if (st.isSymbolicLink() || !st.isFile()) {
     throw err('STRUCTURE_MALFORMED', `${rel} is not a regular file`);
+  }
+  const sig = indexSignature(st);
+  if (indexMemo !== null && indexMemo.abs === abs && indexMemo.sig === sig) {
+    return indexMemo.doc;
   }
   const l = readFileLimited(abs, MAX_INDEX_BYTES);
   if (l.exceeded) {
@@ -839,6 +877,7 @@ export function readStructureIndex(ctx) {
       || doc.schemaVersion !== 1) {
     throw err('STRUCTURE_MALFORMED', `${rel} has invalid fields`);
   }
+  indexMemo = { abs, sig, doc };
   return doc;
 }
 

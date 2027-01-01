@@ -351,7 +351,8 @@ export function evaluateCloseContract(ctx, task, options = {}) {
     };
   }
   for (const { plan, member } of planMembershipsForTask(ctx, task.id,
-    planRegistry === undefined ? {} : { registry: planRegistry })) {
+    { ...(planRegistry === undefined ? {} : { registry: planRegistry }),
+      task })) {
     const contract = plan.closeContract ?? null;
     if (contract === null || contract.appliesTo !== 'all-members') continue;
     applicable.push({
@@ -553,8 +554,12 @@ export function evaluateMethodology(ctx, task,
     // formal ones. Informal members carry no planKey back-reference, so the
     // membership registry is the authoritative source here; owner-decision
     // blocking stays in transition.mjs (it is not part of this DAG gate).
+    // Pass the already-loaded record: planMembershipsForTask would
+    // otherwise re-open and re-validate the same task JSON for every
+    // candidate (12 duplicate reads in a measured session-start packet).
     for (const blocker of planBlockersForTask(ctx, task.id,
-      planRegistry === undefined ? {} : { registry: planRegistry })) {
+      { ...(planRegistry === undefined ? {} : { registry: planRegistry }),
+        task })) {
       if (blocker.code === 'PLAN_DEPENDENCY_OPEN') {
         issues.push(issue(blocker.code, blocker.detail,
           { planKey: blocker.planKey, memberKey: blocker.memberKey,

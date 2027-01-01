@@ -35,6 +35,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Núcleo gratuito y Pro](core-vs-pro.md) — frontera sin precios.
 - [Organic y SDD](methodology.md) — ruta ligera y formal.
 - [Verificación](verification.md) — evidencia operativa local registrada.
+- [Ola de rendimiento de `context` (2027-01-01)](context-perf-wave.md) — perfilado, cambios y mediciones antes/después (tarea c358c131).
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
 - [Smoke UX real: viewer y TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - checklist real de visor y TUI con corpus copiado; defectos observados.
 - [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
