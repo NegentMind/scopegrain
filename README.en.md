@@ -457,3 +457,5 @@ and `legacy/provenance/` are tracked).
 - [CLI surface reference](docs/en/cli-reference.md)
 - [Catalog provenance and attestation](docs/internal/en/provenance.md)
 - [Installed global stack (ecosystem)](docs/internal/en/ecosystem.md)
+- [Contributing](CONTRIBUTING.md) - first-contribution guide, evidence gate and branch governance.
+- [Support and response policy](.github/SUPPORT.md) - real channels (Discussions, issues, SECURITY) and what response to expect.

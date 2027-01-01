@@ -34,6 +34,7 @@ discussions before opening a new one (see "Duplicates" below).
 | Defect: something concrete broke and you can show executed evidence | Issue, using the bug report template |
 | Concrete proposal for a change | Issue, using the feature request template |
 | Vulnerability: a flaw whose details would disclose an unpatched weakness | [SECURITY.md](../SECURITY.md) private reporting — never a public issue |
+| Want to contribute code, documentation or tests | [CONTRIBUTING.md](../CONTRIBUTING.md) "First contribution", then an open issue labeled `good first issue` |
 
 > **Discussions — pending owner enablement.** The intended usage channel
 > is GitHub Discussions, following the same pattern `SECURITY.md`
@@ -46,8 +47,11 @@ discussions before opening a new one (see "Duplicates" below).
 > redirect it once Discussions is enabled.
 
 Questions about contributing code changes belong to
-[CONTRIBUTING.md](../CONTRIBUTING.md): read its evidence gate and
-architectural invariants before proposing harness changes.
+[CONTRIBUTING.md](../CONTRIBUTING.md): read its evidence gate,
+architectural invariants and "First contribution" path before proposing
+harness changes. The starter issues are the ones labeled
+`good first issue`; the review cadence a contributor can expect is
+declared there and matches the best-effort policy on this page.
 
 ## What to include in a report
 

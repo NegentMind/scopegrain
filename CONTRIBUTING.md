@@ -99,6 +99,46 @@ The maintainer entries are in [`.github/CODEOWNERS`](.github/CODEOWNERS). If a
 pull request has had no response, a polite comment on it is the right
 escalation; no private channel promises a faster answer.
 
+### Maintainer checklist for a starter issue
+
+Maintainers use this list when opening or approving a `good first issue`, and
+when mentoring its pull request. It carries no timing promise of its own: the
+response policy is the best-effort one in
+[`SUPPORT.md`](.github/SUPPORT.md).
+
+Before applying the `good first issue` label:
+
+- [ ] The issue follows
+  [`good_first_issue.md`](.github/ISSUE_TEMPLATE/good_first_issue.md) and
+  fills scope, acceptance and verification — nothing is left to guess.
+- [ ] Scope names files or one directory, fits one review sitting and one
+  pull request, and does not require an owner decision (pricing, licensing,
+  public contract, host support, network or a paid service).
+- [ ] The verification command runs locally on Node 22+ from the lockfile
+  setup, and the test lane it names exists.
+- [ ] The source task, issue or documented evidence is linked so scope can be
+  checked later.
+
+While mentoring:
+
+- [ ] Answer scope questions in the issue and confirm or assign the claim
+  ("Claim the issue") before the contributor invests in a full change.
+- [ ] Point at the existing pattern, test file or documentation to extend
+  instead of prescribing the implementation.
+- [ ] If the scope outgrows the criteria above, remove `good first issue`, add
+  `help wanted` and say why in the issue.
+
+On review:
+
+- [ ] Check the evidence gate: executed checks, or the exact command to run
+  plus the explicit statement that it did not run.
+- [ ] Keep one review pass with concrete change requests, using the pull
+  request template's verification and review-discipline sections.
+- [ ] Record an explicit outcome — merge, change request with reasons, or
+  close with a reason — instead of silent aging.
+- [ ] Preserve the contributor's authorship and credit; do not rewrite the
+  pull request to erase it.
+
 ## Local setup
 
 - Node.js **22 or later** is required (`package.json` `engines.node`).

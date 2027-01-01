@@ -183,6 +183,12 @@ distribución, procedencia y publicación.
   local sin publicación.
 - [Architecture Decision Records (ADR)](internal/adr.md) — los ADR son canónicos en
   español en `adr/` y no tienen espejo en inglés por diseño declarado.
+- [Contribuir](../CONTRIBUTING.md) — primera contribución, evidencia exigida y
+  gobernanza de ramas.
+- [Soporte y política de respuesta](../.github/SUPPORT.md) — canales reales,
+  triaje, duplicados y política de respuesta sin SLA.
+- [Candidatas `good first issue`](internal/good-first-issues.md) — cola de
+  issues del programa de contribuidores lista para crear.
 
 ### Architecture Decision Records (ADR)
 

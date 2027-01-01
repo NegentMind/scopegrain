@@ -40,6 +40,7 @@ moved here without deleting content and with links updated.
 - [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.
 - [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.
 - [Backlog triage](backlog-triage.md) — rule and triage buckets.
+- [`good first issue` candidates](good-first-issues.md) — contributor program issue queue ready to create.
 - [Workflows and continuity](workflows.md) — project parameters and cross-session continuity.
 - [Independent review and reports](review-and-reports.md) — review and report V2.
 - [npm release runbook](release-runbook.md) - publishing process.

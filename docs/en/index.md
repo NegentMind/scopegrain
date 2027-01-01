@@ -187,6 +187,12 @@ distribution, provenance and publication.
   preparation without publication.
 - [Architecture Decision Records (ADR)](../internal/en/adr.md) — the ADRs are canonical in
   Spanish under `../adr/` and intentionally have no English mirror.
+- [Contributing](../../CONTRIBUTING.md) — first contribution, evidence gate and
+  branch governance.
+- [Support and response policy](../../.github/SUPPORT.md) — real channels,
+  triage, duplicates and the no-SLA response policy.
+- [`good first issue` candidates](../internal/en/good-first-issues.md) —
+  contributor program issue queue ready to create.
 
 ### Architecture Decision Records (ADR)
 
