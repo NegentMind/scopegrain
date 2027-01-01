@@ -21,6 +21,10 @@ commit de release, en:
 Verificado a 2026-12-30: las tres están en `0.2.1`, sincronizadas. El
 bump coordinado de las tres ocurre solo al preparar una release
 (ver §2.1 del runbook); entre releases no se toca.
+`node scripts/check-release-versions.mjs --check` verifica la alineación
+(incluido `package-lock.json`) y `--write` la sincroniza desde `package.json`
+sin tocar `package.json`; `verify.yml` ejecuta el check y `release.yml` lo
+ejecuta con `--tag`.
 
 ## 2. Versión de catálogo (manifest)
 

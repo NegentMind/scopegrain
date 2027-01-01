@@ -417,7 +417,10 @@ and `legacy/provenance/` are tracked).
 
 ## Documentation
 
-- [Documentation index](docs/en/index.md) — every public document under
+- [Documentation site (GitHub Pages)](https://negentmind.github.io/scopegrain/) -
+  browsable ES/EN site generated from `docs/`, with `llms.txt` at the site
+  root; activation steps in the [site guide](docs/internal/en/docs-site.md).
+- [Documentation index](docs/en/index.md) - every public document under
   `docs/`, organized by audience.
 - [Índice documental en español](docs/index.md) — Spanish index and docs.
 - [MVP: the minimum usable product](docs/en/mvp.md) — what is really supported,

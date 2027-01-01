@@ -275,7 +275,7 @@ declared minimum version from a piece to be adopted), an upstream
 end-of-support announcement, or any floater changing its resolved
 version between inventories. A newer version merely existing moves no
 pin by itself. See also [compatibility and official
-sources](compatibility.md) and [security and trust
-model](security.md) for the limits this stack does not exceed: the
+sources](../../en/compatibility.md) and [security and trust
+model](../../en/security.md) for the limits this stack does not exceed: the
 host remains the executor, Scopegrain executes no models or agents,
 and the native gates cover the edit class and —where wired— the exec class.

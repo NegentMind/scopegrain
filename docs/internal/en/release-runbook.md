@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/release-runbook.md @ 2026-12-29 -->
+<!-- translated-from: docs/internal/release-runbook.md @ 2026-12-31 -->
 # npm release runbook
 
 > English translation. The canonical Spanish document is
@@ -79,9 +79,15 @@
 
 - [ ] `package.json` → new semver version.
 - [ ] `server.json` → `version` and `packages[].version` (the MCP
-      registry publishes whatever this file declares).
+      registry publishes whatever this file declares; synced by
+      `scripts/check-release-versions.mjs --write`).
 - [ ] `viewer/package.json` → keep in sync for hygiene (it is
       `private:true`; not published but `viewer/dist` ships in the tarball).
+- [ ] Version alignment: after editing `package.json`, run
+      `node scripts/check-release-versions.mjs --write` (syncs
+      `server.json`, `package-lock.json` and `viewer/package.json` without
+      touching `package.json`) and verify with
+      `node scripts/check-release-versions.mjs --check --tag vX.Y.Z`.
 - [ ] `resources/manifest.json` → **only** if the release touches
       `resources/` (independent versioning, see §0).
 - [ ] `CHANGELOG.md` → move `Unreleased` to the new version with date.
@@ -97,14 +103,20 @@
 ```bash
 npm test                       # full suite (node --test, concurrency 4)
 npm run build:viewer           # tsc --noEmit + vite build -> viewer/dist
+node scripts/check-release-versions.mjs --check
+node scripts/package-preflight.mjs
 npm pack --dry-run             # tarball inspection
 ```
 
 Notes:
 
-- `npm pack --dry-run` **triggers `prepack`** automatically (build +
-  test again). Redundant but correct: what gets inspected is exactly
-  what would be published.
+- `node scripts/package-preflight.mjs` is the offline packaging checklist
+  (version alignment, `files[]`, shebang, `server.json` and source paths);
+  it does not replace `npm pack --dry-run` or
+  `scripts/verify-tarball.mjs`, which validate the real tarball listing.
+- `npm pack --dry-run` **triggers `prepack`** automatically (viewer
+  build). Redundant but correct: what gets inspected is exactly what
+  would be published.
 - In `npm pack --dry-run`, verify against `files[]`:
   - `viewer/dist/` **present** with `index.html` (without the build the
     API still works but the viewer stays 404 — see
@@ -464,6 +476,44 @@ temporary prefix (run by the release chain; requires no registry).
 - [ ] The clean-environment install prints the published version
       (§4.1) and the quickstart completes with it.
 - [ ] Record the release in `docs/internal/verification.md` or `CHANGELOG.md`.
+
+### 4.2 Upgrade and uninstall
+
+```bash
+# Upgrade (Linux/macOS; on Windows, same flow with the PowerShell temporary prefix)
+npm install -g @negent-mind/scopegrain@0.3.0 --no-fund --no-audit
+scopegrain --version
+npm ls -g --depth=0 @negent-mind/scopegrain
+```
+
+- [ ] `scopegrain --version` reports the new version and `npm ls -g` shows
+      only the installed version in that prefix.
+- [ ] The `scopegrain context --project <fixture>` and
+      `scopegrain doctor --project <fixture>` smoke still works after the upgrade.
+
+```bash
+npm uninstall -g @negent-mind/scopegrain
+command -v scopegrain || echo "global binary removed"
+```
+
+- [ ] After `npm uninstall -g`, the global binary no longer resolves;
+      project files under `.scopegrain/` are untouched.
+- [ ] To remove generated artifacts from a project:
+      `scopegrain uninstall --project PATH` (preview) and then
+      `scopegrain uninstall --project PATH --apply` only with explicit
+      owner confirmation.
+
+### 4.3 Clean-environment matrix (Linux/macOS/Windows)
+
+| Environment | Clean install | Verification |
+|---|---|---|
+| Linux (bash) | section 4.1 block with temporary `mktemp -d`, `HOME` and `npm_config_prefix` | `<prefix>/bin/scopegrain --version` |
+| macOS (bash/zsh) | same section 4.1 block | `<prefix>/bin/scopegrain --version` |
+| Windows (PowerShell 7+) | section 4.1 PowerShell block | `<prefix>\scopegrain.cmd --version` |
+
+The tarball rehearsal (`npm pack --ignore-scripts` and
+`npm install -g <tgz>` into the same temporary prefix) runs before
+publishing and in all three environments; it needs no registry or network.
 
 ## 5. Declared residual risks
 

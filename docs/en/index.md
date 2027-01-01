@@ -18,6 +18,11 @@ and `README.en.md` keep the English translation as the secondary version. If
 the two versions diverge, the Spanish text prevails. Heading parity between
 both sets remains enforced as the bilingual gate.
 
+**Public site:** [GitHub Pages](https://negentmind.github.io/scopegrain/)
+serves this tree (ES and EN) as a static site with `llms.txt` at the root;
+the generation and activation guide lives in
+[docs-site.md](../internal/en/docs-site.md).
+
 Documents with generated blocks -the capability map and the system
 report- are regenerated with `scripts/generate-docs.mjs`; those blocks are
 not hand-edited. The [quickstart](quickstart.md) is the single source for
@@ -170,8 +175,13 @@ distribution, provenance and publication.
   a local copy kept in `legacy/opencode/`, and what was migrated and what was not.
 - [Versioning policy](../internal/en/versioning.md) — single repository versioning policy:
   what is versioned and where each version lives.
-- [npm release runbook](../internal/en/release-runbook.md) — operating procedure to publish
+- [npm release runbook](../internal/en/release-runbook.md) - operating procedure to publish
   the `scopegrain` package to npm and, optionally, to the MCP Registry.
+- [Public documentation site (GitHub Pages)](../internal/en/docs-site.md) -
+  static generator from `docs/` ES+EN, link verification and activation.
+- [External distribution runbook](../internal/en/distribution-runbook.md) -
+  skills.sh (optional mirror), MCP Registry and awesome-opencode PR; local
+  preparation without publication.
 - [Architecture Decision Records (ADR)](../internal/en/adr.md) — the ADRs are canonical in
   Spanish under `../adr/` and intentionally have no English mirror.
 

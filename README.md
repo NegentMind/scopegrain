@@ -421,6 +421,9 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 
 ## Documentación
 
+- [Sitio de documentación (GitHub Pages)](https://negentmind.github.io/scopegrain/) —
+  versión navegable ES/EN generada desde `docs/`, con `llms.txt` en la raíz
+  del sitio; activación en la [guía del sitio](docs/internal/docs-site.md).
 - [Índice documental](docs/index.md) — todos los documentos públicos de
   `docs/`, organizados por audiencia.
 - [English documentation index](docs/en/index.md) — English translation of the
