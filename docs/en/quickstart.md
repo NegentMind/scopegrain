@@ -40,9 +40,9 @@ the rest until you need it.
   does not need MCP.
 - The viewer opens with the default views and hides the experimental GitHub/Repo
   view unless `experimental.viewer.repo: true` (see [viewer](viewer.md)).
-- When unsure of a command, `scopegrain help` (with or without words) proposes
-  verbs by intention; `scopegrain <verb> --help` is brief and `--full` adds
-  schema, example and notes.
+- When unsure of a command, `scopegrain --help` proposes verbs by family;
+  `scopegrain <verb> --help` is brief and `--full` adds schema, example and
+  notes.
 
 ## The 3 steps
 

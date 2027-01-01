@@ -149,7 +149,7 @@ Cada salida del CLI es JSON y añade solo lo necesario para el paso siguiente:
 - `doctor` añade `nextSteps`: cada check no-ok con su `fix`, primero fallos y
   despues avisos, con tope de 8. Con `status: "ready"` el array queda vacio.
   Los avisos con `severity: "warning"` (`failures: 0`) no bloquean.
-- `scopegrain help` y `<verbo> --help` son la via corta para descubrir flags
+- `scopegrain --help` y `<verbo> --help` son la via corta para descubrir flags
   (`--full` añade esquema de entrada, ejemplo, codigos de salida y notas).
 - El servidor MCP anuncia el catalogo `full` por defecto; `--tools core` limita
   la superficie al subconjunto diario y activa el resto bajo demanda con

@@ -153,7 +153,7 @@ Every CLI output is JSON and appends only what the next step needs:
 - `doctor` adds `nextSteps`: every non-ok check with its `fix`, failures first
   and warnings after, capped at 8. With `status: "ready"` the array is empty.
   Checks with `severity: "warning"` (`failures: 0`) do not block.
-- `scopegrain help` and `<verb> --help` are the short way to discover flags
+- `scopegrain --help` and `<verb> --help` are the short way to discover flags
   (`--full` adds input schema, example, exit codes and notes).
 - The MCP server advertises the `full` catalog by default; `--tools core`
   bounds the surface to the daily subset and activates the rest on demand via

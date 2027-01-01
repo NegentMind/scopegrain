@@ -39,9 +39,9 @@ ignora el resto hasta que lo necesites.
   quickstart no necesita MCP.
 - El visor abre con las vistas por defecto y oculta la vista experimental
   GitHub/Repo salvo `experimental.viewer.repo: true` (ver [visor](viewer.md)).
-- Si dudas del comando, `scopegrain help` (con o sin palabras) propone los
-  verbos por intención; `scopegrain <verbo> --help` es breve y `--full` añade
-  esquema, ejemplo y notas.
+- Si dudas del comando, `scopegrain --help` propone los verbos por familia;
+  `scopegrain <verbo> --help` es breve y `--full` añade esquema, ejemplo y
+  notas.
 
 ## Los 3 pasos
 
