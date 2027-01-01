@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 2,
+  "label": "before",
+  "task": "f37ebb5b + 0ff34a7f onboarding scripted measurement",
+  "kind": "scripted-measurement (human session NOT simulated)",
+  "generatedAt": "2027-01-01T19:23:58.898Z",
+  "environment": {
+    "node": "v26.8.1",
+    "platform": "win32 10.0.26300",
+    "cwd": ".",
+    "cli": "bin/scopegrain.mjs",
+    "gitHead": "1abf21c2bb088d988d663d141739c5d0ecd3c01f",
+    "gitDirty": true,
+    "isolation": "fixture under TEMP/opencode; SCOPEGRAIN_HOME isolated; SCOPEGRAIN_USER_CONFIG=none; deleted in finally",
+    "repetitions": 3
+  },
+  "flow": "init -> doctor -> context -> workspace init -> first light task -> CLOSE",
+  "totals": {
+    "wallMs": {
+      "runs": [
+        119181,
+        92689,
+        84290
+      ],
+      "median": 92689
+    },
+    "cliMs": {
+      "runs": [
+        117841,
+        91991,
+        83641
+      ],
+      "median": 91991
+    },
+    "invocationsPerRun": 17,
+    "nonNoviceInvocationsPerRun": 15,
+    "happyPathMinimumCommands": 8,
+    "interactivePrompts": 0,
+    "simulatedNoviceErrors": 2,
+    "transitionsToClose": 6
+  },
+  "contours": {
+    "initAppliedFields": [
+      "mode",
+      "applied",
+      "answerGroups",
+      "hosts",
+      "methodology",
+      "nextSteps"
+    ],
+    "initNextSteps": null,
+    "doctorAfterInitNextSteps": null,
+    "doctorAfterInitNonOk": [
+      {
+        "name": "global-state",
+        "severity": "warning",
+        "hasFix": true,
+        "fix": "reconcile via `scopegrain workspace register --project . --apply` (copy-and-keep mirror sync); on both-sides divergence resolve the conflicting files manually first — doctor never deletes or rewrites local or global state, and journal writes stay suspended until the divergence clears"
+      }
+    ],
+    "doctorFinalNextSteps": null
+  },
+  "runs": [
+    {
+      "wallMs": 119181,
+      "cliMs": 117841,
+      "invocations": 17,
+      "finalState": "CLOSE",
+      "finalRevision": 6,
+      "projectWeight": {
+        "afterInit": {
+          "files": 2299,
+          "bytes": 9146902
+        },
+        "atEnd": {
+          "files": 2306,
+          "bytes": 9153594
+        }
+      }
+    },
+    {
+      "wallMs": 92689,
+      "cliMs": 91991,
+      "invocations": 17,
+      "finalState": "CLOSE",
+      "finalRevision": 6,
+      "projectWeight": {
+        "afterInit": {
+          "files": 2299,
+          "bytes": 9146915
+        },
+        "atEnd": {
+          "files": 2306,
+          "bytes": 9153607
+        }
+      }
+    },
+    {
+      "wallMs": 84290,
+      "cliMs": 83641,
+      "invocations": 17,
+      "finalState": "CLOSE",
+      "finalRevision": 6,
+      "projectWeight": {
+        "afterInit": {
+          "files": 2299,
+          "bytes": 9146905
+        },
+        "atEnd": {
+          "files": 2306,
+          "bytes": 9153597
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "01-init",
+      "command": "node bin/scopegrain.mjs init --project <project> --defaults --install-hooks --apply",
+      "cwd": ".",
+      "elapsedMs": 58027,
+      "exitCode": 0,
+      "stdoutBytes": 204689,
+      "stdoutLines": 2456,
+      "stderr": null,
+      "summary": {
+        "mode": "applied",
+        "applied": true,
+        "answerGroups": [
+          "name",
+          "locale",
+          "hosts",
+          "paths",
+          "versioning",
+          "methodology"
+        ],
+        "hosts": [
+          "codex",
+          "opencode",
+          "copilot",
+          "hermes",
+          "kilo"
+        ],
+        "methodology": "organic-sdd",
+        "nextSteps": null
+      }
+    },
+    {
+      "name": "02-doctor-after-init",
+      "command": "node bin/scopegrain.mjs doctor --project <project>",
+      "cwd": ".",
+      "elapsedMs": 21504,
+      "exitCode": 0,
+      "stdoutBytes": 11310,
+      "stdoutLines": 431,
+      "stderr": null,
+      "summary": {
+        "status": "needs-attention",
+        "summary": {
+          "ok": 56,
+          "warnings": 1,
+          "failures": 0
+        },
+        "nonOk": [
+          {
+            "name": "global-state",
+            "severity": "warning",
+            "hasFix": true,
+            "fix": "reconcile via `scopegrain workspace register --project . --apply` (copy-and-keep mirror sync); on both-sides divergence resolve the conflicting files manually first — doctor never deletes or rewrites local or global state, and journal writes stay suspended until the divergence clears"
+          }
+        ],
+        "topLevelNextSteps": null
+      }
+    },
+    {
+      "name": "03-context-before-workspace",
+      "command": "node bin/scopegrain.mjs context --project <project>",
+      "cwd": ".",
+      "elapsedMs": 957,
+      "exitCode": 0,
+      "stdoutBytes": 20926,
+      "stdoutLines": 539,
+      "stderr": null,
+      "summary": {
+        "wire": {
+          "estimatedTokens": 976,
+          "estimator": "utf8-bytes/4",
+          "bytes": 3904
+        },
+        "totalExcludingSelf": 473,
+        "intake": {
+          "mode": "off"
+        },
+        "tasks": {
+          "total": 0,
+          "open": 0,
+          "readyTotal": 0,
+          "readyShown": 0
+        },
+        "workspace": {
+          "enrolled": false,
+          "reason": "WORKSPACE_NOT_FOUND"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "04-workspace-init",
+      "command": "node bin/scopegrain.mjs workspace init --project <project> --apply",
+      "cwd": ".",
+      "elapsedMs": 2160,
+      "exitCode": 0,
+      "stdoutBytes": 477,
+      "stdoutLines": 20,
+      "stderr": null,
+      "summary": {
+        "mode": "applied",
+        "areas": []
+      }
+    },
+    {
+      "name": "05-context-empty-workspace",
+      "command": "node bin/scopegrain.mjs context --project <project>",
+      "cwd": ".",
+      "elapsedMs": 1347,
+      "exitCode": 0,
+      "stdoutBytes": 20718,
+      "stdoutLines": 537,
+      "stderr": null,
+      "summary": {
+        "wire": {
+          "estimatedTokens": 927,
+          "estimator": "utf8-bytes/4",
+          "bytes": 3705
+        },
+        "totalExcludingSelf": 425,
+        "intake": {
+          "mode": "off"
+        },
+        "tasks": {
+          "total": 0,
+          "open": 0,
+          "readyTotal": 0,
+          "readyShown": 0
+        },
+        "workspace": {
+          "reason": null
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "06-task-create",
+      "command": "node bin/scopegrain.mjs task create --project <project> --input C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-onboarding-measure-before-2027-01-01T19-18-54-694Z-1\\project\\task.json --apply",
+      "cwd": ".",
+      "elapsedMs": 1231,
+      "exitCode": 0,
+      "stdoutBytes": 1714,
+      "stdoutLines": 63,
+      "stderr": null,
+      "summary": {
+        "mode": "applied",
+        "state": "PLAN",
+        "revision": 0,
+        "id": "adf05afe-0a61-49a3-a1d4-c10c794cc8c7",
+        "slug": "001-primera-tarea-del-quickstart"
+      }
+    },
+    {
+      "name": "07-context-first-task",
+      "command": "node bin/scopegrain.mjs context --project <project>",
+      "cwd": ".",
+      "elapsedMs": 1031,
+      "exitCode": 0,
+      "stdoutBytes": 20913,
+      "stdoutLines": 546,
+      "stderr": null,
+      "summary": {
+        "wire": {
+          "estimatedTokens": 957,
+          "estimator": "utf8-bytes/4",
+          "bytes": 3828
+        },
+        "totalExcludingSelf": 455,
+        "intake": {
+          "mode": "off"
+        },
+        "tasks": {
+          "total": 1,
+          "open": 1,
+          "readyTotal": 1,
+          "readyShown": 1
+        },
+        "workspace": {
+          "reason": null
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "08-transition-ACT",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 ACT --revision 0 --apply",
+      "cwd": ".",
+      "elapsedMs": 1126,
+      "exitCode": 0,
+      "stdoutBytes": 1638,
+      "stdoutLines": 63,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "09-novice-ACCEPT-from-ACT",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 ACCEPT --revision 1 --apply",
+      "cwd": ".",
+      "elapsedMs": 1354,
+      "exitCode": 1,
+      "stdoutBytes": 0,
+      "stdoutLines": 1,
+      "stderr": "{\n  \"error\": {\n    \"code\": \"INVALID_TRANSITION\",\n    \"message\": \"transition ACT -> ACCEPT is not allowed by workflow policy\",\n    \"retryable\": false\n  }\n}",
+      "summary": {
+        "error": "INVALID_TRANSITION",
+        "message": "transition ACT -> ACCEPT is not allowed by workflow policy"
+      }
+    },
+    {
+      "name": "10-novice-VERIFY-stale-revision",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 VERIFY --revision 0 --evidence C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-onboarding-measure-before-2027-01-01T19-18-54-694Z-1\\project\\evidence.json --apply",
+      "cwd": ".",
+      "elapsedMs": 2113,
+      "exitCode": 1,
+      "stdoutBytes": 0,
+      "stdoutLines": 1,
+      "stderr": "{\n  \"error\": {\n    \"code\": \"REVISION_MISMATCH\",\n    \"message\": \"expected revision 0 but stored 1\",\n    \"retryable\": true,\n    \"expectedRevision\": 0,\n    \"actualRevision\": 1\n  }\n}",
+      "summary": {
+        "error": "REVISION_MISMATCH",
+        "message": "expected revision 0 but stored 1"
+      }
+    },
+    {
+      "name": "11-transition-VERIFY",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 VERIFY --revision 1 --evidence C:\\Users\\Eros\\AppData\\Local\\Temp\\opencode\\sg-onboarding-measure-before-2027-01-01T19-18-54-694Z-1\\project\\evidence.json --apply",
+      "cwd": ".",
+      "elapsedMs": 1076,
+      "exitCode": 0,
+      "stdoutBytes": 2346,
+      "stdoutLines": 86,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "12-transition-EVALUATE",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 EVALUATE --revision 2 --apply",
+      "cwd": ".",
+      "elapsedMs": 1283,
+      "exitCode": 0,
+      "stdoutBytes": 2591,
+      "stdoutLines": 95,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "13-transition-REVIEW",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 REVIEW --revision 3 --apply",
+      "cwd": ".",
+      "elapsedMs": 926,
+      "exitCode": 0,
+      "stdoutBytes": 2788,
+      "stdoutLines": 102,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "14-transition-ACCEPT",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 ACCEPT --revision 4 --apply",
+      "cwd": ".",
+      "elapsedMs": 907,
+      "exitCode": 0,
+      "stdoutBytes": 3007,
+      "stdoutLines": 110,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "15-transition-CLOSE",
+      "command": "node bin/scopegrain.mjs task transition --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7 CLOSE --revision 5 --apply",
+      "cwd": ".",
+      "elapsedMs": 834,
+      "exitCode": 0,
+      "stdoutBytes": 3478,
+      "stdoutLines": 123,
+      "stderr": null,
+      "summary": {}
+    },
+    {
+      "name": "16-doctor-final",
+      "command": "node bin/scopegrain.mjs doctor --project <project>",
+      "cwd": ".",
+      "elapsedMs": 21116,
+      "exitCode": 0,
+      "stdoutBytes": 13755,
+      "stdoutLines": 449,
+      "stderr": null,
+      "summary": {
+        "status": "needs-attention",
+        "summary": {
+          "ok": 53,
+          "warnings": 4,
+          "failures": 0
+        },
+        "nonOk": [
+          {
+            "name": "global-state",
+            "severity": "warning"
+          },
+          {
+            "name": "structure-index",
+            "severity": "warning"
+          },
+          {
+            "name": "verification-evidence",
+            "severity": "warning"
+          },
+          {
+            "name": "review-independence",
+            "severity": "warning"
+          }
+        ],
+        "topLevelNextSteps": null
+      }
+    },
+    {
+      "name": "17-task-show-final",
+      "command": "node bin/scopegrain.mjs task show --project <project> adf05afe-0a61-49a3-a1d4-c10c794cc8c7",
+      "cwd": ".",
+      "elapsedMs": 849,
+      "exitCode": 0,
+      "stdoutBytes": 3373,
+      "stdoutLines": 134,
+      "stderr": null,
+      "summary": {
+        "state": "CLOSE",
+        "revision": 6,
+        "verification": true,
+        "review": true
+      }
+    }
+  ],
+  "manualSteps": [
+    {
+      "name": "user-edit-scoped-file",
+      "elapsedMs": 1
+    },
+    {
+      "name": "run-verification-check",
+      "elapsedMs": 402,
+      "exitCode": 0
+    }
+  ],
+  "staticInventory": {
+    "mcp": {
+      "fullToolsAtHead": 79,
+      "coreToolsAtHead": 25,
+      "coreAdvertisedAtHead": 26,
+      "discoveryTool": "scopegrain_find_tool",
+      "note": "source inventory at HEAD (not a live tools/list call); core = CORE_TOOL_NAMES + find_tool"
+    },
+    "viewer": {
+      "viewComponentFiles": 19,
+      "defaultVisibleViews": 18,
+      "experimentalViews": 1,
+      "experimentalView": "Repo (github) gated by experimental.viewer.repo",
+      "note": "docs/viewer.md: 18 default views, experimental Repo hidden unless opt-in"
+    },
+    "quickstartDisclosure": {
+      "mentionsCoreProfile": false,
+      "mentionsCoreProfileEn": false,
+      "uuidPlaceholders": 8,
+      "quickstartManualUuidInsertions": 8,
+      "quickstartTaskTransitionLines": 8,
+      "nextStepsMentioned": false
+    }
+  },
+  "verdict": {
+    "measurementKind": "scripted: a script driving the real CLI is not a human; it does not measure comprehension, hesitation or recovery",
+    "quickstartUnder10Min": {
+      "humanThresholdMs": 600000,
+      "scriptedMedianWallMs": 92689,
+      "scriptedWithinBudget": true,
+      "human": "not-measured: requires a human session per docs/internal/onboarding-human-protocol.md"
+    },
+    "humanProtocol": "docs/internal/onboarding-human-protocol.md"
+  }
+}

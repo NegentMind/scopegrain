@@ -136,6 +136,30 @@ scopegrain config set --input user-defaults.json --apply
    node .\bin\scopegrain.mjs doctor --project "C:\ruta\mi-proyecto"
    ```
 
+## Divulgacion progresiva: defaults visibles y proximo paso
+
+Cada salida del CLI es JSON y añade solo lo necesario para el paso siguiente:
+
+- `init --defaults` (sin terminal) imprime las `answers` efectivas que aceptó:
+  hosts detectados (o el minimo declarado `generic`), metodologia `organic-sdd`,
+  versionado en `false` y rutas bajo `.scopegrain/`. Tras `init --apply` la
+  respuesta añade `nextSteps` con los cinco comandos siguientes (`doctor`,
+  `context`, primera tarea, visor y perfil MCP `core`); el mismo bloque aplica
+  a `init --guided --apply`.
+- `doctor` añade `nextSteps`: cada check no-ok con su `fix`, primero fallos y
+  despues avisos, con tope de 8. Con `status: "ready"` el array queda vacio.
+  Los avisos con `severity: "warning"` (`failures: 0`) no bloquean.
+- `scopegrain help` y `<verbo> --help` son la via corta para descubrir flags
+  (`--full` añade esquema de entrada, ejemplo, codigos de salida y notas).
+- El servidor MCP anuncia el catalogo `full` por defecto; `--tools core` limita
+  la superficie al subconjunto diario y activa el resto bajo demanda con
+  `scopegrain_find_tool` (ver [MCP](mcp.md)).
+- El visor abre con las vistas por defecto; la vista experimental GitHub/Repo
+  solo aparece con `experimental.viewer.repo: true` (ver [visor](viewer.md)).
+- Las preguntas personales (`init --guided --personal`) son opt-in: cada una
+  explica sus opciones y propone un default recomendado; una respuesta vacia
+  conserva el default.
+
 ## Siguientes pasos tras `doctor`
 
 Con la configuracion y los archivos generados sanos, el orden habitual es:

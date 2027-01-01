@@ -518,7 +518,13 @@ export async function run(argv, io) {
         const { runDoctor } = await importCliModule('./core/doctor.mjs');
         const { withBackupDoctorCheck } =
           await importCliModule('./cli/backup-crypto.mjs');
-        result = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
+        const { doctorNextSteps } =
+          await importCliModule('./cli/onboarding-next-steps.mjs');
+        const report = withBackupDoctorCheck(runDoctor(doctorCtx), doctorCtx);
+        // Additive, bounded action list (tasks f37ebb5b/0ff34a7f): every
+        // non-ok check already carries a fix; nextSteps puts them worst
+        // first so the CLI surface is actionable without reading all checks.
+        result = { ...report, nextSteps: doctorNextSteps(report) };
       }
     } else if (cmdKey === 'mcp') {
       const { startMCPServer } = await importCliModule('./mcp/server.mjs');
