@@ -1106,8 +1106,8 @@ export interface ActiveTaskResponse {
   error?: { code: string; message: string };
 }
 
-// Mirrors src/telemetry/devin.mjs SessionConsumption. Optional on Metrics:
-// the API only attaches it when the telemetry adapter ran.
+// Mirrors src/telemetry/sessions.mjs SessionConsumption. Optional on Metrics:
+// the API attaches it from the declared session records.
 export interface SessionConsumption {
   // For session aggregates this describes the declared-only `tokens`
   // figure; estimated presence rides in estimatedTokens/estimatedEvents.

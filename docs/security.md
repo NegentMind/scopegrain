@@ -284,12 +284,14 @@ el código y está fijada por `tests/airgap.test.mjs`.
 - El núcleo local (tareas, planes, journal, `doctor`, `context`,
   estructura, métricas, memoria local y el resto de verbos de
   registro) no abre conexiones salientes: es categoría (a), **ninguna
-  salida en ejecución normal**. En `src/` hay exactamente dos puntos de
-  llamada saliente, ambos explícitos: el downloader de VantaDB
+  salida en ejecución normal**. En `src/` hay exactamente un punto de
+  llamada saliente, explícito: el downloader de VantaDB
   (`https.get` en `src/integrations/vantadb-runtime.mjs`, usado solo por
-  `vantadb setup --apply` ante un miss de caché) y el helper de
-  librería Devin (`fetchImpl` en `src/telemetry/devin.mjs`, sin ningún
-  llamador CLI/MCP/viewer hoy). No hay WebSocket, `net.connect`,
+  `vantadb setup --apply` ante un miss de caché). El antiguo helper de
+  librería Devin (`src/telemetry/devin.mjs`) se retiró en la fase 2 de
+  ADR 0013; la agregación declarada de consumo de sesiones vive ahora en
+  `src/telemetry/sessions.mjs` y es puramente local, sin red ni
+  credenciales. No hay WebSocket, `net.connect`,
   `dns.lookup` ni cliente `http.request` en `src/`; tampoco
   telemetría externa ni comprobación de actualizaciones: la
   telemetría derivada se pliega localmente (tarea 427) y la
@@ -320,7 +322,7 @@ el código y está fijada por `tests/airgap.test.mjs`.
 | `vantadb status` (sin `--probe`) | Sí | Lee configuración y journal locales; no spawnea. |
 | Verbos `vantadb get/search/list/recall/context/sync/...` con backend enrolado | Scopegrain no abre socket | Spawnean el binario enrolado local por stdio (`--mcp`); que ese binario no use red es garantía del binario externo (digest pineado), fuera del alcance de esta matriz — evítalos si la VPC exige cero procesos externos. |
 | `vantadb setup --apply` sin `--binary` y sin caché | **No** | Descarga HTTPS a releases de GitHub (allowlist de hosts + sha256). En VPC: preprovisiona con `--binary` o siembra la caché fuera antes de cerrar la red. |
-| Helper Devin `getSessionConsumption` (librería, sin llamador hoy) | **No si se enlaza con credenciales** | Haría `fetch` a `api.devin.ai`; sin `DEVIN_API_KEY` resuelve `unavailable/no_credentials` sin llamar. En VPC: no enlazarlo ni exportar la clave. |
+| Helper Devin `getSessionConsumption` | **Retirado** | Eliminado en la fase 2 de ADR 0013 junto con `src/telemetry/devin.mjs`; no queda llamada saliente de telemetría en `src/`. |
 | `dist` con `source.uri` o catálogo `https://` | No-op con error claro | Falla en local con `REMOTE_CATALOG_UNSUPPORTED` (y `PIN_REQUIRED` sin sha256): nunca intenta descargar. Usa `file://`. |
 | `host activate`/`host gate`, `verify run`, `worktree` | Local, salvo lo que el operador apruebe | Escriben ficheros locales / ejecutan git o el argv aprobado; si ese argv usa red, es responsabilidad del comando aprobado, no del núcleo. `update` re-proyecta ficheros locales, sin registro de paquetes. |
 
@@ -341,8 +343,7 @@ el código y está fijada por `tests/airgap.test.mjs`.
    suite representativa: `node --test tests/airgap.test.mjs` exige
    cero llamadas salientes en `doctor`, `task list`, `context
    --no-vantadb` y `journal verify`, cero fetch ante un catálogo
-   remoto, cero fetch en un setup VantaDB con caché y silencio sin
-   credenciales del helper Devin. La suite completa
+   remoto y cero fetch en un setup VantaDB con caché. La suite completa
    (`npm test`) debe pasar igual en una VPC sin salida.
 
 ## Identidad federada (OIDC/OAuth): se consume, nunca se emite

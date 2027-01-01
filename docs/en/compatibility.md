@@ -13,6 +13,14 @@ support ([ADR 0013](../adr/0013-opencode-only-host-scope.md),
 [native host projections](native-hosts.md)). Documented compatibility does
 not certify equivalent behavior across products.
 
+Phase 2 (2026-12-31) retired the legacy-only modules and tests
+listed in [ADR 0013](../adr/0013-opencode-only-host-scope.md) and
+[native host projections](native-hosts.md): the Qoder renderer, the extra
+Claude Code and Cursor ECC projections, the Codex ECC plugin and the Devin
+HTTP helper (`src/telemetry/devin.mjs`, replaced by network-free
+`src/telemetry/sessions.mjs`). The remaining legacy projections stay
+frozen for compatibility; no support or maintenance is promised.
+
 ## Host matrix
 
 The matrix below summarizes the entry point and MCP proposal for the

@@ -73,7 +73,7 @@ import {
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
 import { outcomeMetrics, verifyRunMetrics } from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
-import { aggregateSessionUsage } from '../../telemetry/devin.mjs';
+import { aggregateSessionUsage } from '../../telemetry/sessions.mjs';
 
 export const ARTIFACT_KINDS = Object.freeze(
   ['spec', 'design', 'migration', 'report', 'research', 'decision', 'lesson',
