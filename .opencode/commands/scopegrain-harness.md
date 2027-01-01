@@ -3,7 +3,7 @@ name: "scopegrain-harness"
 description: "Compatibility alias: harness"
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.1"
+  scopegrain-version: "0.3.0"
   source: "command/harness"
 ---
 

@@ -4,7 +4,7 @@ description: "Coordinate work, human decisions, scoped delegation and delivery."
 mode: subagent
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.1"
+  scopegrain-version: "0.3.0"
   source: "agent/lead"
 ---
 

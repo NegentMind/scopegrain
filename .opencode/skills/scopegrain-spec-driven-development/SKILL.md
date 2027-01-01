@@ -3,7 +3,7 @@ name: "scopegrain-spec-driven-development"
 description: "Use for explicitly requested formal specifications or sensitive and substantial changes that require a falsifiable change contract."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.1"
+  scopegrain-version: "0.3.0"
   source: "skill/spec-driven-development"
 ---
 

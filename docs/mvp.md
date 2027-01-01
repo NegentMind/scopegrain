@@ -34,7 +34,7 @@
 - No autentica identidad ni la evidencia: son declaraciones registradas.
 - No hay servidor multiusuario ni sincronización: el estado es local (operador único) y no viaja en un clon por defecto; compartir evidencia es un [export opt-in de solo lectura](evidence-export.md).
 - **No hay claim de mejora de outcome**: los benchmarks pareados v1/v2 con modelo real quedaron saturados y no discriminan; el valor demostrable hoy es proceso, evidencia y continuidad.
-- La release npm `0.2.1` está publicada; los cambios posteriores al release que siguen la guía abierta del repo figuran en [CHANGELOG](../CHANGELOG.md) como `Unreleased`.
+- La release npm `0.3.0` está publicada; los cambios posteriores al release que siguen la guía abierta del repo figuran en [CHANGELOG](../CHANGELOG.md) como `Unreleased`.
 
 ## Cómo se valida el MVP
 

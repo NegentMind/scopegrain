@@ -2,7 +2,7 @@
 description: "Review a change for behavioral risks and missing verification."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.1"
+  scopegrain-version: "0.3.0"
   source: "command/review-change"
 ---
 

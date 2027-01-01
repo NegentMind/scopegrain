@@ -2,7 +2,7 @@
 description: "Analyze structural impact with available graph and source evidence."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.2.1"
+  scopegrain-version: "0.3.0"
   source: "command/analyze-structure"
 ---
 

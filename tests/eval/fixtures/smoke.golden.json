@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.2.1"
+    "scopegrain": "0.3.0"
   },
   "setup": {
     "files": {
@@ -63,12 +63,7 @@
         "applied": true,
         "workspace": {
           "revision": 0,
-          "areas": [
-            {
-              "key": "project",
-              "name": "eval-smoke"
-            }
-          ]
+          "areas": []
         }
       },
       "expectState": {
@@ -110,10 +105,8 @@
         },
         "workspace": {
           "revision": 0,
-          "areas": 1,
-          "areaKeys": [
-            "project"
-          ]
+          "areas": 0,
+          "areaKeys": []
         },
         "tasks": {
           "total": 0,
@@ -201,8 +194,12 @@
       ],
       "expectExit": 0,
       "expectEnvelope": {
-        "state": "ACT",
-        "revision": 1
+        "mode": "applied",
+        "applied": true,
+        "task": {
+          "state": "ACT",
+          "revision": 1
+        }
       },
       "expectState": {
         "json": [
@@ -295,6 +292,16 @@
     },
     {
       "cmd": [
+        "structure",
+        "refresh",
+        "--project",
+        "@root",
+        "--apply"
+      ],
+      "expectExit": 0
+    },
+    {
+      "cmd": [
         "doctor",
         "--project",
         "@root"
@@ -325,10 +332,11 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 959,
+        "created": 960,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
+          ".scopegrain/agent-manual.md",
           ".scopegrain/discovery.json",
           "AGENTS.md",
           "CLAUDE.md",
@@ -1272,7 +1280,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-finish/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-handoff/SKILL.md",
-          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-workflow-status/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-research/SKILL.md",
@@ -1297,7 +1305,7 @@
           "existing": []
         },
         "counts": {
-          "create": 959,
+          "create": 960,
           "noop": 0,
           "conflict": 0
         }
@@ -1324,13 +1332,7 @@
           "revision": 0,
           "createdAt": "<TS>",
           "updatedAt": "<TS>",
-          "areas": [
-            {
-              "id": "<UUID>",
-              "key": "project",
-              "name": "eval-smoke"
-            }
-          ]
+          "areas": []
         },
         "created": 1,
         "files": [
@@ -1382,12 +1384,11 @@
         },
         "workspace": {
           "revision": 0,
-          "areas": 1,
-          "areaKeys": [
-            "project"
-          ]
+          "areas": 0,
+          "areaKeys": []
         },
         "activeTask": null,
+        "nextSteps": null,
         "savepoint": null,
         "tasks": {
           "total": 0,
@@ -1426,8 +1427,8 @@
           "summary": {
             "generatedAt": "<TS>",
             "files": 3,
-            "bytes": 5702,
-            "lines": 135,
+            "bytes": 9440,
+            "lines": 203,
             "languages": 2,
             "filesTruncated": false,
             "graph": {
@@ -1475,7 +1476,294 @@
           "recall": null,
           "skipped": true
         },
-        "tokenEstimate": "<VOLATILE>"
+        "tokenEstimate": "<VOLATILE>",
+        "mcpParity": {
+          "schemaVersion": 1,
+          "profile": "full",
+          "fullTaskFlowViaMcp": true,
+          "fullTaskFlowScope": "light/typed-v1 task flow via the full profile; the cliOnly list enumerates every remaining CLI-only capability (plan create/list, sessions, legacy artifacts, admin, journals, distribution, structure, etc.)",
+          "shellFallbackRequired": true,
+          "discovery": {
+            "mode": "direct",
+            "tool": null,
+            "activateArgument": null,
+            "note": "Full advertises every registered tool (79 today) with no discovery meta-tool; use --tools core for a smaller surface."
+          },
+          "cliOnly": [
+            {
+              "capability": "plan create",
+              "command": "scopegrain plan create --project PATH --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "creating a plan; plan_update only patches an existing plan",
+              "reason": "Plan creation has no MCP tool; use the CLI plan create verb."
+            },
+            {
+              "capability": "plan continue driver",
+              "command": "scopegrain plan continue --project PATH KEY [--apply]",
+              "needsShell": true,
+              "whenRequired": "advancing a plan across host turns from its run-state checkpoint (hooks halt, budgets, fail modes, Gate V/approval waits)",
+              "reason": "The between-turn continuation decision is a CLI verb with no MCP tool; the host/scheduler invokes it once per turn and repeats until decision=stop."
+            },
+            {
+              "capability": "session create for schema v2 review contexts",
+              "command": "scopegrain session create --task UUID --limit N --apply",
+              "needsShell": true,
+              "whenRequired": "registering author/reviewer sessions for schemaVersion 2 fresh review evidence",
+              "reason": "SchemaVersion 2 fresh review contexts require registered sessions created through CLI session create; no MCP session create tool exists."
+            },
+            {
+              "capability": "artifact add for review/decision/research/report-v1/handoff/lesson",
+              "command": "scopegrain artifact add KIND --project PATH --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "creating non-typed/legacy artifact kinds outside specification/design/outcome",
+              "reason": "MCP create tools cover typed specification/design/outcome only; other artifact kinds and legacy V1 reports require CLI artifact add."
+            },
+            {
+              "capability": "design/outcome show",
+              "command": "scopegrain design show --project PATH UUID [--owned]",
+              "needsShell": true,
+              "whenRequired": "reading owned design/outcome records",
+              "reason": "Owned design/outcome reads have no MCP show tool; use CLI design show or outcome show --owned."
+            },
+            {
+              "capability": "admin host activate/manifest/parity/gate/update/structure refresh/inspect --save",
+              "command": "scopegrain host activate --project PATH --host HOST --apply",
+              "needsShell": true,
+              "whenRequired": "host activation, self-update, structure refresh or inspect --save",
+              "reason": "Host activation, self-update, structure refresh and inspect --save are administrative CLI-only operations."
+            },
+            {
+              "capability": "journal recover",
+              "command": "scopegrain journal recover OPERATION --project PATH --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "recovering a wedged journal operation",
+              "reason": "Journal recovery is an administrative CLI-only operation."
+            },
+            {
+              "capability": "workspace init/show/register",
+              "command": "scopegrain workspace show --project PATH [--config REL]",
+              "needsShell": true,
+              "whenRequired": "enrolling, reading or registering the workspace descriptor",
+              "reason": "Workspace descriptor show/init and global-home register have no MCP tool; context only summarizes an enrolled workspace."
+            },
+            {
+              "capability": "capture create / capture review / capture show / capture proposals",
+              "command": "scopegrain capture create --project PATH [--config REL] --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "capturing external input for later review or reviewing pending proposals",
+              "reason": "Captures and capture review are CLI-only; no MCP capture tool exists."
+            },
+            {
+              "capability": "rule list/show/propose/approve/archive/import",
+              "command": "scopegrain rule list --project PATH [--config REL]",
+              "needsShell": true,
+              "whenRequired": "managing local overlay rules (propose, approve, archive, import)",
+              "reason": "Local rule lifecycle is CLI-only; no MCP rule tool exists."
+            },
+            {
+              "capability": "report save/list",
+              "command": "scopegrain report save --project PATH [--apply]",
+              "needsShell": true,
+              "whenRequired": "persisting or listing doctor reports",
+              "reason": "Persisted report management has no MCP tool."
+            },
+            {
+              "capability": "savepoint save/show",
+              "command": "scopegrain savepoint show [--project PATH] [--config REL]",
+              "needsShell": true,
+              "whenRequired": "writing or reading a journaled context save point",
+              "reason": "Save points are CLI-only; the context packet only reads a verified tip."
+            },
+            {
+              "capability": "verify discover/approve-discovered",
+              "command": "scopegrain verify discover --project PATH [--apply] [--approve]",
+              "needsShell": true,
+              "whenRequired": "discovering candidate verification commands or bulk-approving stored inferred ones",
+              "reason": "Discovery and bulk approval have no MCP tool; verify_list/add/approve/run are exposed over MCP."
+            },
+            {
+              "capability": "hooks install/uninstall/halt/resume",
+              "command": "scopegrain hooks install --project PATH [--apply]",
+              "needsShell": true,
+              "whenRequired": "installing or controlling git post-commit hooks",
+              "reason": "Git hook management is CLI-only."
+            },
+            {
+              "capability": "config path/show/set",
+              "command": "scopegrain config show",
+              "needsShell": true,
+              "whenRequired": "reading or writing user-global onboarding configuration",
+              "reason": "User-global configuration verbs have no MCP tool."
+            },
+            {
+              "capability": "worktree create/list/remove/sync",
+              "command": "scopegrain worktree list --project PATH [--config REL]",
+              "needsShell": true,
+              "whenRequired": "creating, listing, removing or syncing linked git worktrees",
+              "reason": "Worktree management is pure git and CLI-only."
+            },
+            {
+              "capability": "dist run/stack/compose/validate/bundle-validate/extension-register/extension-list/extension-activate/extension-deactivate/extension-remove/bundle-install/bundle-mount/bundle-unmount/bundle-uninstall/mounted-list/selftest/journal/pack/preset-register/preset-list/preset-remove",
+              "command": "scopegrain dist mounted-list --project PATH",
+              "needsShell": true,
+              "whenRequired": "assembling, validating, installing or mounting distribution bundles and extensions",
+              "reason": "Distribution management is CLI-only; no MCP dist tool exists."
+            },
+            {
+              "capability": "view",
+              "command": "scopegrain view --project PATH [--config REL] [--port N] [--host ADDR] [--allow-write] [--allow-config-write] [--allow-data-write] [--allow-global-config-write] [--no-reload]",
+              "needsShell": true,
+              "whenRequired": "serving the loopback API/viewer",
+              "reason": "The viewer server is a long-running CLI process, not an MCP tool."
+            },
+            {
+              "capability": "eval replay",
+              "command": "scopegrain eval replay --project PATH --input FILE [--baseline FILE]",
+              "needsShell": true,
+              "whenRequired": "replaying deterministic eval fixtures against a baseline",
+              "reason": "Eval replay is a CLI-only verification floor."
+            },
+            {
+              "capability": "catalog check/select/legacy/legacy-show",
+              "command": "scopegrain catalog check [--project PATH]",
+              "needsShell": true,
+              "whenRequired": "checking catalog integrity, selecting a catalog preset or reading frozen legacy metadata",
+              "reason": "Catalog integrity/selection/legacy verbs have no MCP tool; catalog_list/get are exposed."
+            },
+            {
+              "capability": "resource restore-plan/restore/ecc-convert",
+              "command": "scopegrain resource restore-plan --project PATH --input FILE",
+              "needsShell": true,
+              "whenRequired": "restoring pinned catalog resources or converting ECC bundles",
+              "reason": "Resource restore and conversion are CLI-only; resource_search/resource_diagnose are exposed."
+            },
+            {
+              "capability": "skills index",
+              "command": "scopegrain skills index --project PATH [--config REL] [--apply]",
+              "needsShell": true,
+              "whenRequired": "rebuilding the derived multi-root skills manifest index",
+              "reason": "The skills index is a derived write/rebuild verb; MCP exposes read-only skills_status/list/show/search."
+            },
+            {
+              "capability": "lifecycle init/adopt/update/backup/restore/uninstall/helper install/helper list",
+              "command": "scopegrain update --project PATH [--config REL] [--reconcile] [--diff] [--apply]",
+              "needsShell": true,
+              "whenRequired": "bootstrapping, adopting, updating, backing up, restoring or uninstalling a project",
+              "reason": "Project lifecycle and helper management are administrative CLI-only verbs."
+            },
+            {
+              "capability": "plan create/list/show/status/validate/conclude/merge-step/run/stories/doc",
+              "command": "scopegrain plan show KEY",
+              "needsShell": true,
+              "whenRequired": "creating, listing, validating, concluding or merging plan steps",
+              "reason": "MCP exposes plan_get/plan_next/plan_preview/plan_update only; the remaining plan verbs are CLI-only."
+            },
+            {
+              "capability": "specification clarify",
+              "command": "scopegrain specification clarify --project PATH --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "recording a clarification session for a specification",
+              "reason": "Clarification sessions have no MCP tool; specification_create/get are exposed."
+            },
+            {
+              "capability": "constitution show/set",
+              "command": "scopegrain constitution show --project PATH",
+              "needsShell": true,
+              "whenRequired": "reading or setting the versioned project constitution",
+              "reason": "Constitution management is CLI-only."
+            },
+            {
+              "capability": "activity record",
+              "command": "scopegrain activity record --project PATH --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "recording retroactive activity outside the task loop",
+              "reason": "Activity recording has no MCP tool."
+            },
+            {
+              "capability": "artifact add/list",
+              "command": "scopegrain artifact list KIND",
+              "needsShell": true,
+              "whenRequired": "listing artifacts or adding legacy artifact kinds not covered by typed create tools",
+              "reason": "Only artifact_get and the typed specification/design/outcome create tools are exposed over MCP."
+            },
+            {
+              "capability": "session create/record",
+              "command": "scopegrain session record UUID --revision N --input FILE [--apply]",
+              "needsShell": true,
+              "whenRequired": "creating a review session or recording session token usage",
+              "reason": "MCP exposes session_get/resume only; creating/recording sessions is CLI-only."
+            },
+            {
+              "capability": "journal list/show/verify/checkpoint/export-anchor/verify-anchor/export-telemetry/verify-telemetry/export-siem/compact/legal-hold place/release/rotate-key",
+              "command": "scopegrain journal list --project PATH [--config REL] [--since-sequence N] [--limit N]",
+              "needsShell": true,
+              "whenRequired": "inspecting, verifying, exporting, compacting or holding the journal",
+              "reason": "Journal administration is CLI-only (context reports only the pending count)."
+            },
+            {
+              "capability": "migration list",
+              "command": "scopegrain migration list --project PATH [--config REL]",
+              "needsShell": true,
+              "whenRequired": "listing stored formal-binding migration artifacts",
+              "reason": "MCP exposes migration_get/create/apply; migration list is CLI-only."
+            },
+            {
+              "capability": "structure scan/status/show/refresh",
+              "command": "scopegrain structure status --project PATH [--config REL]",
+              "needsShell": true,
+              "whenRequired": "scanning or refreshing the structural code index",
+              "reason": "Structure index administration is CLI-only; context reports status only."
+            },
+            {
+              "capability": "vantadb setup/sync/list/reinforce/distill/sync-memory/sync-persona",
+              "command": "scopegrain vantadb status --project PATH [--probe] [--timeout MS]",
+              "needsShell": true,
+              "whenRequired": "enrolling, synchronizing or tuning the optional VantaDB backend",
+              "reason": "MCP exposes memory_status/get/search/recall/context only; enrollment and sync verbs are CLI-only."
+            },
+            {
+              "capability": "task activate/active/deactivate/doc/gate/analyze/converge/archive/restore",
+              "command": "scopegrain task active --project PATH",
+              "needsShell": true,
+              "whenRequired": "managing or explicitly recovering the active-task pointer (activate/active/deactivate), derived task doc, gate evaluation, convergence checks or archive/restore of terminal tasks",
+              "reason": "These task verbs have no MCP tool; lifecycle/create/meta/transition/links are exposed. Active-task recovery outside a blocked native shell uses task activate/deactivate from an allowed shell/host or an MCP lifecycle transition."
+            },
+            {
+              "capability": "investigate/assess",
+              "command": "scopegrain investigate --project PATH [--config REL] [--save] [--diff]",
+              "needsShell": true,
+              "whenRequired": "semantic project investigation or unified-diff risk assessment",
+              "reason": "Investigation and diff risk classification are CLI-only; MCP inspect covers manifest discovery only."
+            }
+          ]
+        },
+        "hostGates": {
+          "opencode": {
+            "configured": false,
+            "host": "opencode",
+            "installed": false,
+            "status": "not-installed",
+            "plugin": ".opencode/plugins/scopegrain-gate.js",
+            "bridge": ".opencode/scopegrain-gate-bridge.mjs",
+            "files": [
+              {
+                "role": "plugin",
+                "rel": ".opencode/plugins/scopegrain-gate.js",
+                "present": false
+              },
+              {
+                "role": "bridge",
+                "rel": ".opencode/scopegrain-gate-bridge.mjs",
+                "present": false
+              }
+            ],
+            "missing": [
+              ".opencode/plugins/scopegrain-gate.js",
+              ".opencode/scopegrain-gate-bridge.mjs"
+            ],
+            "installCommand": "scopegrain host activate --project . --host opencode --gate-only --apply"
+          }
+        }
       },
       "stderr": ""
     },
@@ -1597,36 +1885,41 @@
       ],
       "exit": 0,
       "stdout": {
-        "schemaVersion": 1,
-        "id": "<UUID>",
-        "title": "Eval smoke task",
-        "slug": "001-eval-smoke-task",
-        "contract": "C",
-        "authorContext": "eval",
-        "scope": [],
-        "state": "ACT",
-        "revision": 1,
-        "verification": null,
-        "review": null,
-        "createdAt": "<TS>",
-        "updatedAt": "<TS>",
-        "history": [
-          {
-            "at": "<TS>",
-            "event": "created",
-            "state": "PLAN",
-            "revision": 0,
-            "runId": "<UUID>"
-          },
-          {
-            "at": "<TS>",
-            "event": "transition",
-            "from": "PLAN",
-            "to": "ACT",
-            "revision": 1,
-            "runId": "<UUID>"
-          }
-        ]
+        "mode": "applied",
+        "applied": true,
+        "task": {
+          "schemaVersion": 1,
+          "id": "<UUID>",
+          "title": "Eval smoke task",
+          "slug": "001-eval-smoke-task",
+          "contract": "C",
+          "authorContext": "eval",
+          "scope": [],
+          "state": "ACT",
+          "revision": 1,
+          "verification": null,
+          "review": null,
+          "createdAt": "<TS>",
+          "updatedAt": "<TS>",
+          "history": [
+            {
+              "at": "<TS>",
+              "event": "created",
+              "state": "PLAN",
+              "revision": 0,
+              "runId": "<UUID>"
+            },
+            {
+              "at": "<TS>",
+              "event": "transition",
+              "from": "PLAN",
+              "to": "ACT",
+              "revision": 1,
+              "runId": "<UUID>"
+            }
+          ]
+        },
+        "activeTask": "<UUID>"
       },
       "stderr": ""
     },
@@ -1738,7 +2031,33 @@
             "revision": 1,
             "runId": "<UUID>"
           }
-        ]
+        ],
+        "nextSteps": {
+          "taskId": "<UUID>",
+          "state": "ACT",
+          "revision": 1,
+          "permittedActions": [
+            "read",
+            "edit",
+            "propose"
+          ],
+          "nextStates": [
+            "VERIFY",
+            "STALL",
+            "ABANDON"
+          ],
+          "suggestedNextState": "VERIFY",
+          "evidence": {
+            "hasVerification": false,
+            "hasReview": false,
+            "requiredForAccept": [
+              "verification",
+              "review"
+            ],
+            "missing": []
+          },
+          "transitionCommand": "scopegrain task transition --project . <UUID> VERIFY --revision 1 --apply"
+        }
       },
       "stderr": ""
     },
@@ -1758,6 +2077,127 @@
     },
     {
       "cmd": [
+        "structure",
+        "refresh",
+        "--project",
+        "<ROOT>",
+        "--apply"
+      ],
+      "exit": 0,
+      "stdout": {
+        "mode": "applied",
+        "refreshed": true,
+        "written": ".scopegrain/state/cache/structure-index.json",
+        "index": {
+          "schemaVersion": 1,
+          "root": "project",
+          "generatedAt": "<TS>",
+          "fingerprint": "<SHA256>",
+          "statOnly": false,
+          "warnings": [],
+          "totals": {
+            "files": 5,
+            "bytes": 10964,
+            "lines": 268,
+            "metricFiles": 5
+          },
+          "languages": {
+            "markdown": {
+              "files": 3,
+              "bytes": 9864,
+              "lines": 218,
+              "code": 167,
+              "functions": 0,
+              "complexity": 0
+            },
+            "json": {
+              "files": 2,
+              "bytes": 1100,
+              "lines": 50,
+              "code": 48,
+              "functions": 0,
+              "complexity": 0
+            }
+          },
+          "graph": {
+            "languages": {
+              "markdown": {
+                "importResolution": "none"
+              },
+              "json": {
+                "importResolution": "none"
+              }
+            },
+            "unresolvedLanguages": []
+          },
+          "edges": {
+            "internal": 0,
+            "external": []
+          },
+          "top": {
+            "byBytes": [
+              {
+                "rel": "AGENTS.md",
+                "bytes": 4547
+              },
+              {
+                "rel": "CLAUDE.md",
+                "bytes": 4547
+              },
+              {
+                "rel": "docs/agent/tasks/<UUID>.md",
+                "bytes": 770
+              },
+              {
+                "rel": "docs/agent/tasks/<UUID>.json",
+                "bytes": 754
+              },
+              {
+                "rel": "answers.json",
+                "bytes": 346
+              }
+            ],
+            "byComplexity": [],
+            "fanIn": [],
+            "fanOut": []
+          },
+          "filesTruncated": false
+        },
+        "status": {
+          "indexed": true,
+          "stale": false,
+          "refreshPolicy": "explicit",
+          "recommendedCommand": null,
+          "fingerprint": {
+            "stored": "<SHA256>",
+            "actual": "<SHA256>"
+          },
+          "summary": {
+            "generatedAt": "<TS>",
+            "files": 5,
+            "bytes": 10964,
+            "lines": 268,
+            "languages": 2,
+            "filesTruncated": false,
+            "graph": {
+              "languages": {
+                "markdown": {
+                  "importResolution": "none"
+                },
+                "json": {
+                  "importResolution": "none"
+                }
+              },
+              "unresolvedLanguages": []
+            }
+          },
+          "liveFiles": 5
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "cmd": [
         "doctor",
         "--project",
         "<ROOT>"
@@ -1767,7 +2207,7 @@
         "schemaVersion": 1,
         "status": "ready",
         "summary": {
-          "ok": 50,
+          "ok": 56,
           "warnings": 0,
           "failures": 0
         },
@@ -1857,12 +2297,16 @@
           {
             "name": "paths.strategy",
             "ok": true,
-            "detail": ".scopegrain/strategy -> missing"
+            "detail": ".scopegrain/strategy -> missing (optional declared path; no runtime consumer)",
+            "optional": true,
+            "runtimeConsumer": false
           },
           {
             "name": "paths.avance",
             "ok": true,
-            "detail": ".scopegrain/avance -> missing"
+            "detail": ".scopegrain/avance -> missing (optional declared path; no runtime consumer)",
+            "optional": true,
+            "runtimeConsumer": false
           },
           {
             "name": "paths.specs",
@@ -1872,12 +2316,16 @@
           {
             "name": "paths.wiki",
             "ok": true,
-            "detail": ".scopegrain/wiki -> missing"
+            "detail": ".scopegrain/wiki -> missing (optional declared path; no runtime consumer)",
+            "optional": true,
+            "runtimeConsumer": false
           },
           {
             "name": "paths.references",
             "ok": true,
-            "detail": ".scopegrain/library/references -> missing"
+            "detail": ".scopegrain/library/references -> missing (optional declared path; no runtime consumer)",
+            "optional": true,
+            "runtimeConsumer": false
           },
           {
             "name": "paths.scratch",
@@ -1897,7 +2345,7 @@
           {
             "name": "workspace-enrollment",
             "ok": true,
-            "detail": "enrolled revision 0 (1 areas)"
+            "detail": "enrolled revision 0 (0 areas)"
           },
           {
             "name": "journal",
@@ -1911,8 +2359,20 @@
           {
             "name": "policy",
             "ok": true,
-            "detail": "12 policy files parse; gateCoverage=full (edit+exec tools are evaluated where a hook surface is wired; network, MCP and host UI tools are not intercepted)",
+            "detail": "13 policy files parse; gateCoverage=full (edit+exec tools are evaluated where a hook surface is wired; network, MCP and host UI tools are not intercepted)",
             "gateCoverage": "full"
+          },
+          {
+            "name": "structure-index",
+            "ok": true,
+            "detail": "structure index fresh (5 files)"
+          },
+          {
+            "name": "task-docs",
+            "ok": true,
+            "detail": "1 derived task doc(s) current",
+            "checked": 1,
+            "stale": 0
           },
           {
             "name": "integrity-key",
@@ -1980,6 +2440,50 @@
             }
           },
           {
+            "name": "host-roots",
+            "ok": true,
+            "detail": "no project host roots present",
+            "roots": [],
+            "filesScanned": 0,
+            "unexpected": [],
+            "personalPaths": []
+          },
+          {
+            "name": "opencode-readonly-agents",
+            "ok": true,
+            "detail": "no applied OpenCode read-only agents",
+            "checked": 0,
+            "expectedDeny": 30
+          },
+          {
+            "name": "opencode-gate",
+            "ok": true,
+            "detail": "OpenCode gate not installed; OpenCode is not in config.hosts",
+            "host": "opencode",
+            "configured": false,
+            "installed": false,
+            "status": "not-installed",
+            "plugin": ".opencode/plugins/scopegrain-gate.js",
+            "bridge": ".opencode/scopegrain-gate-bridge.mjs",
+            "files": [
+              {
+                "role": "plugin",
+                "rel": ".opencode/plugins/scopegrain-gate.js",
+                "present": false
+              },
+              {
+                "role": "bridge",
+                "rel": ".opencode/scopegrain-gate-bridge.mjs",
+                "present": false
+              }
+            ],
+            "missing": [
+              ".opencode/plugins/scopegrain-gate.js",
+              ".opencode/scopegrain-gate-bridge.mjs"
+            ],
+            "installCommand": "scopegrain host activate --project . --host opencode --gate-only --apply"
+          },
+          {
             "name": "host-merge-targets",
             "ok": true,
             "detail": "1 merge target(s) inspected (.mcp.json); pending merge: .mcp.json"
@@ -2015,6 +2519,16 @@
             "detail": "<VOLATILE>"
           },
           {
+            "name": "experimental-modules",
+            "ok": true,
+            "detail": "1 experimental module(s) documented and unwired: src/experimental/crit-adapter.mjs",
+            "modules": [
+              "src/experimental/crit-adapter.mjs"
+            ],
+            "missingAdr": [],
+            "productionImporters": []
+          },
+          {
             "name": "agentshield-diagnostic",
             "ok": true,
             "detail": "no AgentShield-pattern findings across 1 scanned file(s); read-only diagnostic, not a gate",
@@ -2031,8 +2545,12 @@
             "ok": true,
             "detail": "no verification evidence recorded",
             "checkedTasks": 1,
+            "checks": 0,
             "legacyUnbound": 0,
+            "legacyUnboundFormal": 0,
+            "formalLegacyTasks": [],
             "bound": 0,
+            "boundOfChecks": null,
             "invalid": []
           },
           {
@@ -2061,5 +2579,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "597d14c0b82ca7009c15a5c49bfdbfe4d11d3956f40284c522d1b753913b3a20"
+  "storeHash": "911ecd7624d5809b52ed5e3662608c661378d5c82c01e213e0e3bc1c712da930"
 }

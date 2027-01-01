@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.2.1"
+    "scopegrain": "0.3.0"
   },
   "setup": {
     "files": {
@@ -338,6 +338,10 @@
           },
           {
             "path": ".scopegrain/instructions.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/agent-manual.md",
             "action": "create"
           },
           {
@@ -4113,7 +4117,7 @@
             "action": "create"
           },
           {
-            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-workflow-status/SKILL.md",
             "action": "create"
           },
           {
@@ -4203,10 +4207,11 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 959,
+        "created": 960,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
+          ".scopegrain/agent-manual.md",
           ".scopegrain/discovery.json",
           "AGENTS.md",
           "CLAUDE.md",
@@ -5150,7 +5155,7 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-finish/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-handoff/SKILL.md",
-          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-workflow-status/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-audit/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-research/SKILL.md",
@@ -5175,7 +5180,7 @@
           "existing": []
         },
         "counts": {
-          "create": 959,
+          "create": 960,
           "noop": 0,
           "conflict": 0
         }
@@ -5401,7 +5406,9 @@
         "error": {
           "code": "REVISION_MISMATCH",
           "message": "expected revision 5 but stored 0",
-          "retryable": true
+          "retryable": true,
+          "expectedRevision": 5,
+          "actualRevision": 0
         }
       }
     },
@@ -5428,5 +5435,5 @@
       }
     }
   ],
-  "storeHash": "b84155ab4aaa00c0f85f5583185a9daeb580eb6d9d4769d9e60ca252ee5bfb05"
+  "storeHash": "4d37e645743ed9dcc1ef82c0a66f2203ca32dc5743a72ad9ca6a1b7ab43a2868"
 }
