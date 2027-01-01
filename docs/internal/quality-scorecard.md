@@ -70,7 +70,10 @@ journal/outbox (137 pendientes), `structure-index` stale en la copia,
 corrida posterior aparecio ademas `host-roots` por dos comandos generados por
 el plugin de telemetria de OpenCode durante el smoke de TUI; se documenta en
 `docs/internal/ux-smoke-viewer-tui-2026-12-31.md` y se retiraron esos dos
-ficheros ignorados del worktree.
+ficheros ignorados del worktree. Tras la tarea 701fc008, `doctor` reconoce
+esas dos plantillas exactas como artefactos conocidos del plugin sin warning
+(`knownPluginArtifacts`), con el contrato y los limites en
+`docs/native-hosts.md`.
 
 ## Comparacion antes/despues
 

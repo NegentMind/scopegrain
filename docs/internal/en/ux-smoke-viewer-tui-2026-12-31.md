@@ -178,6 +178,10 @@ Proposed severity for triage; the orchestrator decides child tasks.
    personal path, 2 extra non-generated files). Impact: doctor noise and local
    files outside the host-roots contract; review whether the plugin should
    write only user-global or portable paths.
+   Resolution (task 701fc008): `doctor` recognizes the plugin's two exact
+   templates as known artifacts without warning (`knownPluginArtifacts`);
+   edited, renamed copies or files with another personal path still warn.
+   Contract and limits in `docs/en/native-hosts.md`.
 6. **Informational - Previous defects verified as fixed in the smoke.** The
    task-cap defect (543) no longer reproduces: `/api/tasks` returns `total`,
    `scanTruncated: false` and 48/48. The reports noise (544) no longer appears

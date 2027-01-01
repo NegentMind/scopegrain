@@ -178,6 +178,10 @@ Severidad propuesta para triaje; el orquestador decide las tareas hijas.
    ficheros con ruta personal, 2 extra no generados). Impacto: ruido de
    doctor y ficheros locales fuera del contrato de host roots; revisar si el
    plugin debe escribir solo en user-global o en rutas portables.
+   Resolucion (tarea 701fc008): `doctor` reconoce las dos plantillas exactas
+   del plugin como artefactos conocidos sin warning (`knownPluginArtifacts`);
+   copias editadas, renombradas o con otra ruta personal siguen avisando.
+   Contrato y limites en `docs/native-hosts.md`.
 6. **Informativo - Defectos previos verificados como corregidos en el smoke.**
    El defecto de tope de tareas (543) ya no se reproduce: `/api/tasks`
    devuelve `total`, `scanTruncated: false` y 48/48. El ruido de informes

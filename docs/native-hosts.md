@@ -1369,6 +1369,28 @@ una ruta absoluta personal fuera del proyecto (por ejemplo
 bloqueante que nombra el archivo; el fix es quitarlo y regenerar con
 `host activate`. Un archivo desconocido sin rutas personales no bloquea.
 
+Excepcion acotada para el plugin externo `opencode-telemetry` (tarea
+701fc008): en su version 0.3.4 el plugin registra al arrancar dos slash
+commands, `.opencode/commands/telemetry-report.md` y
+`.opencode/commands/telemetry-inspect.md`, con la ruta absoluta de su propia
+instalacion npm en los scripts (`.../node_modules/opencode-telemetry/scripts/
+report.{ts,js}` o `inspect.{ts,js}`). El plugin no expone ajuste para
+desactivar ese registro (sus claves de configuracion en
+`~/.config/opencode-telemetry/config.json` son solo `content_cache.enabled`,
+`content_cache.path`, `sdk_bridge.enabled` y `deployment_mode`), y los
+ficheros son artefactos ignorados y machine-local, no fuente del proyecto.
+`doctor` reconoce solo esas dos plantillas exactas (nombre, frontmatter,
+texto y bloque de comando) y solo si todas las rutas personales del fichero
+son las rutas de script del propio plugin; en ese caso el check pasa, los
+nombra en el detalle y los expone en `knownPluginArtifacts` /
+`knownPluginArtifactCount` sin emitir warning. Limites: cualquier copia
+renombrada, plantilla editada, otro fichero o una ruta personal adicional
+sigue reportandose como warning; si una version futura del plugin cambia la
+plantilla, el fichero vuelve a avisar en lugar de quedar exento en silencio.
+Scopegrain no modifica el paquete instalado ni la configuracion global; quien
+prefiera no tener esos ficheros debe quitar el plugin de la configuracion
+global de OpenCode o pedir upstream un ajuste.
+
 El check `opencode-readonly-agents` valida que cada agente de solo lectura
 aplicado bajo `.opencode/agents/scopegrain-<rol>.md` conserve
 `mode: subagent` y cubra las 30 acciones de `readOnlyMcpDeny` declaradas para

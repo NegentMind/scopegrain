@@ -1318,6 +1318,27 @@ project (for example `C:\\Users\\<user>\\AppData\\...` or
 remove it and regenerate with `host activate`. An unknown file without
 personal paths does not block.
 
+Narrow exception for the external `opencode-telemetry` plugin (task
+701fc008): in version 0.3.4 the plugin registers two slash commands on start,
+`.opencode/commands/telemetry-report.md` and
+`.opencode/commands/telemetry-inspect.md`, embedding the absolute path of its
+own npm installation in the scripts (`.../node_modules/opencode-telemetry/
+scripts/report.{ts,js}` or `inspect.{ts,js}`). The plugin exposes no setting
+to disable that registration (its configuration keys in
+`~/.config/opencode-telemetry/config.json` are only `content_cache.enabled`,
+`content_cache.path`, `sdk_bridge.enabled` and `deployment_mode`), and the
+files are ignored machine-local artifacts, not project source. `doctor`
+recognizes only those two exact templates (filename, frontmatter, prose and
+command block) and only when every personal path in the file is one of the
+plugin's own script paths; in that case the check passes, names them in the
+detail and exposes them in `knownPluginArtifacts` /
+`knownPluginArtifactCount` without warning. Limits: any renamed copy, edited
+template, other file or extra personal path is still reported as a warning;
+if a future plugin version changes the template, the file warns again
+instead of staying silently exempt. Scopegrain does not modify the installed
+package or global configuration; to avoid having those files, remove the
+plugin from OpenCode's global configuration or ask upstream for a setting.
+
 The `opencode-readonly-agents` check verifies that every applied read-only
 agent under `.opencode/agents/scopegrain-<role>.md` keeps
 `mode: subagent` and covers the 30 `readOnlyMcpDeny` actions declared for
