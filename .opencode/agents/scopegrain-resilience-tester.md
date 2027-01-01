@@ -2,11 +2,9 @@
 name: "scopegrain-resilience-tester"
 description: "Test failure handling in explicitly disposable environments."
 mode: subagent
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/resilience-tester"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/resilience-tester" -->
 
 # Scopegrain Role Bridge
 

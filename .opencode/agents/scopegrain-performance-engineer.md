@@ -2,11 +2,9 @@
 name: "scopegrain-performance-engineer"
 description: "Measure and explain performance without confusing estimates with results."
 mode: subagent
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/performance-engineer"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/performance-engineer" -->
 
 # Scopegrain Role Bridge
 

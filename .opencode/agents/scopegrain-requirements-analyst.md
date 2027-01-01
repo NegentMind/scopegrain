@@ -102,11 +102,9 @@ permissions:
   - action: scopegrain_scopegrain_verify_run
     resource: "*"
     effect: deny
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/requirements-analyst"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/requirements-analyst" -->
 
 # Scopegrain Role Bridge
 

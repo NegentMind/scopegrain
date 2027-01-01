@@ -1202,12 +1202,14 @@ export function renderNativeAdapters(config, {
           // profile in `devin doctor`); their provenance stamp moves to
           // a body comment. Devin skills keep `metadata:` â€” that loader
           // accepts it and doctor warns only about agents.
-          const devinAgent = host === 'devin';
+          // OpenCode v2.7 also warns on unsupported `metadata` agent fields;
+          // both Devin and OpenCode agents keep provenance in a body comment.
+          const bodyProvenanceAgent = host === 'devin' || host === 'opencode';
           emitV('agent', e.id,
             `${hp.agentRoot}/${name}.md`,
             frontmatter(pairs,
-              extras + (devinAgent ? '' : provFm('agent', e.id)))
-            + (devinAgent ? provBodyComment('agent', e.id) : '')
+              extras + (bodyProvenanceAgent ? '' : provFm('agent', e.id)))
+            + (bodyProvenanceAgent ? provBodyComment('agent', e.id) : '')
             + body);
         }
       }

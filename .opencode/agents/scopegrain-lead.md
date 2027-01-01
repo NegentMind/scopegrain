@@ -2,11 +2,9 @@
 name: "scopegrain-lead"
 description: "Coordinate work, human decisions, scoped delegation and delivery."
 mode: subagent
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/lead"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/lead" -->
 
 # Scopegrain Role Bridge
 

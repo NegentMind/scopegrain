@@ -36,15 +36,10 @@ discussions before opening a new one (see "Duplicates" below).
 | Vulnerability: a flaw whose details would disclose an unpatched weakness | [SECURITY.md](../SECURITY.md) private reporting — never a public issue |
 | Want to contribute code, documentation or tests | [CONTRIBUTING.md](../CONTRIBUTING.md) "First contribution", then an open issue labeled `good first issue` |
 
-> **Discussions — pending owner enablement.** The intended usage channel
-> is GitHub Discussions, following the same pattern `SECURITY.md`
-> already uses for private vulnerability reporting: the feature must be
-> enabled by the repository owner in the GitHub settings before it can
-> be used, and this page intentionally does not pretend it is already
-> live. Until the owner enables Discussions and removes this note, a
-> usage question that cannot be answered from the documentation above
-> may be opened as an issue marked as a question; maintainers will
-> redirect it once Discussions is enabled.
+> **Discussions is enabled** (Q&A category): usage questions,
+> configuration help and pilot feedback go to GitHub Discussions. Use
+> issues only for concrete bugs and feature proposals with executed
+> evidence.
 
 Questions about contributing code changes belong to
 [CONTRIBUTING.md](../CONTRIBUTING.md): read its evidence gate,
@@ -106,13 +101,12 @@ Labels used in triage:
 
 - `bug` — a reproducible defect with executed evidence.
 - `enhancement` — a concrete feature request or change proposal.
-- `question` — a usage question (normally in Discussions; in issues
-  only until Discussions is enabled, per the note above).
-  _(create at activation)_
-- `needs-info` — blocked on specific evidence requested from the
-  reporter; providing it reopens triage. _(create at activation)_
-- `duplicate` — already reported; closed pointing at the canonical
-  issue or discussion. _(create at activation)_
+- `question` - a usage question redirected to Discussions when it
+  appears as an issue.
+- `needs-info` - blocked on specific evidence requested from the
+  reporter; providing it reopens triage.
+- `duplicate` - already reported; closed pointing at the canonical
+  issue or discussion.
 
 **Duplicates:** search existing issues and discussions first. If the
 same behaviour is already tracked, add your executed evidence to the

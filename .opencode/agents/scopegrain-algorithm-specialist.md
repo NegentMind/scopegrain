@@ -2,11 +2,9 @@
 name: "scopegrain-algorithm-specialist"
 description: "Design domain algorithms with stated invariants and complexity."
 mode: subagent
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/algorithm-specialist"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/algorithm-specialist" -->
 
 # Scopegrain Role Bridge
 

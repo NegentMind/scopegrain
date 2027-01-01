@@ -156,6 +156,28 @@ test('devin agents carry provenance in the body, not metadata frontmatter (CFG00
   } finally { cleanup(projectRoot); }
 });
 
+test('opencode agents carry provenance in the body, not metadata frontmatter', () => {
+  // Live TUI smoke 2027-01-01: OpenCode v2.7 warns
+  // `ignored unsupported agent fields ["metadata"]` for generated agents;
+  // the same body-comment provenance used for Devin agents applies here.
+  const projectRoot = makeTempDir('x');
+  try {
+    const { files } = renderNativeAdapters(cfg(['opencode']), {
+      configRel: CFG_REL, projectRoot,
+    });
+    const agent = files.find((f) => f.rel.endsWith(
+      '/opencode/v2/.opencode/agents/scopegrain-reviewer.md'));
+    const text = agent.content.toString('utf8');
+    const header = text.split(/^---$/m)[1];
+    const body = text.split(/^---$/m).slice(2).join('---');
+    assert.ok(!/^metadata:/m.test(header),
+      'opencode agent frontmatter must not carry the unsupported metadata key');
+    assert.match(body,
+      /<!-- generated-by: scopegrain v[^;]+; source: "agent\/reviewer" -->/,
+      'provenance survives as a body comment');
+  } finally { cleanup(projectRoot); }
+});
+
 test('description drift between manifest and frontmatter aborts with a typed error (258)', () => {
   // Canonical source is the file frontmatter; the manifest must mirror
   // it. A drifted entry must fail closed, never silently prefer either

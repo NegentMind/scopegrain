@@ -2,11 +2,9 @@
 name: "scopegrain-implementer"
 description: "Implement the approved scope in small verified slices."
 mode: subagent
-metadata:
-  generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
-  source: "agent/implementer"
 ---
+
+<!-- generated-by: scopegrain v0.3.2; source: "agent/implementer" -->
 
 # Scopegrain Role Bridge
 
