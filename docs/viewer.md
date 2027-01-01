@@ -389,6 +389,25 @@ con debounce, la lista de notas (título, extracto del cuerpo, etiquetas,
 fecha e id copiable) y estados de vacío/carga/error. No añade una vista de
 navegación nueva.
 
+## Estáticos, CSP y tema
+
+El montaje estático del visor sirve `viewer/dist` con una CSP estricta:
+`default-src 'self'`, `script-src 'self'` (sin scripts inline ni `eval`),
+`style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`,
+`frame-ancestors 'none'` y `base-uri 'none'`. Solo los assets
+content-addressed bajo `assets/` se cachean inmutables; `index.html` y
+demás entradas de raíz (como `/theme-boot.js`) usan `no-store` para que
+un build nuevo se tome de inmediato.
+
+El tema inicial (claro/oscuro/sistema, con oscuro como defecto de
+producto) se aplica antes del primer pintado con un script clásico
+externo del mismo origen, `/theme-boot.js`, copiado desde
+`viewer/public/theme-boot.js` por Vite y cargado en `<head>` antes del
+módulo de la aplicación. No hay `<script>` inline: la carga no registra
+violaciones de CSP y el tema guardado no parpadea. El script refleja
+`initialTheme()` de `viewer/src/lib/theme.ts` y un test de paridad fija
+ambas decisiones.
+
 ## Limites
 
 - `limit` por defecto es 200, máximo 500; `offset` es un entero no
@@ -535,6 +554,7 @@ una auditoría manual con lector de pantalla:
 
 ```text
 viewer/
+  public/theme-boot.js script externo de arranque de tema (CSP script-src 'self')
   src/lib/api.ts       cliente tipado de la superficie API usada por el visor
   src/lib/i18n.ts      diccionarios EN/ES con paridad 100%
   src/lib/useApi.ts    hook de carga/error/refresco

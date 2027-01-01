@@ -820,6 +820,7 @@ function staticFixture() {
   };
   ensure('index.html', '<!doctype html><title>static fixture</title>\n');
   ensure('assets/static-fixture.css', 'body{}\n');
+  ensure('theme-boot.js', '/* static fixture theme boot */\n');
   return {
     cleanup() {
       for (const abs of created) fs.rmSync(abs, { force: true });
@@ -900,15 +901,30 @@ test('sendStatic types bodies and caches hashed assets immutably', async () => {
       'public, max-age=31536000, immutable');
     await css.text();
 
+    // Unhashed root entries keep stable URLs across builds and must not
+    // be cached immutably.
+    const boot = await fetch(`${srv.base}/theme-boot.js`);
+    assert.equal(boot.status, 200);
+    assert.equal(
+      boot.headers.get('content-type'), 'text/javascript; charset=utf-8');
+    assert.equal(boot.headers.get('cache-control'), 'no-store');
+    assert.equal(boot.headers.get('x-content-type-options'), 'nosniff');
+    await boot.text();
+
     const index = await fetch(`${srv.base}/index.html`);
     assert.equal(index.status, 200);
     assert.equal(
       index.headers.get('content-type'), 'text/html; charset=utf-8');
     assert.equal(index.headers.get('cache-control'), 'no-store');
     assert.equal(index.headers.get('x-content-type-options'), 'nosniff');
-    assert.match(
-      String(index.headers.get('content-security-policy')),
-      /default-src 'self'/);
+    const csp = String(index.headers.get('content-security-policy'));
+    assert.match(csp, /default-src 'self'/);
+    // f587ae6b: scripts stay same-origin only; the viewer theme boot is
+    // an external file (/theme-boot.js), never an inline script.
+    assert.match(csp, /script-src 'self'(?:;|$)/);
+    assert.doesNotMatch(
+      csp, /script-src[^;]*(?:unsafe-inline|unsafe-eval|data:|https?:)/);
+    assert.match(csp, /style-src 'self' 'unsafe-inline'/);
     await index.text();
   } finally {
     await srv.close();
