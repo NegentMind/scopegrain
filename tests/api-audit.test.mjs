@@ -164,7 +164,9 @@ test('catalog locale=es resolves the flat translation for a tiered entry', async
       sha256: crypto.createHash('sha256').update(en).digest('hex'),
     }],
   });
-  const api = createApiServer({ project: f.dir, config: CONFIG_REL, port: 0 });
+  const api = createApiServer({
+    project: f.dir, config: CONFIG_REL, port: 0, installRoot: f.dir,
+  });
   try {
     const bound = await api.listen();
     const base = `http://127.0.0.1:${bound.port}`;

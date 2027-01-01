@@ -163,6 +163,9 @@ test('docs citing scopegrain_* tools name real registered tools', async () => {
       const name = m[0];
       if (allowed.has(name) || nonTool.has(name)) continue;
       if (name.endsWith('_')) continue; // family prefix in prose
+      // OpenCode MCP permission action form: `<server>_<tool>` where the
+      // tool name already carries the `scopegrain_` prefix.
+      if (name.startsWith('scopegrain_scopegrain_')) continue;
       unknown.set(name, rel);
     }
   };

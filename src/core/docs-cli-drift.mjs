@@ -56,7 +56,7 @@ import { resolveInside } from './paths.mjs';
 import { loadLimits } from './policy.mjs';
 
 const MAX_DOC_FILES = 256;
-const MAX_DIR_ENTRIES = 256;
+const MAX_DIR_ENTRIES = 4096;
 const MAX_RESOURCE_DIR_ENTRIES = 4096;
 const MAX_LINK_FINDINGS = 20;
 // Root instruction/release documents: fixed names, fixed order. They are

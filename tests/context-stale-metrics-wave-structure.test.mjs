@@ -108,7 +108,7 @@ test('stale structure status without active task stays status-only', async () =>
   try {
     writeFile(dir, 'src/x/a.mjs', 'export const a = 1;\n');
     writeStructureIndex(ctx, scanStructure(dir));
-    writeFile(dir, 'src/x/a.mjs', 'export const a = 2;\n');
+    writeFile(dir, 'src/x/a.mjs', 'export const a = 22;\n');
     const packet = await assembleContextPacket(ctx, {
       structureDebounceMs: 0,
     });

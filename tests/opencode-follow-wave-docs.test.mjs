@@ -13,6 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareActivation } from '../src/hosts/activation.mjs';
+import { renderNativeAdapters } from '../src/hosts/native.mjs';
+import { renderAdapters } from '../src/hosts/render.mjs';
+import { loadCatalog } from '../src/core/catalog.mjs';
 import { COMMAND_SPECS } from '../src/cli/surface.mjs';
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
@@ -66,15 +69,33 @@ test('render output: active project config and manual fragment stay as documente
       assert.ok(!plan.files.some((x) => x.rel === 'opencode.jsonc'));
 
       // The generated fragment source (renderer output) is disabled:true
-      // and also does not inject --tools.
-      const fragment = JSON.parse(readDoc(
-        '.scopegrain/integrations/opencode-mcp.json'));
+      // and also does not inject --tools. Render in memory so the check
+      // does not depend on ignored project-local generated state.
+      const installRoot = lifecycleInstallRoot();
+      const catalog = loadCatalog({ installRoot });
+      const { files: renderedFiles } = renderNativeAdapters(f.ctx.config, {
+        configRel: f.ctx.configPath,
+        projectRoot: f.ctx.projectRoot,
+        installRoot,
+        catalog,
+      });
+      const bySuffix = (suffix) => {
+        const hit = renderedFiles.find((x) => x.rel.endsWith(suffix));
+        assert.ok(hit, `renderer must emit ${suffix}`);
+        return JSON.parse(hit.content);
+      };
+      const fragmentFile = renderAdapters(f.ctx.config, {
+        projectRoot: f.ctx.projectRoot,
+        configPath: path.resolve(f.ctx.projectRoot, f.ctx.configPath),
+        serverPath: path.join(ROOT, 'bin', 'scopegrain.mjs'),
+      }).files.find((x) => x.relativePath === 'integrations/opencode-mcp.json');
+      assert.ok(fragmentFile, 'renderAdapters must emit integrations/opencode-mcp.json');
+      const fragment = JSON.parse(fragmentFile.content);
       assert.equal(fragment.mcp.servers.scopegrain.disabled, true);
       assert.ok(!fragment.mcp.servers.scopegrain.command.includes('--tools'));
 
       // The rendered native source matches the same shape.
-      const rendered = JSON.parse(readDoc(
-        '.scopegrain/integrations/native/opencode/.opencode/opencode.json'));
+      const rendered = bySuffix('native/opencode/.opencode/opencode.json');
       assert.equal(rendered.mcp.servers.scopegrain.disabled, false);
       assert.ok(!rendered.mcp.servers.scopegrain.command.includes('--tools'));
     } finally {

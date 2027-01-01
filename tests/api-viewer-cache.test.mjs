@@ -87,7 +87,12 @@ test('872: approvals list is cache-coalesced and invalidates on a new record', (
 
     const again = q.approvals({ limit: 50, offset: 0 });
     const afterSecond = q.cacheStats();
-    assert.deepEqual(again, page1);
+    // Cached scan reuses the list; latency telemetry is measured per request
+    // and can therefore differ by a few milliseconds between calls.
+    assert.deepEqual(again.approvals, page1.approvals);
+    assert.deepEqual(again.malformed, page1.malformed);
+    assert.equal(again.truncated, page1.truncated);
+    assert.equal(again.scanTruncated, page1.scanTruncated);
     assert.equal(afterSecond.misses, afterFirst.misses);
     assert.equal(afterSecond.hits, afterFirst.hits + 1);
 

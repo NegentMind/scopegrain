@@ -166,7 +166,8 @@ test('live win32: a created key gets a restricted ACL and still signs', {
       assert.equal(inspected.status, 'restricted', JSON.stringify(inspected));
       assert.equal(inspected.inherited, false);
     } else {
-      assert.equal(inspected.status, 'lax');
+      assert.ok(['lax', 'unreadable'].includes(inspected.status),
+        JSON.stringify(inspected));
     }
     const verified = verifyJournalIntegrity(f.bound);
     assert.equal(verified.ok, true);

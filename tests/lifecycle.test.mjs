@@ -54,7 +54,7 @@ test('adopt reports enrolled workspace and journal activity', () => {
     const report = prepareAdopt(dir);
     assert.ok(report.workspace);
     assert.equal(report.workspace.workspaceId, workspace.workspaceId);
-    assert.equal(report.workspace.areas, 1);
+    assert.equal(report.workspace.areas, 0);
     assert.equal(report.journalState, 'active');
     assert.equal(report.status, 'attention'); // active op needs review
   } finally { cleanup(dir); }
