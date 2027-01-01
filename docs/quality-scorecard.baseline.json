@@ -5,30 +5,29 @@
   "environment": {
     "platform": "win32",
     "node": "v26.8.1",
-    "project": "Scopegrain"
+    "project": "sg-wt-quality-smoke"
   },
   "tests": {
-    "topLevelTestFiles": 390,
+    "topLevelTestFiles": 422,
     "evalTestFiles": 5,
     "fixtureFiles": 4
   },
   "source": {
-    "modules": 229
+    "modules": 234
   },
   "context": {
-    "bytes": 39728,
-    "estimatedTokens": 9932,
-    "wireEstimatedTokens": 9932,
+    "bytes": 31716,
+    "estimatedTokens": 7929,
+    "wireEstimatedTokens": 7929,
     "warnings": [
       "journal outbox: 137 pending projection(s), oldest index 2026-12-04T20:07:40.721Z above warning threshold 100 (1% of 10000); oldest index also older than 7 day(s); decide: `scopegrain vantadb sync --project . --apply` to drain or `scopegrain journal compact --project . --retire-pending --reason TEXT --apply` to retire pending projections",
-      "structure index stale; run `scopegrain structure refresh --project . --apply`",
-      "task docs stale: 153 of 153 derived markdown doc(s) no longer match task JSON (state/revision drift); regenerate with `scopegrain task doc --project . 00071b00-64e6-419f-8a7e-dbf8ec49cd78 --apply` (and the other stale ids)"
+      "structure index stale; run `scopegrain structure refresh --project . --apply`"
     ],
     "sections": {
       "activeTask": 1,
       "activity": 3306,
       "config": 7,
-      "discovery": 811,
+      "discovery": 814,
       "generatedAt": 7,
       "goals": 98,
       "goalsTruncated": 2,
@@ -39,46 +38,46 @@
       "nextSteps": 1,
       "pendingJournalError": 1,
       "pendingJournalOperations": 1,
-      "progress": 1486,
-      "project": 16,
+      "progress": 1281,
+      "project": 18,
       "savepoint": 1,
       "schemaVersion": 1,
       "sessions": 125,
-      "structure": 227,
-      "tasks": 2698,
+      "structure": 223,
+      "tasks": 955,
       "userContext": 314,
       "vantadb": 12,
-      "warnings": 162,
+      "warnings": 106,
       "workspace": 12
     },
-    "durationMs": 1468
+    "durationMs": 1726
   },
   "help": {
-    "bytes": 64908,
-    "estimatedTokens": 16227,
+    "bytes": 1038,
+    "estimatedTokens": 260,
     "estimator": "utf8-bytes/4",
     "exitCode": 0,
-    "durationMs": 211
+    "durationMs": 130
   },
   "taskList": {
-    "bytes": 6318509,
-    "estimatedTokens": 1579628,
+    "bytes": 299855,
+    "estimatedTokens": 74964,
     "exitCode": 0,
-    "durationMs": 1199
+    "durationMs": 413
   },
   "doctor": {
     "status": "needs-attention",
-    "checks": 61,
+    "checks": 62,
     "summary": {
       "ok": 51,
-      "warnings": 10,
-      "failures": 4
+      "warnings": 4,
+      "failures": 7
     },
-    "warnings": 14,
+    "warnings": 11,
     "failures": 0,
-    "bytes": 19027,
+    "bytes": 17656,
     "exitCode": 0,
-    "durationMs": 13577
+    "durationMs": 6034
   },
   "outbox": {
     "present": true,
@@ -150,34 +149,34 @@
     "warnings": [
       "full: index exceeds default indexTokens=16000: 62969 estTok"
     ],
-    "durationMs": 1327
+    "durationMs": 797
   },
   "reviewEscape": {
     "schemaVersion": 1,
     "basis": "post-accept-rework-proxy",
     "limitation": "No semantic defect labels exist in the record; ACCEPT -> ACT rework is a proxy for a defect that escaped review, not a defect count.",
     "scanner": {
-      "tasksScanned": 958,
-      "accepted": 702
+      "tasksScanned": 48,
+      "accepted": 13
     },
-    "accepted": 702,
+    "accepted": 13,
     "escaped": 0,
     "escapeRate": 0,
     "byArm": {
       "fresh-registered": {
-        "accepted": 19,
+        "accepted": 0,
         "escaped": 0,
-        "escapeRate": 0,
+        "escapeRate": null,
         "label": "schemaVersion 2 fresh review with distinct registered sessions"
       },
       "fresh-declared": {
-        "accepted": 621,
+        "accepted": 0,
         "escaped": 0,
-        "escapeRate": 0,
+        "escapeRate": null,
         "label": "schemaVersion 1 fresh review with declared context labels"
       },
       "waived": {
-        "accepted": 62,
+        "accepted": 13,
         "escaped": 0,
         "escapeRate": 0,
         "label": "explicit owner waiver"
@@ -242,6 +241,25 @@
       "pendingP95": null,
       "pendingMax": null
     },
+    "fatigue": {
+      "scope": "aggregate-workload-only",
+      "pendingBacklog": 0,
+      "reAnswers": 0,
+      "reAnswerRatio": 0,
+      "observedWindow": {
+        "from": "2026-11-21T20:14:46.855Z",
+        "to": "2026-12-13T21:02:12.633Z",
+        "spanMs": 1903645778,
+        "spanDays": 22.032937
+      },
+      "approvalsPerDay": 2.360103,
+      "decisionsPerDay": 2.360103,
+      "peakDayDecisions": {
+        "date": "2026-11-22",
+        "decisions": 13
+      },
+      "interpretation": "Aggregate workload and churn indicator over the recorded ledger; no per-person timelines, no individual fatigue score and no surveillance."
+    },
     "bounds": {
       "sourceScan": "bounded-store-listing",
       "note": "Aggregate decision-checkpoint telemetry only; not surveillance, no per-actor timelines and no content fields."
@@ -251,21 +269,21 @@
     {
       "metric": "doctorMs",
       "target": 5000,
-      "measured": 13577,
+      "measured": 6034,
       "met": false,
       "note": "scopegrain doctor --project ."
     },
     {
       "metric": "contextMs",
       "target": 1000,
-      "measured": 1468,
+      "measured": 1726,
       "met": false,
       "note": "in-process assembleContextPacket"
     },
     {
       "metric": "taskListBytes",
       "target": 102400,
-      "measured": 6318509,
+      "measured": 299855,
       "met": false,
       "note": "scopegrain task list --project ."
     },
@@ -291,5 +309,5 @@
     "outboxPending",
     "coverageMeasured"
   ],
-  "totalDurationMs": 17957
+  "totalDurationMs": 9192
 }

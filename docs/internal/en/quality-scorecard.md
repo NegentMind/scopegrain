@@ -1,9 +1,11 @@
 <!-- translated-from: docs/internal/quality-scorecard.md @ 2026-12-31 -->
 # Quality scorecard and reproducible baseline
 
-> Measured 2026-12-31 on this worktree (Windows, Node v26.8.1) with
-> `scripts/quality-scorecard.mjs`, `scripts/context-cost.mjs` and
-> `scripts/strong-checks.mjs`. Raw copy at
+> Measured 2026-12-31 (second measurement after the recent waves) on the
+> `spike/quality-rescore-smoke` worktree (base `70293b9e`), Windows, Node
+> v26.8.1, with a local read-only copy of the real `.scopegrain/` state
+> (48 active tasks, 20 plans, 139 journal operations, 137 outbox projections
+> and 2,760 archived files). The raw copy of this run is at
 > `docs/quality-scorecard.baseline.json`; this document invents no figures and
 > separates what was measured from what was not.
 
@@ -15,68 +17,136 @@ The raw report regenerates with:
 node scripts/quality-scorecard.mjs --project . --with-doctor --with-task-list --out docs/quality-scorecard.baseline.json
 node scripts/context-cost.mjs --project . --no-index
 node scripts/strong-checks.mjs
+node bin/scopegrain.mjs --help
+node bin/scopegrain.mjs --help --full
 ```
 
-| Metric | Measured value | Basis |
+The worktree has no `.scopegrain/` of its own (it is gitignored). To measure
+the real corpus, `.scopegrain/` was copied read-only from the main checkout
+into this worktree before running the scripts; the main checkout was not
+modified. `--project .` therefore points at the copied real state, not an
+empty project.
+
+| Metric | Measured 2026-12-31 | Basis |
 | --- | --- | --- |
-| Default context packet | 39,728 bytes / 9,932 estTok / 1,468 ms / 3 warnings | in-process `assembleContextPacket`, `noVantadb: true` |
-| Catalog index minimal / core | 1,421 / 13,743 estTok | default ceiling 16,000; both within |
+| Default context packet | 31,716 bytes / 7,929 estTok / 1,726 ms / 2 warnings | in-process `assembleContextPacket`, `noVantadb: true`; later manual runs: 1,726-3,090 ms under concurrent load |
+| Catalog index minimal / core | 1,421 / 13,743 estTok | default ceiling 16,000; both within; duration 797 ms |
 | Catalog index full | 62,969 estTok untrimmed; 15,856 trimmed | over default ceiling, emits warning |
-| CLI help | 64,908 bytes / 16,227 estTok / 211 ms | `scopegrain --help` |
-| Task list | 6,318,509 bytes / 1,199 ms | `scopegrain task list --project .` |
-| Doctor | 13,577 ms; 61 checks; summary 51 ok / 10 warnings / 4 failures; 14 warnings; 0 listed failures | `scopegrain doctor --project .` |
+| CLI help (brief default) | 1,038 bytes / 260 estTok / 130 ms | `scopegrain --help` |
+| CLI help (full) | 65,333 bytes / 16,334 estTok / ~185 ms | `scopegrain --help --full` |
+| Task list | 299,855 bytes / 413 ms | `scopegrain task list --project .` on 48 active tasks |
+| Doctor | 6,034 ms (first run); 62 checks; summary 51 ok / 4 warnings / 7 failures; 11 warnings in the array; no `failures` array | `scopegrain doctor --project .`; two later runs: 9,343 and 12,587 ms under session load |
+| MCP status (`scopegrain_status`) | 51 ok / 4 warnings / 7 failures | same computation as `doctor`; 5 divergent `generated` + `integrity-key` (copy ACL) + `git-hook` (worktree pointer) |
 | Pending outbox | 137 projections; oldest index 2026-12-04T20:07:40.721Z | `.scopegrain/state/journal/outbox` |
-| Test files | 390 top-level + 5 under `tests/eval`; 4 fixtures | `tests/` count |
-| `src/` modules | 229 | `src/**/*.mjs` count |
+| Test files | 422 top-level + 5 under `tests/eval`; 4 fixtures | `tests/` count |
+| `src/` modules | 234 | `src/**/*.mjs` count |
 | Coverage | not measured in this run | requires `npm run test:coverage:gate` |
-| Review and defect escape | 702 accepted tasks, 0 `ACCEPT -> ACT` (rate 0) | post-accept rework proxy |
-| Review arms | 19 `fresh-registered`, 621 `fresh-declared`, 62 `waived` | `defectEscapeReport` over tasks |
+| Review and defect escape | 13 accepted tasks out of 48 active, 0 `ACCEPT -> ACT` (rate 0); 13 `waived` | post-accept rework proxy; the active corpus shrank from the 958 tasks of the previous snapshot |
 | Approvals | 52 total; 51 approved, 1 rejected; 52 answers, 0 re-answers | `decisions/approvals` ledger |
 | Approval latency | first response p50 8,492 ms, p95 59,099,355 ms, max 71,884,921 ms; pending 0 | aggregate `approvalTelemetry` |
-| Strong checks | 7/7 mutants killed, 0 false passes, 0.256 s | `scripts/strong-checks.mjs` (13 policy JSON, 143 core modules scanned, 80 fuzz cases, 60 differential) |
+| Strong checks | 7/7 mutants killed, 0 false passes, 0.086 s (86 ms) | `scripts/strong-checks.mjs` (13 policy JSON, 145 core modules scanned, 80 fuzz cases, 60 differential) |
+| Mechanical docs contradictions | `generate-docs --check` OK; `check-doc-claims` OK (package 0.2.1, catalog 0.2.6); `docs-cli-drift` 64 docs no drift | `node scripts/generate-docs.mjs --check`, `node scripts/check-doc-claims.mjs`, doctor |
+
+### Doctor / MCP status breakdown
+
+The `doctor` summary in this copy is 51 ok / 4 warnings / 7 failures. The
+`warnings` array has 11 entries and the object has no `failures` array; the
+script's `failures: 0` field means the array is absent, not that failures are
+zero. The 7 failures in the summary are:
+
+- 5 divergent `generated` checks (`.scopegrain/integrations/opencode-mcp.json`,
+  `.scopegrain/policy/agent-routing.json` and 3 native OpenCode files): they
+  are generated fragments copied from state produced by an older harness
+  version; they need an owner decision (`update --apply`), not a doctor
+  runtime fix.
+- `integrity-key`: the copied Ed25519 key inherits ACLs readable by others on
+  the temporary worktree path; copy artifact.
+- `git-hook`: `.git` is a worktree pointer escaping the project root;
+  worktree artifact, not main checkout.
+
+The 4 warnings in the summary (11 entries including the ones above) are:
+journal/outbox (137 pending), `structure-index` stale in the copy,
+`verification-evidence` (52 legacy declared checks without a verify-run) and
+`review-independence` (1 legacy review without registered sessions). A later
+run also showed `host-roots` for two command files written by the OpenCode
+telemetry plugin during the TUI smoke; that is documented in
+`docs/internal/en/ux-smoke-viewer-tui-2026-12-31.md` and both ignored files
+were removed from the worktree.
+
+## Before/after comparison
+
+Contract baseline (2026-12-29 deep review), the previous snapshot of this
+document (same date, first wave) and the current measurement:
+
+| Metric | Contract 2026-12-29 | Previous snapshot 2026-12-31 | Current 2026-12-31 | Honest reading |
+| --- | --- | --- | --- | --- |
+| Doctor | 22,600-30,500 ms | 13,577 ms | 6,034 ms (range 6,034-12,587 ms) | large improvement but still >5 s; concurrent load drives the tail |
+| Context | 1,400-2,100 ms | 1,468 ms (39,728 B / 9,932 estTok / 3 warnings) | 1,726 ms (31,716 B / 7,929 estTok / 2 warnings; up to 3,090 ms) | smaller packet, but <1 s target not met |
+| `listJournalPending` | 900 ms (0.9 s) | not measured in the snapshot | 624 ms (API `pending?limit=5`); 944 ms (`journal/operations?limit=5`) | still slow for UI; measured in smoke, not in the baseline script |
+| `task list` | 6.1 MB | 6,318,509 B | 299,855 B on 48 active tasks | active corpus dropped from 958 to 48 tasks (archive); per task still ~6.2 KB, the <100 KB target is unresolved |
+| Help | 64.5 KB | 64,908 B (full by default) | brief 1,038 B / 260 estTok; full 65,333 B / 16,334 estTok | brief default resolved; full still unbudgeted and +425 B |
+| MCP status | 47 ok / 7 warnings / 104 failures (102 generated) | 51 ok / 10 warnings / 4 failures | 51 ok / 4 warnings / 7 failures | non-OpenCode host noise removed; 5 generated + 2 environment artifacts remain |
+| Pending outbox | 137 | 137 | 137 | unchanged |
+| Tests | 329 files | 390 + 5 eval | 422 + 5 eval | +32 test files in this wave |
+| `src/` modules | 211 | 229 | 234 | +5 modules |
+| Coverage | 129/211 | not measured | not measured | no new evidence |
+| Strong checks | not measured | 7/7, 0.256 s | 7/7, 0.086 s | green and faster |
+| Mechanical docs | contradictions reported | not measured in snapshot | `generate-docs`, `check-doc-claims`, `docs-cli-drift` green | mechanically green; not a semantic review |
 
 Honesty notes:
 
 - `estimatedTokens` is `utf8-bytes/4`, never the host tokenizer.
+- The active corpus for this measurement has 48 tasks and 20 plans; its
+  task/review/test figures are not 1:1 comparable with the 958-task snapshot
+  of the first wave. The drop in `task list` and accepted tasks mostly tracks
+  the archived corpus, not a payload optimisation.
 - `src/**` coverage was not run here because the full coverage suite takes
   tens of minutes; the script leaves it unmeasured and the exact command is
   above.
-- The worktree was measured while other changes were in flight; two
-  consecutive packet runs differed in bytes because of that state. The raw
-  JSON is the reference artifact for this date.
 - Defect escape is `ACCEPT -> ACT` over the record; Scopegrain has no
   semantic defect labels and therefore it is not a defect count.
 - Opt-in worklog-tail compression is validated in code and in a deterministic
-  fixture A/B (fewer `estTok`, latest entry kept); no real-model A/B was run,
-  so model-perceived quality improvement remains pending.
-- `scripts/context-cost.mjs` accepts a JSON baseline to compare before/after;
-  this date's comparison is against the raw JSON artifact itself.
+  fixture A/B; no real-model A/B was run.
+- Doctor has worktree-copy environment noise (`integrity-key`, `git-hook`)
+  and stale generated state (`generated`); they are separated in the
+  breakdown so they are not attributed to a product regression.
 
 ## Gap against targets
 
 | Target | Measured | Status |
 | --- | --- | --- |
-| `doctor` < 5,000 ms | 13,577 ms | gap; task c358c131 and performance family |
-| `context` < 1,000 ms | 1,468 ms | gap; task c358c131 |
-| `task list` < 100 KB | 6,318,509 B | gap; task 97e0e148 |
-| Bounded help budget | 16,227 estTok | gap; tasks 4f9bdead and e6fd1d54 |
+| `doctor` < 5,000 ms | 6,034 ms (range 6,034-12,587 ms) | gap; task c358c131 and performance family |
+| `context` < 1,000 ms | 1,726 ms (up to 3,090 ms) | gap; task c358c131 |
+| `task list` < 100 KB | 299,855 B | gap; task 97e0e148; the active corpus is 48 tasks |
+| Bounded help budget | brief 260 estTok (within); full 16,334 estTok | brief closed; full still over budget (4f9bdead, e6fd1d54) |
 | Pending outbox 0 or approved retirement | 137 | gap; task 85e6d370 and `vantadb sync` or `journal compact --retire-pending` |
 | `src/**` coverage with floors | not measured | evidence gap; task 3588f1df |
-| Real independent review | v1/v2 declared arms; 0 observed escapes | protocol and fixture ready; real runs pending (58ecf626) |
+| Docs contradictions | mechanical checks green | mechanical green; semantic/claims review pending |
+| Real independent review | 13 accepted, 0 escapes, 13 `waived` | no registered reviewers in the active corpus; protocol ready (58ecf626) |
 
 ## Scorecard and concrete tasks
 
-The qualitative scores from the 2026-12-29 deep review remain the reference:
-Core 7/10, Security 7.5/10, OpenCode 6/10, Verification 6.5/10, Performance
-5/10, CLI/MCP 5.5/10, Viewer 6/10, Docs 6/10, Product 4.5/10. This wave does
-not re-score dimensions: it provides reproducible measurement and the missing
-mechanisms needed to raise them with evidence.
+Scores are not inflated: no dimension reaches 9/10. The qualitative scores
+from the 2026-12-29 deep review remain the reference and this wave does not
+raise them without new evidence:
+
+| Dimension | Score | Data blocking a raise |
+| --- | --- | --- |
+| Core | 7/10 | doctor 6-12.6 s >5 s; context 1.7-3.1 s >1 s; outbox 137; plan status with 19/20 plans referencing archived members unresolved (see UX smoke) |
+| Security | 7.5/10 | no new security evidence in this run |
+| OpenCode | 6/10 | `opencode v2.7.0` lists 6 plugins and the TUI starts/renders, but Ensemble sidebar, quota/telemetry toasts and interactive reporter were not exercised |
+| Verification | 6.5/10 | strong checks and mechanical docs green; `src/**` coverage unmeasured; 13 accepted with 13 `waived` |
+| Performance | 5/10 | doctor improved but remains over target; context not improved; `/api/metrics` 3,390 ms and journal endpoints 624-944 ms in smoke |
+| CLI/MCP | 5.5/10 | brief help closed (260 estTok); `task list` 300 KB >100 KB; MCP status 7 failures (5 generated + 2 environment); outbox 137 |
+| Viewer | 6/10 | all 18 views render without page errors; CSP error on every load; plans stuck at 0% due to TASK_NOT_FOUND; Graph label "253 of 48 linked tasks" |
+| Docs | 6/10 | `generate-docs --check`, `check-doc-claims` and `docs-cli-drift` green; semantic claims not re-audited and the deep-review contradiction finding remains |
+| Product | 4.5/10 | plan status broken against the archived corpus, interactive TUI unverified and onboarding/outcomes without new evidence |
 
 Concrete gap-closing tasks already recorded:
 
 - `doctor`/`context` performance: c358c131.
 - `task list` payload and filters: 97e0e148.
-- Brief help by default: 4f9bdead and e6fd1d54.
+- Brief help by default: 4f9bdead and e6fd1d54 (brief resolved; full pending).
 - Operational debt of doctor/context (outbox, index, derived docs): 85e6d370.
 - Full coverage with floors: 3588f1df.
 - Real independent review and defect escape: 58ecf626.
@@ -84,15 +154,20 @@ Concrete gap-closing tasks already recorded:
 - Approval checkpoints and telemetry: c926ff54.
 - Clock and late delivery in resources: b61257a5.
 - Off-Windows OpenCode evidence: cdeb8fec; live OpenCode smoke: 762721ec.
+- UX smoke 2026-12-31 defects (archived plans, CSP, Graph, latencies):
+  see `docs/internal/en/ux-smoke-viewer-tui-2026-12-31.md`.
 
 ## Limits
 
 - The report is a local measurement on one machine and one worktree; it is
-  not a CI benchmark nor a performance promise on another machine.
+  not a CI benchmark nor a performance promise on another machine. Runs
+  happened with concurrent session load, hence the timing ranges.
 - The scripts download, install and write no project state; they only read
-  files and, with `--out`, write the named JSON.
+  files and, with `--out`, write the named JSON. Copying `.scopegrain` and
+  `viewer/node_modules` for the smoke was a read from the main checkout; the
+  main checkout was not written to.
 - No metric replaces human review or proves authenticated identity; trust
   boundaries remain those of methodology and security.
 - `scripts/strong-checks.mjs` is safe for local or CI use (no network, no
-  writes); it costs ~0.25 s per run and covers two pure modules, not the whole
+  writes); it costs ~0.09 s per run and covers two pure modules, not the whole
   codebase. It can run as an informational step or its own gate.

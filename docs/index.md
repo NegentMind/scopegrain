@@ -232,6 +232,9 @@ adoptarlo o de retirar conclusiones de él.
   medicion local de doctor/contexto/help/listado/outbox/cobertura, brecha
   frente a objetivos y tareas concretas de cierre; los datos crudos viven en
   `quality-scorecard.baseline.json`.
+- [Smoke UX real: viewer y TUI 2026-12-31](internal/ux-smoke-viewer-tui-2026-12-31.md) -
+  checklist real de las 18 vistas del visor y arranque/render de la TUI con
+  corpus copiado; defectos de planes archivados, CSP, Mapa y latencias.
 - [Afirmaciones públicas: matriz claim → evidencia](internal/public-claims-evidence.md) —
   cada afirmación pública material del README/docs mapeada a evidencia en el
   repo o etiquetada como hipótesis/pendiente (697).
