@@ -408,6 +408,41 @@ violaciones de CSP y el tema guardado no parpadea. El script refleja
 `initialTheme()` de `viewer/src/lib/theme.ts` y un test de paridad fija
 ambas decisiones.
 
+### Rendimiento de lectura
+
+Los endpoints calientes de solo lectura comparten la caché de escaneo del
+proceso (`createScanCache`): una huella barata de directorios/archivos más un
+TTL de 12 s como respaldo, de modo que una escritura atómica (nombre o mtime
+del directorio) invalida al instante y una edición en sitio se refleja como
+mucho un TTL después. `/api/journal/operations`, `/api/journal/pending` y
+`/api/vantadb` se incorporaron a esa caché; además el kernel del journal
+resuelve/valida el binding de workspace una vez por operación de lectura
+(antes lo revalidaba por cada evento: ~3 ms por evento en Windows) y lee la
+cabecera una sola vez en lecturas en lote. Los miembros archivados de planes
+se resuelven con el manifiesto y el registro parseado en caché por firma de
+stat, de modo que el estado derivado de planes no relee el manifiesto (~878 KB)
+por cada miembro.
+
+Presupuesto orientativo medido en local sobre el corpus real de referencia
+(48-53 tareas activas, 20 planes, 139 operaciones de journal, 137 pendientes)
+con `createApiQueries` directo; la primera llamada es en frío y la caliente
+reutiliza la caché:
+
+| Ruta | Antes (smoke 2026-12-31) | Medido ahora (frío / caliente) | Presupuesto |
+| --- | --- | --- | --- |
+| `/api/metrics` | 3.390 ms | 660 ms / 25 ms | <= 1.500 ms frío, <= 100 ms caliente |
+| `/api/journal/operations?limit=5` | 944 ms | 86 ms / 19 ms | <= 500 ms frío, <= 100 ms caliente |
+| `/api/journal/pending?limit=5` | 624 ms | 274 ms / 20 ms | <= 1.000 ms frío, <= 100 ms caliente |
+| `/api/vantadb` | 779 ms | 267 ms / 16 ms | <= 1.000 ms frío, <= 100 ms caliente |
+| `/api/workspace` | 370 ms | 283 ms / 5 ms | <= 750 ms frío, <= 100 ms caliente |
+| `/api/plans` (con miembros archivados) | 197 ms sin resolverlos | 807 ms / 2 ms | <= 2.000 ms frío, <= 100 ms caliente |
+
+La resolución de miembros archivados en `/api/plans` paga una lectura la
+primera vez por proceso; los sondeos siguientes (TTL/fingerprint de la caché)
+son la consulta cacheada. El costo frío de `/api/metrics` incluye todavia el
+escaneo de artefactos de verify-runs (~0,3 s); el presupuesto es un techo de
+referencia local, no una promesa portable entre maquinas.
+
 ## Limites
 
 - `limit` por defecto es 200, máximo 500; `offset` es un entero no
@@ -498,7 +533,7 @@ El visor es **de solo lectura por defecto** (loopback-only, sin autenticación):
 | **Propuestas (`Proposals`)** | Notas de captura selectiva con estado de prueba de ownership (`proved`, `drifted`, `unconfirmed`, `unproved`, `malformed`) y scopes. |
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas: en `progress` cada fila muestra la tarea, el outcome archivado al CLOSE (`approve` u otro veredicto) y el resumen, y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
 | **Informes (`Reports`)** | Snapshots históricos guardados con `report save` (alias legado; el informe canónico es `outcome create` / report V2). |
-| **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. |
+| **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. El contador `N de M tareas enlazadas` cuenta solo tareas activas; los miembros archivados de planes se dibujan en sus DAGs y se informan en una linea aparte. |
 | **Métricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposición, tasas de cierre/verificación y uso de superficie (solo lectura) cuando la API lo entrega. |
 | **Catálogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB, comandos de verificación aprobados/descubiertos y, con la API opt-in, el editor gobernado de la configuración del proyecto (campos seguros con vista previa y confirmacion; los campos peligrosos se listan como no editables), el editor gobernado de la configuración global del usuario (solo defaults de onboarding permitidos por el contrato, sin tocar workspaces; lo excluido se declara) y el editor gobernado de datos del proyecto (context.md del owner con diff, correccion de notas por `supersedes`, disposición/prioridad/backlog/metadatos de una tarea; todo con vista previa, CAS y confirmacion, y lo no editable declarado). |

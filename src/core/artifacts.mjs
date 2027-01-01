@@ -268,16 +268,7 @@ function artifactAbs(ctx, kind, id) {
   return { rel, abs: resolveInside(ctx.projectRoot, rel, 'artifact') };
 }
 
-export function getArtifact(ctx, kind, id) {
-  if (typeof id !== 'string' || !UUID_RE.test(id)) {
-    throw err('INVALID_ID', `artifact id must be a UUID, got: ${String(id)}`);
-  }
-  const { abs } = artifactAbs(ctx, kind, id.toLowerCase());
-  const st = lstatOrNull(abs);
-  if (!st) throw err('ARTIFACT_NOT_FOUND', `artifact not found: ${id}`);
-  if (st.isSymbolicLink() || !st.isFile()) {
-    throw err('SYMLINK_REJECTED', `artifact may not be a link: ${id}`);
-  }
+function readArtifactFile(ctx, kind, id, abs, options = {}) {
   const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
   if (limited.exceeded) {
     throw err('ARTIFACT_MALFORMED', `artifact ${id} exceeds document limit`);
@@ -294,7 +285,27 @@ export function getArtifact(ctx, kind, id) {
   if (a.id.toLowerCase() !== id.toLowerCase()) {
     throw err('ARTIFACT_MALFORMED', `artifact id does not match filename`);
   }
-  validateArtifactBindings(ctx, a, `artifact ${id}`);
+  validateArtifactBindings(ctx, a, `artifact ${id}`, options);
+  return a;
+}
+
+export function getArtifact(ctx, kind, id, options = {}) {
+  if (typeof id !== 'string' || !UUID_RE.test(id)) {
+    throw err('INVALID_ID', `artifact id must be a UUID, got: ${String(id)}`);
+  }
+  const cache = options.cache ?? null;
+  const cacheKey = `${kind}:${id.toLowerCase()}`;
+  if (cache !== null && cache.has(cacheKey)) {
+    return cache.get(cacheKey);
+  }
+  const { abs } = artifactAbs(ctx, kind, id.toLowerCase());
+  const st = lstatOrNull(abs);
+  if (!st) throw err('ARTIFACT_NOT_FOUND', `artifact not found: ${id}`);
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw err('SYMLINK_REJECTED', `artifact may not be a link: ${id}`);
+  }
+  const a = readArtifactFile(ctx, kind, id, abs, options);
+  if (cache !== null) cache.set(cacheKey, a);
   return a;
 }
 
@@ -320,9 +331,9 @@ export function validateArtifactDocument(ctx, artifact, kind,
 // Design V2 foreign-key check, shared by prepare (pre-serialization), get
 // and owned-store reads: the referenced spec must be a real V2 structured
 // artifact AND hash to the recorded digest — one bounded hop, no cycle.
-export function validateArtifactBindings(ctx, a, label) {
+export function validateArtifactBindings(ctx, a, label, options = {}) {
   if (a.kind !== 'design' || a.data === undefined) return;
-  const spec = getArtifact(ctx, 'spec', a.data.specId);
+  const spec = getArtifact(ctx, 'spec', a.data.specId, options);
   if (spec.schemaVersion !== 2 || spec.data === undefined) {
     throw err('SPEC_STRUCTURED_REQUIRED',
       `${label} requires a structured V2 spec, got ${a.data.specId}`);
@@ -333,7 +344,7 @@ export function validateArtifactBindings(ctx, a, label) {
   }
 }
 
-export function listArtifacts(ctx, kind) {
+export function listArtifacts(ctx, kind, options = {}) {
   const dirRel = artifactDirRel(ctx, kind);
   const dir = resolveInside(ctx.projectRoot, dirRel, 'artifact dir');
   const out = { artifacts: [], malformed: [] };
@@ -342,6 +353,11 @@ export function listArtifacts(ctx, kind) {
   if (st.isSymbolicLink() || !st.isDirectory()) {
     throw err('INVALID_PATH', `${dirRel} is not a real directory`);
   }
+  // Optional caller-shared cache (workspace counts across kinds): specs read
+  // for the `spec` kind satisfy design binding checks without re-reading the
+  // same file. Scoped to the caller's operation; never process-global, so
+  // changed bytes are still re-validated on the next request.
+  const cache = options.artifactCache ?? new Map();
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith('.json')) continue;
     const stem = name.slice(0, -'.json'.length);
@@ -356,7 +372,16 @@ export function listArtifacts(ctx, kind) {
       continue;
     }
     try {
-      out.artifacts.push(getArtifact(ctx, kind, stem));
+      // The directory chain was validated above and this entry was just
+      // lstat'd as a regular non-link file, so the per-file path is read
+      // directly instead of re-resolving the same chain per record.
+      const cacheKey = `${kind}:${stem.toLowerCase()}`;
+      let artifact = cache.get(cacheKey);
+      if (artifact === undefined) {
+        artifact = readArtifactFile(ctx, kind, stem, file, { cache });
+        cache.set(cacheKey, artifact);
+      }
+      out.artifacts.push(artifact);
     } catch (e) {
       out.malformed.push({
         file: name,

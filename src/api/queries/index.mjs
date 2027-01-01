@@ -20,7 +20,7 @@ import {
 } from '../../core/paths.mjs';
 import { getTask, listTasks } from '../../core/tasks.mjs';
 import {
-  archiveLayout, getArchivedTaskInfo,
+  archiveLayout, createArchivedTaskResolver, getArchivedTaskInfo,
 } from '../../core/archive.mjs';
 import { suggestTaskLinks } from '../../core/link-suggest.mjs';
 import {
@@ -39,7 +39,8 @@ import {
   artifactDirRel, getArtifact, isCanonicalTime, listArtifacts,
 } from '../../core/artifacts.mjs';
 import {
-  getJournalEvent, getJournalOperation, listJournalPending, readJournalSnapshot,
+  getJournalEvent, getJournalOperation, getJournalOperations,
+  listJournalPending, readJournalSnapshot,
 } from '../../core/journal.mjs';
 import { bindWorkspace, getWorkspace } from '../../core/workspaces.mjs';
 import { createCaptureStore } from '../../core/captures.mjs';
@@ -348,7 +349,7 @@ function listUuidDirs(dirAbs, read, limit, offset, options = {}) {
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
     .sort();
-  const all = [];
+  const ids = [];
   for (const name of names) {
     if (!UUID_RE.test(name)) {
       out.malformed.push({
@@ -357,8 +358,26 @@ function listUuidDirs(dirAbs, read, limit, offset, options = {}) {
       });
       continue;
     }
+    ids.push(name);
+  }
+  // Optional batch reader: one call resolves/authorizes every id at once
+  // (avoids per-item workspace revalidation and re-reads the journal head
+  // once); the per-item error bucket below is unchanged.
+  const prefetched = typeof options.loadMany === 'function'
+    ? options.loadMany(ids) : null;
+  const all = [];
+  for (const name of ids) {
     try {
-      all.push(read(name));
+      if (prefetched !== null) {
+        const item = prefetched.get(name);
+        if (item === undefined) {
+          throw err('INTERNAL', `prefetched entry missing for ${name}`);
+        }
+        if (item.error !== undefined) throw item.error;
+        all.push(item.value);
+      } else {
+        all.push(read(name));
+      }
     } catch (e) {
       out.malformed.push({ file: `${name}/`, error: sanitizedErrorPayload(e) });
     }
@@ -669,6 +688,14 @@ export function createApiQueries(ctx, options = {}) {
     resolveInside(stateRootAbs(),
       stateDirRel('journal/archive/operations'), 'journal archive operations');
 
+  const journalOutboxDirAbs = () =>
+    resolveInside(stateRootAbs(),
+      stateDirRel('journal/outbox'), 'journal outbox');
+
+  const journalHeadAbs = () =>
+    resolveInside(stateRootAbs(),
+      stateDirRel('journal/head.json'), 'journal head');
+
   const capturesDirAbs = () =>
     resolveInside(ctx.projectRoot,
       `${ctx.config.paths.memory}/captures`, 'captures');
@@ -703,9 +730,11 @@ export function createApiQueries(ctx, options = {}) {
     const byState = {};
     for (const t of taskList) byState[t.state] = (byState[t.state] ?? 0) + 1;
     const artifactCounts = {};
+    const artifactCache = new Map();
     for (const kind of ARTIFACT_KINDS) {
       try {
-        artifactCounts[kind] = listArtifacts(ctx, kind).artifacts.length;
+        artifactCounts[kind] =
+          listArtifacts(ctx, kind, { artifactCache }).artifacts.length;
       } catch {
         artifactCounts[kind] = null;
       }
@@ -1126,12 +1155,29 @@ export function createApiQueries(ctx, options = {}) {
   const PLAN_ACTIVE = new Set(
     ['ACT', 'VERIFY', 'COLLATERAL', 'EVALUATE', 'REVIEW', 'ACCEPT']);
 
-  function planTaskBreakdown(p) {
+  function planTaskBreakdown(p, archivedResolver = null) {
+    const resolver = archivedResolver ?? createArchivedTaskResolver(ctx);
     const members = p.tasks.map((t) => {
       let rec = null;
       let error = null;
-      try { rec = getTask(ctx, t.id); } catch (e) {
-        error = sanitizedErrorPayload(e);
+      let archived = false;
+      try {
+        rec = getTask(ctx, t.id);
+      } catch (e) {
+        if (!e || e.code !== 'TASK_NOT_FOUND') {
+          error = sanitizedErrorPayload(e);
+        } else {
+          // Terminal members move to archive/tasks; resolve them there so
+          // progress and DAGs keep the member's recorded state instead of
+          // reporting TASK_NOT_FOUND. A truly missing id still surfaces
+          // its typed error below.
+          try {
+            ({ task: rec } = resolver.resolve(t.id));
+            archived = true;
+          } catch (e2) {
+            error = sanitizedErrorPayload(e2);
+          }
+        }
       }
       return {
         key: t.key, id: t.id, dependsOn: t.dependsOn,
@@ -1139,6 +1185,7 @@ export function createApiQueries(ctx, options = {}) {
         disposition: rec?.disposition ?? null,
         triage: t.triage ?? null, triageReason: t.triageReason ?? null,
         rationale: t.rationale ?? null, error,
+        ...(archived ? { archived: true } : {}),
       };
     });
     const done = members.filter((t) => isFinishedPlanMember(t)).length;
@@ -1172,6 +1219,7 @@ export function createApiQueries(ctx, options = {}) {
    */
   function plansPage({ limit, offset } = {}) {
     const { plans: found, malformed } = listPlans(ctx);
+    const archivedResolver = createArchivedTaskResolver(ctx);
     const page = limit === undefined
       ? found : found.slice(offset, offset + limit);
     return {
@@ -1213,7 +1261,7 @@ export function createApiQueries(ctx, options = {}) {
           taskCount: p.tasks.length,
           readiness,
           readinessError,
-          ...planTaskBreakdown(p),
+          ...planTaskBreakdown(p, archivedResolver),
         };
       }),
       malformed: redactMalformedEntries(malformed),
@@ -1254,7 +1302,7 @@ export function createApiQueries(ctx, options = {}) {
       plan: p,
       readiness, readinessError,
       waves, wavesError, runState, runStateError,
-      ...planTaskBreakdown(p),
+      ...planTaskBreakdown(p, createArchivedTaskResolver(ctx)),
     };
   }
 
@@ -1289,12 +1337,32 @@ export function createApiQueries(ctx, options = {}) {
       && archived !== '0' && archived !== '1') {
       throw err('INVALID_QUERY', `archived must be '0' or '1'`);
     }
-    const boundNow = boundOrThrow();
-    const { items, malformed, truncated, scanTruncated } = listUuidDirs(
-      archived === '1' ? journalArchiveOpsDirAbs() : journalOpsDirAbs(),
-      (id) => operationSummary(getJournalOperation(boundNow, id), id),
-      limit, offset, { sortKey: (o) => o.createdAt, order });
-    return { operations: items, malformed, truncated, scanTruncated };
+    const archivedFlag = archived === '1';
+    const dir = archivedFlag ? journalArchiveOpsDirAbs() : journalOpsDirAbs();
+    const key = `journal-ops:${archivedFlag ? 'a' : 'l'}:${limit ?? 'all'}`
+      + `:${offset ?? 0}:${order ?? 'desc'}`;
+    return scanCache.getOrCompute(key,
+      fingerprint([{ dir, depth: 1 }]),
+      () => {
+        const boundNow = boundOrThrow();
+        const { items, malformed, truncated, scanTruncated } = listUuidDirs(
+          dir, null, limit, offset, {
+            sortKey: (o) => o.createdAt,
+            order,
+            loadMany: (ids) => {
+              if (ids.length === 0) return new Map();
+              const results = getJournalOperations(boundNow, ids);
+              const out = new Map();
+              for (const [id, result] of results) {
+                out.set(id, result.error !== undefined
+                  ? { error: result.error }
+                  : { value: operationSummary(result.loaded, id) });
+              }
+              return out;
+            },
+          });
+        return { operations: items, malformed, truncated, scanTruncated };
+      });
   }
 
   // Unacknowledged committed/prepared events awaiting remote ack
@@ -1315,24 +1383,37 @@ export function createApiQueries(ctx, options = {}) {
       }
       effectiveLimit = limit;
     }
-    const { items, nextAfterSequence } = listJournalPending(
-      boundOrThrow(), {
-        afterSequence,
-        ...(effectiveLimit === undefined ? {} : { limit: effectiveLimit }),
-      });
-    return {
-      pending: items.map((it) => ({
-        operationId: it.operationId,
-        eventId: it.event.eventId,
-        journalSequence: it.event.journalSequence,
-        state: it.state,
-        intentDigest: it.intentDigest,
-        sourceKind: it.event.sourceKind,
-        recordId: it.event.recordId,
-        operation: it.event.operation,
-      })),
-      nextAfterSequence,
-    };
+    const key = `journal-pending:${effectiveLimit ?? 'default'}`
+      + `:${afterSequence ?? 0}`;
+    // Pending state derives from the outbox, the head and each pending
+    // operation's intent/commit/recovery/acks; depth 2 walks operations ->
+    // operation dir -> acks dir names so acknowledgement creation changes
+    // the fingerprint immediately, and the TTL stays the in-place backstop.
+    const specs = [
+      { dir: journalOpsDirAbs(), depth: 2 },
+      { dir: journalOutboxDirAbs(), exts: ['.json'] },
+      { file: journalHeadAbs() },
+    ];
+    return scanCache.getOrCompute(key, fingerprint(specs), () => {
+      const { items, nextAfterSequence } = listJournalPending(
+        boundOrThrow(), {
+          afterSequence,
+          ...(effectiveLimit === undefined ? {} : { limit: effectiveLimit }),
+        });
+      return {
+        pending: items.map((it) => ({
+          operationId: it.operationId,
+          eventId: it.event.eventId,
+          journalSequence: it.event.journalSequence,
+          state: it.state,
+          intentDigest: it.intentDigest,
+          sourceKind: it.event.sourceKind,
+          recordId: it.event.recordId,
+          operation: it.event.operation,
+        })),
+        nextAfterSequence,
+      };
+    });
   }
 
   function journalOperation(id) {
@@ -2654,13 +2735,24 @@ export function createApiQueries(ctx, options = {}) {
   }
 
   function vantadb() {
-    let boundNow = null;
+    // Status reads the vantadb config plus one bounded pending page; the
+    // pending scan is the dominant cost, so cache the combined payload on
+    // the same journal fingerprint as journalPending plus the config file.
+    const specs = [
+      { dir: journalOpsDirAbs(), depth: 2 },
+      { dir: journalOutboxDirAbs(), exts: ['.json'] },
+      { file: journalHeadAbs() },
+      { file: resolveInside(ctx.projectRoot,
+        configRel(ctx, 'vantadb.json'), 'vantadb config') },
+    ];
     try {
-      boundNow = boundOrThrow();
-    } catch { /* unenrolled workspace: status still reports config */ }
-    try {
-      const status = vantaDBStatus({ ctx, bound: boundNow });
-      return { vantadb: status };
+      return scanCache.getOrCompute('vantadb', fingerprint(specs), () => {
+        let boundNow = null;
+        try {
+          boundNow = boundOrThrow();
+        } catch { /* unenrolled workspace: status still reports config */ }
+        return { vantadb: vantaDBStatus({ ctx, bound: boundNow }) };
+      });
     } catch (e) {
       return { vantadb: { configured: false,
         error: sanitizedErrorPayload(e) } };

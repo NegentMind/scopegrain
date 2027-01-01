@@ -30,7 +30,10 @@ import {
 const taskHref = (id: string) => `#/tasks/${encodeURIComponent(id)}`;
 
 interface DagModel {
-  nodes: { id: string; label: string; state?: string; status?: string }[];
+  nodes: {
+    id: string; label: string; state?: string; status?: string;
+    archived?: boolean;
+  }[];
   edges: { from: string; to: string; kind: string }[];
 }
 
@@ -161,6 +164,7 @@ function DagSection({
           label: x.title || x.key,
           state: x.state ?? undefined,
           status: statusByKey.get(x.key),
+          ...(x.archived === true ? { archived: true } : {}),
         }));
       out.push({
         key: p.key, title: p.title, done: p.done, total: p.total,
@@ -229,8 +233,19 @@ function DagSection({
   const droppedEdges = planDropped + taskGraph.dropped;
 
   const totalTasks = tasksData?.tasks.length ?? 0;
+  // The denominator counts active tasks; archived plan members rendered in
+  // a plan DAG are reported separately and never inflate the linked count
+  // (253 of 48 was an impossible ratio). A member whose record could not
+  // be resolved (no state) is drawn but not counted as linked either.
+  const archivedPlanIds = new Set(
+    planDags.flatMap((d) => d.nodes
+      .filter((n) => n.archived === true)
+      .map((n) => n.id)),
+  );
   const linkedIds = new Set([
-    ...planDags.flatMap((d) => d.nodes.map((n) => n.id)),
+    ...planDags.flatMap((d) => d.nodes
+      .filter((n) => n.archived !== true && n.state != null)
+      .map((n) => n.id)),
     ...taskGraph.nodes.map((n) => n.id),
   ]);
   const totalEdges =
@@ -290,6 +305,12 @@ function DagSection({
                   .replace('{plans}', String(planDags.length))
                   .replace('{edges}', String(totalEdges))}
               </p>
+              {archivedPlanIds.size > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('graph.archivedMembers')
+                    .replace('{n}', String(archivedPlanIds.size))}
+                </p>
+              ) : null}
               {droppedEdges > 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {t('graph.droppedEdges').replace('{n}', String(droppedEdges))}

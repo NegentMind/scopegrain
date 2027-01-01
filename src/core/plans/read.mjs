@@ -7,7 +7,7 @@ import { err } from '../errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited } from '../fsx.mjs';
 import { loadLimits } from '../policy.mjs';
 import { getTask } from '../tasks.mjs';
-import { getArchivedTask } from '../archive.mjs';
+import { createArchivedTaskResolver, getArchivedTask } from '../archive.mjs';
 import { readiness } from '../readiness.mjs';
 import { planFileAbs, plansDirAbs } from './paths.mjs';
 import {
@@ -263,6 +263,25 @@ export function isDroppedPlanMember(member) {
   return member?.state !== 'ABANDON' && hasTerminalDisposition(member);
 }
 
+// Resolve one plan member record from the live store first, then the
+// archive store: terminal task records are moved to archive/tasks and stay
+// authoritative there (see archive.mjs). Returns { task, archived } so
+// derived reads (plan status, readiness, DAGs) keep counting archived
+// member progress instead of folding them into `unreadable`. A live record
+// that is malformed still throws its own error; only TASK_NOT_FOUND falls
+// back to the archive (a genuinely missing id keeps failing closed).
+export function resolvePlanMemberTask(ctx, id, archivedResolver = null) {
+  try {
+    return { task: getTask(ctx, id), archived: false };
+  } catch (e) {
+    if (!e || e.code !== 'TASK_NOT_FOUND') throw e;
+    if (archivedResolver !== null) {
+      return { task: archivedResolver.resolve(id).task, archived: true };
+    }
+    return { task: getArchivedTask(ctx, id), archived: true };
+  }
+}
+
 // Governance blockers one plan membership imposes on a member, derived
 // from ACTUAL stored task state: transitive open dependencies plus a
 // pending owner-decision annotation. Shared by the ACT methodology gate
@@ -357,9 +376,13 @@ export function planBlockersForTask(ctx, taskId, options = {}) {
 // the plan's own task count (maxPlanTasks) as a defensive measure.
 export function nextPlanTasks(ctx, key) {
   const plan = getPlan(ctx, key);
+  const archivedResolver = createArchivedTaskResolver(ctx);
   const states = new Map();
   for (const t of plan.tasks) {
-    const task = getTask(ctx, t.id);
+    // Archived terminal members resolve from archive/tasks so a closed or
+    // abandoned member stays visible as closed/abandoned readiness instead
+    // of failing the whole plan derivation with TASK_NOT_FOUND.
+    const { task } = resolvePlanMemberTask(ctx, t.id, archivedResolver);
     states.set(t.key, task);
   }
   const depsOf = new Map(plan.tasks.map((t) => [t.key, t.dependsOn]));

@@ -7,7 +7,7 @@ import { err } from './errors.mjs';
 import { getTask, listTasks } from './tasks.mjs';
 import { getArchivedTask, listArchivedTasks } from './archive.mjs';
 import { terminalStates } from './policy.mjs';
-import { getJournalOperation, readJournalSnapshot } from './journal.mjs';
+import { getJournalOperations, readJournalSnapshot } from './journal.mjs';
 import { bindWorkspace, getWorkspace, resolveWorkspaceState }
   from './workspaces.mjs';
 import { resolveInside } from './paths.mjs';
@@ -171,14 +171,20 @@ function journalIndex(ctx) {
     }
   }
   const byTask = new Map();
-  for (const operationId of [...operationIds].sort()) {
-    const loaded = getJournalOperation(bound, operationId);
-    if (loaded.state !== 'committed') continue;
-    for (const event of loaded.intent.events) {
-      if (event.sourceKind !== 'task') continue;
-      const recordId = event.recordId.toLowerCase();
-      if (!byTask.has(recordId)) byTask.set(recordId, []);
-      byTask.get(recordId).push({ operationId, event });
+  const sorted = [...operationIds].sort();
+  if (sorted.length > 0) {
+    const loadedById = getJournalOperations(bound, sorted);
+    for (const operationId of sorted) {
+      const result = loadedById.get(operationId);
+      if (result.error !== undefined) throw result.error;
+      const loaded = result.loaded;
+      if (loaded.state !== 'committed') continue;
+      for (const event of loaded.intent.events) {
+        if (event.sourceKind !== 'task') continue;
+        const recordId = event.recordId.toLowerCase();
+        if (!byTask.has(recordId)) byTask.set(recordId, []);
+        byTask.get(recordId).push({ operationId, event });
+      }
     }
   }
   for (const events of byTask.values()) {

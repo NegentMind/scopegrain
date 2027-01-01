@@ -503,6 +503,47 @@ describe('GraphView malformed surfacing', () => {
       .toBeInTheDocument();
   });
 
+  it('excludes archived plan members from the linked task count and explains them (ec1a52b3/e6221965)', async () => {
+    mockGraphApis();
+    const activeId = 'a'.repeat(64);
+    const archivedId = 'b'.repeat(64);
+    const active = {
+      id: activeId, title: 'Active member', state: 'ACT',
+      dependsOn: [], relations: {},
+    } as unknown as TaskSummary;
+    vi.spyOn(api, 'tasks').mockResolvedValue({
+      tasks: [active], malformed: [], truncated: false,
+    });
+    vi.spyOn(api, 'plans').mockResolvedValue({
+      plans: [{
+        key: 'archived-plan', title: 'Archived plan', done: 1, total: 2,
+        tasks: [
+          { key: 'arch', id: archivedId, dependsOn: ['act'],
+            title: 'Archived member', state: 'CLOSE', disposition: null,
+            triage: null, triageReason: null, archived: true, error: null },
+          { key: 'act', id: activeId, dependsOn: [],
+            title: 'Active member', state: 'ACT', disposition: null,
+            triage: null, triageReason: null, error: null },
+        ],
+        readiness: [
+          { key: 'arch', id: archivedId, state: 'CLOSE', status: 'closed', blockedBy: [] },
+          { key: 'act', id: activeId, state: 'ACT', status: 'active', blockedBy: [] },
+        ],
+      }],
+      malformed: [],
+    } as never);
+    vi.spyOn(api, 'taskLinkSuggestions').mockResolvedValue({
+      suggestions: [], tasksTotal: 1,
+    });
+    renderGraph();
+
+    // Only the active member counts: 1 of 1 active tasks linked, not 2 of 1.
+    expect(await screen.findByText(/1 of 1 tasks linked/))
+      .toBeInTheDocument();
+    expect(screen.getByText(/1 archived plan member\(s\) shown/))
+      .toBeInTheDocument();
+  });
+
   it('shows the external-only resolution bias in file impact (707)', async () => {
     mockGraphApis();
     vi.mocked(api.graphFiles).mockImplementation(async () => {

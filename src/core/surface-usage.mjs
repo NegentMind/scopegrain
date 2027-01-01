@@ -42,7 +42,7 @@
 import { err } from './errors.mjs';
 import { readDirBounded } from './fsx.mjs';
 import { readGateDecisions } from './gate-decisions.mjs';
-import { getJournalOperation } from './journal.mjs';
+import { getJournalOperations } from './journal.mjs';
 import { resolveInside } from './paths.mjs';
 import {
   MCP_USAGE_LOG_ENV, MCP_USAGE_LOG_MAX_BYTES, MCP_USAGE_LOG_MAX_LINES,
@@ -695,8 +695,13 @@ function collectJournalEvents(ctx) {
   const events = [];
   let committedOperations = 0;
   let skippedNonCommittedOperations = 0;
-  for (const operationId of [...operationIds].sort()) {
-    const loaded = getJournalOperation(bound, operationId);
+  const sorted = [...operationIds].sort();
+  const loadedById = sorted.length > 0
+    ? getJournalOperations(bound, sorted) : new Map();
+  for (const operationId of sorted) {
+    const result = loadedById.get(operationId);
+    if (result.error !== undefined) throw result.error;
+    const loaded = result.loaded;
     if (loaded.state !== 'committed') {
       skippedNonCommittedOperations += 1;
       continue;

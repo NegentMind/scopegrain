@@ -2,10 +2,12 @@
 // Derived plan-status read surfaces (derivePlanStatus/planStatus and
 // friends) plus goalRollup. Computed at read time, never stored.
 import { err } from '../errors.mjs';
-import { getTask, listTasks } from '../tasks.mjs';
+import { createArchivedTaskResolver } from '../archive.mjs';
+import { listTasks } from '../tasks.mjs';
 import { listGoals } from '../worklog.mjs';
 import {
-  getPlan, isDroppedPlanMember, isFinishedPlanMember, isTerminalPlanMember, listPlans,
+  getPlan, isDroppedPlanMember, isFinishedPlanMember, isTerminalPlanMember,
+  listPlans, resolvePlanMemberTask,
 } from './read.mjs';
 import { isUUID } from './validation.mjs';
 
@@ -56,19 +58,22 @@ export function derivePlanStatus(members) {
 // done/percent — the ACT gate reads isFinishedPlanMember via
 // planMemberBlockers. Pinned by the 726-residual test in
 // tests/plans.test.mjs.
-function scanPlanMembers(ctx, plan) {
+function scanPlanMembers(ctx, plan, archivedResolver = null) {
   const counts = {};
   const activeTasks = [];
   let done = 0;
   let terminalMembers = 0;
+  const resolver = archivedResolver ?? createArchivedTaskResolver(ctx);
   const members = plan.tasks.map((t) => {
     let state = null;
     let disposition = null;
     let error = null;
+    let archived = false;
     try {
-      const rec = getTask(ctx, t.id);
-      state = rec.state;
-      disposition = rec.disposition ?? null;
+      const resolved = resolvePlanMemberTask(ctx, t.id, resolver);
+      state = resolved.task.state;
+      disposition = resolved.task.disposition ?? null;
+      archived = resolved.archived;
     } catch (e) { error = e.code ?? 'ERROR'; }
     const dropped = isDroppedPlanMember({ state, disposition });
     const bucket = error !== null ? 'unreadable'
@@ -81,7 +86,10 @@ function scanPlanMembers(ctx, plan) {
     if (PLAN_STATUS_ACTIVE.has(state)) {
       activeTasks.push({ key: t.key, id: t.id, state });
     }
-    return { key: t.key, id: t.id, state, disposition, error };
+    return {
+      key: t.key, id: t.id, state, disposition, error,
+      ...(archived ? { archived: true } : {}),
+    };
   });
   return { members, counts, activeTasks, done, terminalMembers };
 }
@@ -118,9 +126,11 @@ export function planStatus(ctx, key) {
 // gains a persisted status field. Malformed entries pass through as-is.
 export function listPlansWithDerivedStatus(ctx) {
   const { plans, malformed } = listPlans(ctx);
+  const archivedResolver = createArchivedTaskResolver(ctx);
   return {
     plans: plans.map((plan) => {
-      const { members, done, terminalMembers } = scanPlanMembers(ctx, plan);
+      const { members, done, terminalMembers } =
+        scanPlanMembers(ctx, plan, archivedResolver);
       const total = members.length;
       return {
         ...plan,
