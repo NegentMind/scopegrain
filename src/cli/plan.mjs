@@ -9,7 +9,7 @@ export async function cmdPlan(sub, positional, flags, io) {
   const {
     acquirePlanCreationLock, concludePlan, createOwnedPlanStore, getPlan,
     listPlansWithDerivedStatus, nextPlanTasks,
-    planStatus, planWaveReadiness, previewPlan,
+    planStatus, planWaveReadiness, planContinue, previewPlan,
     preparePlan, recordPlanRun, validatePlan,
   } = await import('../core/plans.mjs');
   const ctx = resolveContext({
@@ -93,6 +93,9 @@ export async function cmdPlan(sub, positional, flags, io) {
   }
   if (sub === 'run') {
     return recordPlanRun(ctx, positional[0], { apply: !!flags['--apply'] });
+  }
+  if (sub === 'continue') {
+    return planContinue(ctx, positional[0], { apply: !!flags['--apply'] });
   }
   if (sub === 'stories') {
     const { renderStoryTaskList } = await import('../core/story-tasks.mjs');

@@ -10,11 +10,19 @@ already carried effects for) while keeping its loop, checkpoint and
 terminal-state rules.
 
 Any scheduler that satisfies this contract works: a Devin scheduled
-session, a cron job, a CI trigger, a chat turn — the mechanism is the
+session, a cron job, a CI trigger, a chat turn - the mechanism is the
 host's choice. The contract is deliberately scheduler-agnostic. The
 harness has **no scheduler of its own and never dispatches**: thresholds,
 sweeps and checkpoints below are declared data and discipline that the
 runner/host consumes, not machinery the harness runs.
+
+Scopegrain ships the deterministic driver tick as a CLI verb,
+`scopegrain plan continue KEY`: it resumes from the run-state checkpoint,
+returns the next iteration decision and honors `hooks halt`, declared and
+default budgets, member fail modes and Gate V/approval waits. The host
+still owns the clock - calling the verb each turn (with `--apply` to record
+the tick) while it returns `decision:"continue"` is the loop; the harness
+never dispatches by itself.
 
 Declared implementation sequence: the executor-backend spike (task 367),
 this contract v2 (task 356), the independent verifier with deterministic

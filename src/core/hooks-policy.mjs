@@ -757,3 +757,13 @@ export function clearPolicyHalt({ installRoot = INSTALL_ROOT,
   return { mode: 'applied', halted: false, changed: true,
     path: POLICY_REL };
 }
+
+// Read-only halt query for drivers/schedulers: reports the kill-switch rule
+// present in policy/hooks.json without writing. `effect` is 'block' or
+// 'require-gate' (hooks halt semantics); both halt a continuation loop.
+export function policyHaltState({ installRoot = INSTALL_ROOT } = {}) {
+  const policy = loadHooksPolicy({ installRoot });
+  const rule = policy.preAction.find((h) => h.id === HALT_ID);
+  if (!rule) return { halted: false, effect: null, reason: null };
+  return { halted: true, effect: rule.then, reason: rule.reason ?? null };
+}

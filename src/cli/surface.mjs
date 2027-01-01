@@ -332,6 +332,10 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--apply'], pos: 1,
     usage: 'plan run --project PATH KEY [--apply]',
   },
+  'plan continue': {
+    flags: ['--project', '--config', '--apply'], pos: 1,
+    usage: 'plan continue --project PATH KEY [--apply]',
+  },
   'plan stories': {
     flags: ['--project', '--config'], pos: 1,
     usage: 'plan stories --project PATH KEY',
@@ -1023,6 +1027,7 @@ const EXACT_DESCRIPTIONS = {
   'workspace show': 'read the local workspace enrollment descriptor (<state>/workspace.json: workspace/project/repository ids and areas); writes nothing',
   'workspace init': 'create the local workspace enrollment descriptor (<state>/workspace.json) with fresh workspace/project/repository ids and optional areas (--input {areas}, or areas: []); preview unless --apply',
   'workspace register': 'enroll this project in the global state home (SCOPEGRAIN_HOME) and mirror its local state tree under it; preview unless --apply, fails closed when SCOPEGRAIN_HOME is unset',
+  'plan continue': 'between-turn plan continuation decision from the run-state checkpoint (respects hooks halt, budgets, fail modes and Gate V/approval waits); preview unless --apply',
 };
 
 // Advanced = not needed for the daily single-project task lifecycle

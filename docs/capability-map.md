@@ -3,7 +3,7 @@
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
 referencia: rama `develop`, `scopegrain@0.2.1`, catálogo `507` entradas (`manifest.json`
-v`0.2.6`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
+v`0.2.7`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](internal/verification.md) (cambia
 con cada ejecución).
 <!-- /GENERATED:reference-state -->
@@ -19,7 +19,7 @@ con cada ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 207 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 208 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio por defecto; mcp --http loopback opt-in) |
 | API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
 | Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
@@ -74,6 +74,7 @@ con cada ejecución).
 | `plan create/list/show/next` | Planes con tasks y dependencias; V3 admite `waveOrder`, miembros con `wave`/`lane`, `origin` residual y `blocking` owner-decision (pendientes bloquean ACT), más gobernanza `aggregateRisk`/`closeContract`/`standingAuthorizations` (las posturas verificables de closeContract se aplican; requirements/risk/authorizations siguen declarativos); `plan next --waves` expone cohortes declaradas + schedule DAG derivado |
 | `plan stories` | Render `tasks.md` por user-story (`T###`, `[P]`, fases) |
 | `plan run` | Scheduling por olas respetando el DAG de dependencias; las lanes declaradas se exponen como canales seriales de coordinación sin reemplazar el DAG |
+| `plan continue` | Driver determinista entre turnos: retoma desde el checkpoint de run-state, devuelve la siguiente iteracion y para en `hooks halt`, estado terminal, Gate V/aprobacion sin respuesta, presupuestos o sin-progreso; el host repite el tick |
 | `session create/show/record/resume` | Sesiones con presupuesto explícito de operaciones (límite `maxSessionEvents`), CAS, lock propio, eventos ACT; presupuesto de tokens auto-reportados opcional (`tokenLimit`, `self-reported-unverified`) |
 
 ### 2.4 Journal (integridad transaccional)
@@ -373,7 +374,7 @@ Las entradas canónicas del manifest se organizan físicamente por tiers: `core/
 `advanced/` = 394 y `experimental/` = 4 recursos de catálogo; `resources/i18n/` contiene
 traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
 82 agents · 42 references · 14 prompts · 5 profiles · 1 mcp = **507 entradas** + 37 aliases.
-`manifest.json` v`0.2.6` es el catálogo con snapshots SHA (`catalog check` verifica drift;
+`manifest.json` v`0.2.7` es el catálogo con snapshots SHA (`catalog check` verifica drift;
 byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
 por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
 opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que

@@ -12,7 +12,7 @@ The `full` profile lets an MCP-only session complete the real task flow without 
 
 ### Parity matrix and shell fallback
 
-`scopegrain_context` carries `mcpParity`; the CLI `scopegrain context` fallback adds the same block with the effective profile (resolved from `SCOPEGRAIN_MCP_TOOLS` or `full`): `profile`, `fullTaskFlowViaMcp`, `fullTaskFlowScope`, `shellFallbackRequired` (`true` whenever a `cliOnly` capability has `needsShell`, today both profiles) and `cliOnly` with the explicit list of capabilities without an MCP tool (`capability`, `command`, `needsShell`, `whenRequired`, `reason`). The `full` profile covers the light/typed-v1 task flow over MCP; capabilities outside that flow are enumerated in `cliOnly` (34 entries: plan create/list, sessions, legacy artifacts, admin, journals, distribution, structure, etc.).
+`scopegrain_context` carries `mcpParity`; the CLI `scopegrain context` fallback adds the same block with the effective profile (resolved from `SCOPEGRAIN_MCP_TOOLS` or `full`): `profile`, `fullTaskFlowViaMcp`, `fullTaskFlowScope`, `shellFallbackRequired` (`true` whenever a `cliOnly` capability has `needsShell`, today both profiles) and `cliOnly` with the explicit list of capabilities without an MCP tool (`capability`, `command`, `needsShell`, `whenRequired`, `reason`). The `full` profile covers the light/typed-v1 task flow over MCP; capabilities outside that flow are enumerated in `cliOnly` (35 entries: plan create/list, sessions, legacy artifacts, admin, journals, distribution, structure, etc.).
 
 | Capability / gate | MCP surface | CLI-only reason |
 |---|---|---|
@@ -24,6 +24,7 @@ The `full` profile lets an MCP-only session complete the real task flow without 
 | Reviewer checklists | `scopegrain_checklist_create`, `scopegrain_checklist_get`, `scopegrain_checklist_list`, `scopegrain_checklist_mark` | — |
 | Goals | `scopegrain_goal_create`, `scopegrain_goal_list`, `scopegrain_goal_show` | — |
 | `plan create` | none | CLI-only: no MCP plan-create tool exists; use `scopegrain plan create`. |
+| `plan continue driver` | none | CLI-only: the between-turn continuation decision is a CLI verb with no MCP tool; the host/scheduler invokes it per turn until `decision:"stop"`. |
 | `session create for schema v2 review contexts` | none | CLI-only: schemaVersion 2 fresh reviews need registered sessions created with `scopegrain session create`. |
 | `artifact add for review/decision/research/report-v1/handoff/lesson` | `specification_create`/`design_create`/`outcome_create` cover typed kinds only | CLI-only: other artifact kinds and V1 reports require `scopegrain artifact add`. |
 | `design/outcome show` | none (only `get_task`/artifacts) | CLI-only: `specification show`, `design show` and `outcome show` read the typed store; with `--owned` they read the owned record. |
@@ -35,6 +36,7 @@ The `full` profile lets an MCP-only session complete the real task flow without 
 `mcpParity.cliOnly` enumerates every capability without an MCP tool; no other CLI surface is left undeclared:
 
 - `plan create`
+- `plan continue driver`
 - `session create for schema v2 review contexts`
 - `artifact add for review/decision/research/report-v1/handoff/lesson`
 - `design/outcome show`

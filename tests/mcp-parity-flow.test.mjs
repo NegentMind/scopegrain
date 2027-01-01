@@ -558,6 +558,7 @@ test('parity matrix: every required gate maps to an MCP tool or a documented CLI
     }
     const requiredCliOnly = [
       'plan create',
+      'plan continue driver',
       'session create for schema v2 review contexts',
       'artifact add for review/decision/research/report-v1/handoff/lesson',
       'design/outcome show',

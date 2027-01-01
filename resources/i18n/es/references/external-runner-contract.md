@@ -10,11 +10,19 @@ documento (y al contrato de runner cerrado cuyos efectos ya reflejaba)
 manteniendo sus reglas de bucle, checkpoint y estados terminales.
 
 Cualquier scheduler que satisfaga este contrato funciona: una sesión
-programada de Devin, un job cron, un trigger de CI, un turno de chat — el
+programada de Devin, un job cron, un trigger de CI, un turno de chat - el
 mecanismo es elección del host. El contrato es deliberadamente agnóstico al
 scheduler. El harness **no tiene scheduler propio y nunca despacha**: los
 umbrales, barridos y checkpoints siguientes son datos y disciplina declarados
 que consumen el runner/host, no maquinaria que ejecute el harness.
+
+Scopegrain entrega el tick determinista del driver como verbo CLI,
+`scopegrain plan continue KEY`: retoma desde el checkpoint de run-state,
+devuelve la siguiente decisión de iteración y respeta `hooks halt`,
+presupuestos declarados y por defecto, fail modes de miembro y esperas de
+Gate V/aprobación. El host sigue siendo dueño del reloj - invocar el verbo
+cada turno (con `--apply` para registrar el tick) mientras devuelva
+`decision:"continue"` es el bucle; el harness nunca despacha por sí solo.
 
 Secuencia de implementación declarada: el spike del backend ejecutor
 (tarea 367), este contrato v2 (tarea 356), el verificador independiente con

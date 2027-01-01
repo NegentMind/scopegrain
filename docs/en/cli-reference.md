@@ -1928,6 +1928,44 @@ preview and `resume` summary. With `--apply` atomically persists a bounded
 checkpoint (max 50) at `<paths.state>/plan-runs/<KEY>.json` under a verified
 lock so interrupted multi-task runs can resume accurately.
 
+### plan continue (between-turn continuation driver)
+
+```text
+scopegrain plan continue --project PATH KEY [--apply]
+```
+
+Deterministic between-turn continuation decision for a plan, equivalent to
+a host `loop-goal` without an embedded loop: it reads the run-state
+checkpoint and live member records and answers whether the campaign may
+advance and which iteration comes next. Without `--apply` it is read-only;
+with `--apply` it persists a bounded run-state checkpoint and advances the
+bounded continuation record at `<paths.state>/plan-continuations/<KEY>.json`
+under a verified lock. Output: `{plan, decision, reason, next, gate, halt,
+budgets, checkpoint, continuation, applied}`.
+
+- `decision:"continue"` names the next iteration (`next.prompt:
+  "iteration-loop"`, `next.task` and `next.tasks` ready or active); the
+  host/scheduler repeats the invocation once per turn while it continues.
+  The harness decides and records; it never dispatches agents or executes
+  work.
+- It stops with `decision:"stop"` and a stable `reason`: `halted` (the
+  `hooks halt` kill switch, both `block` and `require-gate`),
+  `plan-completed`, `plan-failed`, `plan-empty`, `plan-complete`,
+  `stalled`/`abandon`/`needs-human` (member in `STALL` per its
+  `fallback.onFail`, Gate V), `gate-v-pending` (pending `owner-decision`
+  blocking), `approval-pending` (pending approval for the plan, a member or
+  its spec/design), `budget-exhausted`, `no-progress` (stall bound) or
+  `blocked`/`gate-check-failed` (fail-closed).
+- Budgets: `plan.budget` over the `policy/operation-limits.json` defaults
+  (`maxIterations`, `maxRecordedOperations`, `maxSubAgentDispatches`,
+  `maxConsecutiveFails`, `maxDurationMinutes`); `budgets.exhausted` lists
+  the exhausted measures. Only driver-recorded ticks are counted, never
+  native host calls.
+- No infinite loops or duplicated effects: a stop decision writes no state
+  and repeats identically; the no-progress bound is `min(declared
+  maxConsecutiveFails, 2)` and cuts repeated invocations over the same
+  progress signature. It has no MCP tool (CLI-only).
+
 ### plan status (derived status)
 
 ```text
