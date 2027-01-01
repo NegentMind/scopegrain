@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Docs site (GitHub Pages)
+
+# Builds the static documentation site from docs/ (ES canonical + EN mirror)
+# and verifies internal links on every PR/push. Deployment to GitHub Pages
+# happens only for pushes to the repository's default branch (resolved at
+# run time from github.event.repository.default_branch, so a later branch
+# governance change does not require editing this workflow) and for manual
+# workflow_dispatch runs. Nothing here publishes packages or contacts npm.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out reviewed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # The generator and its tests use Node built-ins only: no npm ci needed.
+      - name: Check docs site internal links (in-memory)
+        run: node scripts/build-docs-site.mjs --check
+      - name: Build static documentation site
+        run: node scripts/build-docs-site.mjs --out _site
+      - name: Test docs site generator
+        run: node --test tests/docs-site.test.mjs
+      - name: Upload Pages artifact
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy docs site to GitHub Pages
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

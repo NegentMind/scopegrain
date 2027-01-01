@@ -98,6 +98,11 @@ jobs:
       - name: Assert tag matches package.json and server.json
         shell: bash
         run: node scripts/verify-tarball.mjs --tag "$GITHUB_REF_NAME" --check-tag-only
+      - name: Assert package/server/lock/viewer version alignment and tag
+        shell: bash
+        run: node scripts/check-release-versions.mjs --check --tag "$GITHUB_REF_NAME"
+      - name: Check npm package preflight
+        run: node scripts/package-preflight.mjs
       - name: Install dependencies from the committed lockfile
         run: npm ci --ignore-scripts
       - name: Install viewer dependencies from the committed lockfile

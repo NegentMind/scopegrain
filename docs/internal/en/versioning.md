@@ -26,6 +26,10 @@ Verified at 2026-12-30: all three are at `0.2.1`, in sync (release
 published on 2026-12-28). The
 coordinated bump of the three happens only when preparing a release
 (see runbook §2.1); between releases it is untouched.
+`node scripts/check-release-versions.mjs --check` verifies alignment
+(including `package-lock.json`) and `--write` syncs it from `package.json`
+without touching `package.json`; `verify.yml` runs the check and `release.yml`
+runs it with `--tag`.
 
 ## 2. Catalog version (manifest)
 

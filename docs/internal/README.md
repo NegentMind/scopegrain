@@ -40,8 +40,10 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Triaje del backlog](backlog-triage.md) — regla y cubos de triaje.
 - [Workflows y continuidad](workflows.md) — parámetros de proyecto y continuidad entre sesiones.
 - [Revisión independiente e informes](review-and-reports.md) — revisión y report V2.
-- [Runbook de release a npm](release-runbook.md) — proceso de publicación.
-- [Evaluación de adaptadores tier 2](host-adapters-tier2.md) — candidatos no certificados.
+- [Runbook de release a npm](release-runbook.md) - proceso de publicación.
+- [Runbook de distribución externa](distribution-runbook.md) - skills.sh, MCP Registry y PR a awesome-opencode; preparación local.
+- [Sitio público de documentación (GitHub Pages)](docs-site.md) - generador estático, verificación de enlaces y activación.
+- [Evaluación de adaptadores tier 2](host-adapters-tier2.md) - candidatos no certificados.
 - [Evaluación de MCP HTTP](mcp-http-eval.md) - transporte loopback opt-in.
 - [Evaluación de perfiles MCP en OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: tokens de sesión, llamadas y fricción (2026-12-31).
 - [Evaluación de anclaje externo](external-anchoring-eval.md) — hueco de borrado de checkpoints.

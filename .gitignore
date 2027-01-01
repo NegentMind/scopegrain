@@ -43,3 +43,7 @@ tests/.tmp/
 
 # Experimentos locales de simulacion (clones y .env con claves; nunca versionar)
 /simulacion/
+
+# Generated local build outputs (docs site, skills mirror); rebuilt by scripts
+/site-dist/
+/skills-mirror-dist/

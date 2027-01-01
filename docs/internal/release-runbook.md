@@ -75,9 +75,15 @@
 
 - [ ] `package.json` → nueva versión semver.
 - [ ] `server.json` → `version` y `packages[].version` (registry MCP
-      publica lo que declare este fichero).
+      publica lo que declare este fichero; lo sincroniza
+      `scripts/check-release-versions.mjs --write`).
 - [ ] `viewer/package.json` → mantener al día por higiene (es
       `private:true`; no se publica pero `viewer/dist` viaja en el tarball).
+- [ ] Alineación de versiones: tras editar `package.json`, ejecutar
+      `node scripts/check-release-versions.mjs --write` (sincroniza
+      `server.json`, `package-lock.json` y `viewer/package.json` sin tocar
+      `package.json`) y comprobar con
+      `node scripts/check-release-versions.mjs --check --tag vX.Y.Z`.
 - [ ] `resources/manifest.json` → **sólo** si el release toca
       `resources/` (versionado independiente, ver §0).
 - [ ] `CHANGELOG.md` → mover `Unreleased` a la nueva versión con fecha.
@@ -93,13 +99,19 @@
 ```bash
 npm test                       # suite completa (node --test, concurrencia 4)
 npm run build:viewer           # tsc --noEmit + vite build -> viewer/dist
+node scripts/check-release-versions.mjs --check
+node scripts/package-preflight.mjs
 npm pack --dry-run             # inspección del tarball
 ```
 
 Notas:
 
-- `npm pack --dry-run` **dispara `prepack`** automáticamente (build +
-  test otra vez). Es redundante pero correcto: lo que se inspecciona es
+- `node scripts/package-preflight.mjs` es el checklist offline de
+  empaquetado (alineación de versiones, `files[]`, shebang, `server.json`
+  y rutas fuente); no sustituye a `npm pack --dry-run` ni a
+  `scripts/verify-tarball.mjs`, que validan el listado real del tarball.
+- `npm pack --dry-run` **dispara `prepack`** automáticamente (build del
+  visor). Es redundante pero correcto: lo que se inspecciona es
   exactamente lo que se publicaría.
 - En `npm pack --dry-run`, verificar contra `files[]`:
   - `viewer/dist/` **presente** con `index.html` (sin el build el API
@@ -460,6 +472,44 @@ prefijo temporal (lo ejecuta la cadena de release; no requiere registro).
 - [ ] La instalación en entorno limpio imprime la versión publicada
       (§4.1) y el quickstart se completa con ella.
 - [ ] Registrar la release en `docs/internal/verification.md` o `CHANGELOG.md`.
+
+### 4.2 Upgrade y uninstall
+
+```bash
+# Upgrade (Linux/macOS; en Windows, mismo flujo con el prefijo temporal PowerShell)
+npm install -g @negent-mind/scopegrain@0.3.0 --no-fund --no-audit
+scopegrain --version
+npm ls -g --depth=0 @negent-mind/scopegrain
+```
+
+- [ ] `scopegrain --version` reporta la versión nueva y `npm ls -g` muestra
+      solo la versión instalada en ese prefijo.
+- [ ] El smoke `scopegrain context --project <fixture>` y
+      `scopegrain doctor --project <fixture>` sigue funcionando tras el upgrade.
+
+```bash
+npm uninstall -g @negent-mind/scopegrain
+command -v scopegrain || echo "binario global eliminado"
+```
+
+- [ ] Tras `npm uninstall -g`, el binario global ya no resuelve; los archivos
+      del proyecto bajo `.scopegrain/` no se tocan.
+- [ ] Para retirar artefactos generados en un proyecto:
+      `scopegrain uninstall --project PATH` (vista previa) y después
+      `scopegrain uninstall --project PATH --apply` solo con confirmación
+      explícita del owner.
+
+### 4.3 Matriz de entorno limpio (Linux/macOS/Windows)
+
+| Entorno | Instalación limpia | Verificación |
+|---|---|---|
+| Linux (bash) | bloque de 4.1 con `mktemp -d`, `HOME` y `npm_config_prefix` temporales | `<prefijo>/bin/scopegrain --version` |
+| macOS (bash/zsh) | mismo bloque de 4.1 | `<prefijo>/bin/scopegrain --version` |
+| Windows (PowerShell 7+) | bloque PowerShell de 4.1 | `<prefijo>\scopegrain.cmd --version` |
+
+El ensayo desde tarball (`npm pack --ignore-scripts` y
+`npm install -g <tgz>` en el mismo prefijo temporal) se ejecuta antes de
+publicar y en los tres entornos; no requiere registro ni red.
 
 ## 5. Riesgos residuales declarados
 

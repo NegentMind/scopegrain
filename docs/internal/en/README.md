@@ -41,8 +41,10 @@ moved here without deleting content and with links updated.
 - [Backlog triage](backlog-triage.md) — rule and triage buckets.
 - [Workflows and continuity](workflows.md) — project parameters and cross-session continuity.
 - [Independent review and reports](review-and-reports.md) — review and report V2.
-- [npm release runbook](release-runbook.md) — publishing process.
-- [Tier-2 host adapter evaluation](host-adapters-tier2.md) — uncertified candidates.
+- [npm release runbook](release-runbook.md) - publishing process.
+- [External distribution runbook](distribution-runbook.md) - skills.sh, MCP Registry and awesome-opencode PR; local preparation.
+- [Public documentation site (GitHub Pages)](docs-site.md) - static generator, link verification and activation.
+- [Tier-2 host adapter evaluation](host-adapters-tier2.md) - uncertified candidates.
 - [MCP HTTP evaluation](mcp-http-eval.md) - opt-in loopback transport.
 - [MCP profile evaluation in OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: session tokens, calls and friction (2026-12-31).
 - [External anchoring evaluation](external-anchoring-eval.md) — checkpoint deletion gap.

@@ -74,3 +74,18 @@ Argumentos honestos:
 Pendiente de verificación empírica (no comprobable sin ejecutar el CLI
 externo): si `npx skills add owner/repo` auto-descubre `resources/skills/`
 y cómo trata los 44 nombres duplicados del mirror i18n.
+
+## 6. Estado verificado 2026-12-31
+
+Las cifras de las secciones 1-4 son la foto historica del 2026-11-24 y se
+conservan como contexto; el estado actual del repo es distinto:
+
+| Hecho | Valor vigente (2026-12-31) | Referencia |
+|---|---|---|
+| Layout | Ya no existe `resources/skills/`: las skills viven por tiers en `resources/core/skills/` (29) y `resources/advanced/skills/` (287), total 316 entradas `kind:"skill"` en el manifiesto | `resources/manifest.json` |
+| Espejo i18n | `resources/i18n/es/skills/` conserva 44 traducciones ES con los mismos nombres; el acoplamiento de nombres duplicados sigue siendo un riesgo a validar | `resources/i18n/es/skills/` |
+| Acoplamiento al harness | En el tier core, 14 de 29 skills mencionan `scopegrain`, `.scopegrain`, `scopegrain_` o `resources/*`; 15 son metodologia portable sin acoplamiento | `resources/core/skills/` |
+| Artefacto preparado | `scripts/build-skills-mirror.mjs` genera en local un arbol listo para el repo espejo (opcion B): 15 skills core portables con `license: Apache-2.0`, README, LICENSE/NOTICE/AUTHORS, validador y CI; no publica ni requiere red | `scripts/build-skills-mirror.mjs`, `tests/skills-mirror.test.mjs` |
+| Exclusions | Las 287 skills advanced (importacion ECC) y las 14 core acopladas quedan fuera del espejo; ampliar curaduria exige revisar procedencia/licencias | `docs/internal/distribution-runbook.md` |
+| Decision B/C | No hay decision literal registrada; el owner (2026-12-31) pidio preparar la distribucion con la release 0.3.0 y publicar al confirmar credenciales/remoto. El runbook prepara B sin ejecutarla y mantiene C como valida | `docs/internal/distribution-runbook.md` |
+| Verificacion externa | `npx skills add`, el listado de skills.sh y el discovery del espejo no se han ejecutado; siguen pendientes de comprobacion empirica | — |

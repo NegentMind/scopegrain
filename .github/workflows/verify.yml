@@ -69,6 +69,12 @@ jobs:
         run: npm run lint:suite
       - name: Check generated documentation freshness
         run: node scripts/verify-timing.mjs run --name "docs:generate --check" -- node scripts/generate-docs.mjs --check
+      - name: Check public documentation site links
+        run: node scripts/build-docs-site.mjs --check
+      - name: Check release version alignment
+        run: node scripts/check-release-versions.mjs --check
+      - name: Check npm package preflight
+        run: node scripts/package-preflight.mjs
       - name: Check declared exceptions (policy/exceptions.json)
         run: node scripts/check-exceptions.mjs
       - name: Check product requirement IDs and evidence traceability

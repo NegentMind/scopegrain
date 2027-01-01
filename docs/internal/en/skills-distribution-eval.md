@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/skills-distribution-eval.md @ 2026-12-29 -->
+<!-- translated-from: docs/internal/skills-distribution-eval.md @ 2026-12-31 -->
 # Evaluation: distributing the skills catalog via skills.sh / `npx skills add`
 
 > English translation. The canonical Spanish document is
@@ -78,3 +78,18 @@ Pending empirical verification (not checkable without running the
 external CLI): whether `npx skills add owner/repo` auto-discovers
 `resources/skills/` and how it handles the 44 duplicated names in the
 i18n mirror.
+
+## 6. Verified status 2026-12-31
+
+The figures in sections 1-4 are the historical 2026-11-24 snapshot and are
+kept as context; the current repository state is different:
+
+| Fact | Current value (2026-12-31) | Reference |
+|---|---|---|
+| Layout | `resources/skills/` no longer exists: skills live per tier in `resources/core/skills/` (29) and `resources/advanced/skills/` (287), 316 `kind:"skill"` manifest entries in total | `resources/manifest.json` |
+| i18n mirror | `resources/i18n/es/skills/` keeps 44 ES translations with the same names; duplicate-name coupling remains a risk to validate | `resources/i18n/es/skills/` |
+| Harness coupling | In the core tier, 14 of 29 skills mention `scopegrain`, `.scopegrain`, `scopegrain_` or `resources/*`; 15 are portable methodology with no coupling | `resources/core/skills/` |
+| Prepared artifact | `scripts/build-skills-mirror.mjs` generates locally a tree ready for the mirror repo (option B): 15 portable core skills with `license: Apache-2.0`, README, LICENSE/NOTICE/AUTHORS, validator and CI; it neither publishes nor needs network | `scripts/build-skills-mirror.mjs`, `tests/skills-mirror.test.mjs` |
+| Exclusions | The 287 advanced skills (ECC import) and the 14 coupled core skills stay out of the mirror; widening curation requires provenance/license review | `docs/internal/distribution-runbook.md` |
+| B/C decision | No literal decision is recorded; the owner (2026-12-31) asked to prepare distribution with release 0.3.0 and publish once credentials/remote are confirmed. The runbook prepares B without executing it and keeps C valid | `docs/internal/distribution-runbook.md` |
+| External verification | `npx skills add`, the skills.sh listing and mirror discovery have not been run; they remain pending empirical verification | — |

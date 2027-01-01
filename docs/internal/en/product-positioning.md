@@ -34,7 +34,7 @@ without depending on one conversation's memory.
   hosts receive thin, declared projections (`src/hosts/`). The current posture
   is OpenCode V2 as the primary supported host, `generic` as an optional
   minimal adapter and the rest as experimental legacy with no support promise
-  ([ADR 0013](../adr/0013-opencode-only-host-scope.md)).
+  ([ADR 0013](../../adr/0013-opencode-only-host-scope.md)).
 
 ## Honest scope
 
