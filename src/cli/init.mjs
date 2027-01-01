@@ -10,6 +10,7 @@ import { detectHostClis } from '../core/host-cli.mjs';
 import { isHostHomeToken } from '../hosts/home.mjs';
 import { readInputFile, requireFlag } from './args.mjs';
 import { withSelection } from './catalog.mjs';
+import { initNextSteps } from './onboarding-next-steps.mjs';
 import {
   PERSONAL_QUESTIONS, parsePersonalRecord, personalDefaults,
   personalPrompt, personalRecordRel, resolvePersonalReply,
@@ -286,6 +287,9 @@ function appliedInitResult(result, extra = {}) {
       noop: result.noop.length,
       conflict: 0,
     },
+    // Bounded follow-up commands (task f37ebb5b): the operator sees what to
+    // run next without reading the quickstart end to end. Additive field.
+    nextSteps: initNextSteps(),
   };
 }
 
@@ -1173,6 +1177,7 @@ async function guidedSetup(flags, io, projectRoot) {
     hostResults,
     errors,
     ...plan,
+    nextSteps: initNextSteps(),
   };
 }
 

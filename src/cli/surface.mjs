@@ -1207,6 +1207,18 @@ const FLAG_HELP = {
 };
 
 const VERB_FLAG_HELP = {
+  init: {
+    '--defaults': 'non-interactive: investigation suggestions + authored defaults (organic-sdd; versioning off); echoes the chosen answers in the result; mutually exclusive with --answers',
+    '--answers': 'JSON answers file (dry-run unless --apply); empty hosts:[] declares a project with no agent surface',
+    '--apply': 'authorizes the writes; without it init only previews the plan',
+    '--install-hooks': 'explicit consent to project gate-only hook artifacts for the configured hosts; previews without --apply',
+    '--all-hosts': 'widens --defaults host selection to every known host (requires --defaults)',
+    '--guided': 'guided setup wizard with inventory, total preflight and one confirmation',
+    '--personal': 'adds the eight explained personal-decision questions (requires --guided --scope project)',
+  },
+  doctor: {
+    '--programmed': 'single verdict covering doctor + journal verify; records state/programmed last-run and jsonl',
+  },
   'host activate': {
     '--entry': 'comma-separated curation selector globs over kind, id, kind/id, destination and source; a leading ! excludes (non-selected entries are omitted and never written)',
   },
@@ -1351,11 +1363,19 @@ const HELP_META = {
   },
   doctor: {
     example: 'scopegrain doctor --project .',
-    outputShape: '{status,checks,summary,warnings,failures}',
+    outputShape: '{status,checks,summary,warnings,nextSteps:[{check,severity,fix}]}',
+    notes: [
+      'nextSteps surfaces every non-ok check with its fix, failures before warnings, bounded to 8; ready reports an empty list',
+      'status is ready or needs-attention; warnings (severity:"warning", e.g. legacy evidence) do not fail the report and exit 0',
+    ],
   },
   init: {
     example: 'scopegrain init --project . --defaults --apply',
-    outputShape: '{mode:"dry-run"|"applied", plan, files}',
+    outputShape: 'dry-run: {mode:"dry-run", files, plan...}; applied: {mode:"applied", applied, files, counts:{create,noop,conflict}, nextSteps:[{step,command,why}]}',
+    notes: [
+      'nothing is written without --apply; --defaults echoes the chosen answers (detected hosts or the declared minimum generic, organic-sdd, versioning off)',
+      'an applied init appends nextSteps: the bounded follow-up commands (doctor, context, first task, viewer, MCP core profile)',
+    ],
   },
   mcp: {
     example: 'scopegrain mcp --project . --tools core',

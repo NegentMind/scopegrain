@@ -15,6 +15,35 @@ path. To bring an existing project in and customize onboarding decisions
 re-init), use [onboarding and customization](onboarding.md); this quickstart
 fixes the minimal first-task path.
 
+## Before you start: what you actually need
+
+Do not read or run everything: pick the shortest route to your goal and ignore
+the rest until you need it.
+
+| You want... | Route | You do not need |
+| --- | --- | --- |
+| Your first task in `CLOSE` | this quickstart (3 steps + task) | `--guided`, workspace, viewer or MCP |
+| Customize onboarding decisions | [onboarding](onboarding.md) (`init --guided --personal`, `--answers`, versioning) | reading the catalog |
+| Work with OpenCode V2 | [OpenCode guide](opencode-quickstart.md) | installing anything in the destination |
+
+**Less noise by default (progressive disclosure):**
+
+- The applied output of `init` ends with `nextSteps`: the five follow-up
+  commands already resolved (`doctor`, `context`, first task, viewer and the
+  `core` MCP profile). `--defaults` also returns the chosen `answers`.
+- `doctor` adds `nextSteps` with the `fix` of every non-ok check, failures
+  first and warnings after (at most 8). A `needs-attention` status with
+  `failures: 0` does not block.
+- The MCP server uses the `full` profile by default; `--tools core` advertises
+  only the daily subset plus `scopegrain_find_tool` to activate the rest per
+  session (counts and details in [MCP](mcp.md)). This quickstart's light flow
+  does not need MCP.
+- The viewer opens with the default views and hides the experimental GitHub/Repo
+  view unless `experimental.viewer.repo: true` (see [viewer](viewer.md)).
+- When unsure of a command, `scopegrain help` (with or without words) proposes
+  verbs by intention; `scopegrain <verb> --help` is brief and `--full` adds
+  schema, example and notes.
+
 ## The 3 steps
 
 ### 1. Install (in the ORIGIN directory: the harness clone)
@@ -73,6 +102,11 @@ Check the state:
 ```bash
 scopegrain doctor --project .
 ```
+
+The applied output of `init` includes `nextSteps` with what comes next;
+`doctor` includes `nextSteps` with the `fix` of every non-ok check (failures
+first, warnings after). On a warning or failure, run the command it names
+instead of guessing.
 
 `context` (the session-start packet hosts invoke per the instruction
 generated in `AGENTS.md`/`CLAUDE.md`) works without a workspace: when
@@ -192,6 +226,30 @@ them (every check `pass` and `verdict:"approve"`). Always attach
 verification and review together in the same file: new verification
 without review voids any previous review.
 
+Save `task.json` and `evidence.json` in the destination root. In bash/zsh this
+copyable block creates the task, captures the UUID from the output and drives
+it to `CLOSE` (every command prints its JSON; edit the scoped file between
+`ACT` and `VERIFY`, here `docs/quickstart.md` — replace the example check with
+one you actually ran):
+
+```bash
+TASK_ID=$(scopegrain task create --project . --input task.json --apply \
+  | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).task.id))")
+scopegrain task transition --project . "$TASK_ID" ACT --revision 0 --apply
+scopegrain task transition --project . "$TASK_ID" VERIFY --revision 1 --evidence evidence.json --apply
+scopegrain task transition --project . "$TASK_ID" EVALUATE --revision 2 --apply
+scopegrain task transition --project . "$TASK_ID" REVIEW --revision 3 --apply
+scopegrain task transition --project . "$TASK_ID" ACCEPT --revision 4 --apply
+scopegrain task transition --project . "$TASK_ID" CLOSE --revision 5 --apply
+```
+
+On PowerShell 7+ the same commands work changing only the id capture:
+`$TASK_ID = (scopegrain task create --project . --input task.json --apply |
+ConvertFrom-Json).task.id`, using `$TASK_ID` instead of `"$TASK_ID"`.
+
+To run it step by step instead, each transition is one line with the task UUID
+and its current `--revision` (`0` to `5` in this order):
+
 ```bash
 scopegrain task create --project . --input task.json --apply
 scopegrain task transition --project . <UUID> ACT --revision 0 --apply
@@ -218,6 +276,20 @@ with evidence, as defined above. The exact definition of "green" by
 context (init: strict `ready`; daily operation: legacy
 `needs-attention`; release: `ready` required) is in
 [verification](../internal/en/verification.md#green-by-context-ready-versus-legacy-needs-attention).
+
+## How it is measured and its limit
+
+```bash
+node docs/internal/onboarding-measure/measure.mjs --label after
+```
+
+Runs this same real path in an isolated clean fixture (`SCOPEGRAIN_HOME` and
+`SCOPEGRAIN_USER_CONFIG=none`, deleted on exit) and stores time, invocations,
+steps, output sizes and novice errors in
+`docs/internal/onboarding-measure/result-<label>.json`. It is a **scripted**
+measurement: it does not measure human comprehension, hesitation or recovery.
+The short protocol for the human session and the before/after results live in
+[measured onboarding](../internal/en/onboarding-human-protocol.md).
 
 ## Demo
 

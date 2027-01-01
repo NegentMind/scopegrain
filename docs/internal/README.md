@@ -38,6 +38,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
 - [Smoke UX real: viewer y TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - checklist real de visor y TUI con corpus copiado; defectos observados.
 - [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
+- [Onboarding medido: scriptado y protocolo humano](onboarding-human-protocol.md) — resultados antes/después en fixture limpio y prueba con personas pendiente de ejecutar.
 - [Triaje del backlog](backlog-triage.md) — regla y cubos de triaje.
 - [Workflows y continuidad](workflows.md) — parámetros de proyecto y continuidad entre sesiones.
 - [Revisión independiente e informes](review-and-reports.md) — revisión y report V2.
