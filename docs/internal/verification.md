@@ -156,10 +156,14 @@ no es validacion independiente ni aval del proveedor del anfitrion.
   `npm run lint:suite` -> 0 errores (2 warnings preexistentes ajenos);
   `npm run lint:core` -> 1 error ajeno en `src/core/doctor.mjs:20` (import
   restringido de otro carril, no tocado en esta ola).
-- **Limites honestos:** no se ejecuto A/B con modelo o tokenizer real (sin
-  red/credenciales y el harness no observa el tokenizer del anfitrion); el
-  A/B con modelo de la compresion queda pendiente y la evidencia es el
-  fixture determinista. VantaDB permanece congelado y opcional: no se probo
+- **Limites honestos (actualizados 2026-12-31):** el A/B real con modelo pago
+  se ejecuto despues en [real-token-ab-2026-12-31.md](real-token-ab-2026-12-31.md):
+  12 sesiones OpenCode v2.7.0 con `openrouter/deepseek/deepseek-v4.1-flash-1214`,
+  gasto total USD 0.037, 3fde81a8 primer request -39.85% y 9e465b01
+  compresion -8.09% en sesiones limpias 2/2 pasos (con un outlier de 5 pasos);
+  la compresion solo se ejercito con un servidor MCP de fixture porque el
+  CLI/MCP publico no expone `compress`, y los presupuestos siguen con
+  evidencia determinista offline. VantaDB permanece congelado y opcional: no se probo
   `memory_recall` ni pools globales contra un backend real; los tests de
   namespace son funciones puras y la documentacion mantiene que el namespace
   no es ACL. `src/mcp/server.mjs` no se toco (sin cambios de schema MCP en

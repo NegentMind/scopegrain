@@ -340,8 +340,11 @@ el aislamiento por namespace no es un ACL autenticado, el pool global de
 `memory_recall` sigue siendo un riesgo documentado y VantaDB permanece
 opcional y congelado fuera de la superficie estable. La validacion offline
 es determinista (fixture de paquete/indice y funciones puras de namespace);
-no hay A/B con modelo o tokenizer real ni spawn de backend en estos tests.
-Limites completos en [VantaDB como backend de memoria](../vantadb.md).
+no hay spawn de backend en estos tests. El A/B real con modelo pago de
+proyeccion curada (3fde81a8) y compresion (9e465b01) se registro despues en
+[real-token-ab-2026-12-31.md](real-token-ab-2026-12-31.md) (12 sesiones,
+USD 0.037, compresion solo via MCP de fixture; limites y varianza en el
+informe). Limites completos en [VantaDB como backend de memoria](../vantadb.md).
 
 ## Planificador unico, verificacion y subagentes
 
