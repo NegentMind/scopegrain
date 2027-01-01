@@ -37,6 +37,7 @@ moved here without deleting content and with links updated.
 - [Organic and SDD](methodology.md) — lightweight and formal route.
 - [Verification](verification.md) — recorded local operational evidence.
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
+- [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.
 - [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.
 - [Backlog triage](backlog-triage.md) — rule and triage buckets.
 - [Workflows and continuity](workflows.md) — project parameters and cross-session continuity.
