@@ -265,14 +265,16 @@ cambio incompatible y sigue el procedimiento de deprecacion.
    la retirada afecta a lectura de registros, se trata ademas como
    cambio de formato segun la seccion anterior.
 
-> **Propuesta pendiente de aprobacion del owner** (no es un hecho
-> publicado): una ventana minima de **al menos una release minor**
-> entre el anuncio y la retirada para la superficie estable (con
-> anuncio en la misma release para la experimental), y que las
-> retiradas urgentes por seguridad o integridad puedan hacerse sin
-> ventana pero con anuncio simultaneo. Tampoco hay hoy ventana de
-> soporte declarada para releases anteriores del paquete (parches
-> retroactivos o LTS): fijarla queda pendiente de esa misma decision.
+> **Aprobado por el owner (2026-12-31; [ADR 0014](../adr/0014-deprecation-policy-and-feature-freeze.md)):**
+> una ventana minima de **al menos una release minor** entre el anuncio y la
+> retirada para la superficie estable (con anuncio en la misma release para
+> la experimental), y que las retiradas urgentes por seguridad o integridad
+> puedan hacerse sin ventana pero con anuncio simultaneo. El resumen
+> operativo de congelacion pre-1.0 y criterios de salida a 1.0 vive en la
+> [politica de deprecacion](../deprecation-policy.md). Tampoco hay hoy
+> ventana de soporte declarada para releases anteriores del paquete
+> (parches retroactivos o LTS): fijarla queda pendiente de una decision del
+> owner.
 
 ### Lo que nunca se promete
 

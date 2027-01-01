@@ -157,7 +157,9 @@ Full contract and examples in [native-hosts](../native-hosts.md).
   lives in the
   [product contract](../internal/en/product-contract.md#public-compatibility-and-deprecation-policy);
   on conflict over compatibility promises, that section prevails over
-  this one.
+  this one. The operating summary of the pre-1.0 freeze, deprecation window
+  and 1.0 exit criteria lives in the
+  [deprecation policy](deprecation-policy.md) (ADR 0014).
 - Count numbers (verbs, MCP tools, catalog entries) are informational: the
   authoritative source is `scopegrain --help` and the live registry, not
   fixed figures in prose.

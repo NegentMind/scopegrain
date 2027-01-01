@@ -269,13 +269,15 @@ incompatible change and follows the deprecation procedure.
    the removal affects record reading, it is additionally treated as a
    format change under the previous section.
 
-> **Proposal pending owner approval** (not a published fact): a minimum
-> window of **at least one minor release** between announcement and
-> removal for the stable surface (with same-release announcement for
-> the experimental one), and that urgent security/integrity removals may
-> skip the window but carry a simultaneous announcement. Nor is there
-> today any declared support window for previous package releases
-> (backports or LTS): fixing one awaits that same decision.
+> **Approved by the owner (2026-12-31; [ADR 0014](../../adr/0014-deprecation-policy-and-feature-freeze.md)):**
+> a minimum window of **at least one minor release** between announcement
+> and removal for the stable surface (with same-release announcement for
+> the experimental one), and urgent security/integrity removals may skip
+> the window but carry a simultaneous announcement. The operating summary
+> of the pre-1.0 freeze and 1.0 exit criteria lives in the
+> [deprecation policy](../../deprecation-policy.md). Nor is there today any
+> declared support window for previous package releases (backports or
+> LTS): fixing one awaits an owner decision.
 
 ### What is never promised
 

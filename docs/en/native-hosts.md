@@ -32,6 +32,12 @@ promised as supported. OpenCode V2 has a self-run pilot 2026-11-23
 in a real project (VantaDB). See
 [ADR 0013](../adr/0013-opencode-only-host-scope.md).
 
+The pre-1.0 freeze and deprecation policy
+([ADR 0014](../adr/0014-deprecation-policy-and-feature-freeze.md),
+[deprecation policy](deprecation-policy.md)) apply per tier: OpenCode V2 is
+the supported stable surface with a window; `generic` and the 15 legacy
+hosts are experimental with no promised deprecation window.
+
 | Host | Product tier | Promise |
 | --- | --- | --- |
 | OpenCode V2 (`opencode`) | `supported` | only supported host (primary; Windows evidence) |
