@@ -462,3 +462,5 @@ rastreados los stubs de procedencia `legacy/README.md` y `legacy/provenance/`).
 - [Referencia de la superficie CLI](docs/cli-reference.md)
 - [Procedencia y atestación del catálogo](docs/internal/provenance.md)
 - [Ecosistema instalado](docs/internal/ecosystem.md)
+- [Contribuir](CONTRIBUTING.md) - guía de primera contribución, evidencia exigida y gobernanza de ramas.
+- [Soporte y política de respuesta](.github/SUPPORT.md) - canales reales (Discussions, issues, SECURITY) y qué respuesta esperar.

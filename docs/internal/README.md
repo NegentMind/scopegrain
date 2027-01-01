@@ -39,6 +39,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Smoke UX real: viewer y TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - checklist real de visor y TUI con corpus copiado; defectos observados.
 - [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
 - [Triaje del backlog](backlog-triage.md) — regla y cubos de triaje.
+- [Candidatas `good first issue`](good-first-issues.md) — cola de issues del programa de contribuidores listas para crear.
 - [Workflows y continuidad](workflows.md) — parámetros de proyecto y continuidad entre sesiones.
 - [Revisión independiente e informes](review-and-reports.md) — revisión y report V2.
 - [Runbook de release a npm](release-runbook.md) - proceso de publicación.

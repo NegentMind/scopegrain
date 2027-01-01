@@ -12,3 +12,10 @@ contact_links:
       honest no-SLA response policy. If Discussions is not enabled yet,
       maintainers may redirect the question — see the pending-enablement
       note in SUPPORT.md.
+  - name: Support channels and response policy (SUPPORT.md)
+    url: https://github.com/NegentMind/scopegrain/blob/develop/.github/SUPPORT.md
+    about: >-
+      Where to ask usage questions, report defects or disclose a
+      vulnerability, which labels triage uses, and what response to
+      honestly expect (best effort, no SLA). Read it before opening an
+      issue.
