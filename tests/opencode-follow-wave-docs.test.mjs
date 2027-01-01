@@ -53,7 +53,23 @@ test('render output: active project config and manual fragment stay as documente
       assert.equal(active.action, 'create');
       assert.equal(active.source,
         '.scopegrain/integrations/native/opencode/.opencode/opencode.json');
-      const projectDoc = JSON.parse(readDoc(active.source));
+
+      // Render in memory so the check does not depend on ignored
+      // project-local generated state absent from a clean clone.
+      const installRoot = lifecycleInstallRoot();
+      const catalog = loadCatalog({ installRoot });
+      const { files: renderedFiles } = renderNativeAdapters(f.ctx.config, {
+        configRel: f.ctx.configPath,
+        projectRoot: f.ctx.projectRoot,
+        installRoot,
+        catalog,
+      });
+      const bySuffix = (suffix) => {
+        const hit = renderedFiles.find((x) => x.rel.endsWith(suffix));
+        assert.ok(hit, `renderer must emit ${suffix}`);
+        return JSON.parse(hit.content);
+      };
+      const projectDoc = bySuffix('native/opencode/.opencode/opencode.json');
       assert.equal(projectDoc.$schema, 'https://opencode.ai/config.json');
       const server = projectDoc.mcp.servers.scopegrain;
       assert.equal(server.type, 'local');
@@ -69,21 +85,7 @@ test('render output: active project config and manual fragment stay as documente
       assert.ok(!plan.files.some((x) => x.rel === 'opencode.jsonc'));
 
       // The generated fragment source (renderer output) is disabled:true
-      // and also does not inject --tools. Render in memory so the check
-      // does not depend on ignored project-local generated state.
-      const installRoot = lifecycleInstallRoot();
-      const catalog = loadCatalog({ installRoot });
-      const { files: renderedFiles } = renderNativeAdapters(f.ctx.config, {
-        configRel: f.ctx.configPath,
-        projectRoot: f.ctx.projectRoot,
-        installRoot,
-        catalog,
-      });
-      const bySuffix = (suffix) => {
-        const hit = renderedFiles.find((x) => x.rel.endsWith(suffix));
-        assert.ok(hit, `renderer must emit ${suffix}`);
-        return JSON.parse(hit.content);
-      };
+      // and also does not inject --tools.
       const fragmentFile = renderAdapters(f.ctx.config, {
         projectRoot: f.ctx.projectRoot,
         configPath: path.resolve(f.ctx.projectRoot, f.ctx.configPath),
