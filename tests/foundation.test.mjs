@@ -286,7 +286,8 @@ test('both entrypoints delegate to the shared CLI and preserve package metadata'
   assert.deepEqual(pkg.files, [
     'bin', 'src', 'resources', 'policy', 'templates', 'schemas',
     'server.json',
-    'docs/*.md', 'docs/en/*.md', 'docs/ecc-agents-skills-inventory.json',
+    'docs/*.md', 'docs/en/*.md', 'docs/adr/*.md',
+    'docs/ecc-agents-skills-inventory.json',
     'viewer/dist', 'examples',
     'CHANGELOG.md', 'AUTHORS', 'NOTICE',
   ]);
