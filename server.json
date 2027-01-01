@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.negentmind/scopegrain",
   "title": "Scopegrain",
-  "description": "Project-neutral engineering harness for coding agents: task FSM, transactional journal, verification whitelist and host bridges.",
+  "description": "Local-first project-neutral engineering harness for coding agents.",
   "version": "0.3.0",
   "repository": {
     "url": "https://github.com/NegentMind/scopegrain",
@@ -13,12 +13,13 @@
       "registryType": "npm",
       "identifier": "@negent-mind/scopegrain",
       "version": "0.3.0",
+      "runtimeHint": "npx",
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ],
       "transport": {
         "type": "stdio"
-      },
-      "runtimeArguments": [
-        "mcp"
-      ]
+      }
     }
   ]
 }
