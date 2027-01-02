@@ -1816,3 +1816,24 @@ consumo de tokens LLM por tarea: el host no lo expone y el reporte lo declara.
 tests/context-stale-metrics-wave-mcp-usage.test.mjs
 tests/surface-usage.test.mjs tests/api-surface-usage.test.mjs
 tests/context-structure-slice.test.mjs` -> 26 pass, 0 fail.
+
+## Release 0.3.3 (2027-01-02)
+
+- **Suite completa fresca (local):** `npm run test:fast` sobre el árbol
+  integrado completo (merge de la oleada de 11 tareas seleccionadas por el
+  owner): **4129 tests, 4127 pass, 0 fail, 2 skipped**. Dos corridas
+  completas previas dejaron 1 fallo cada una, corregido y re-verificado
+  focalmente antes de la corrida verde final: drift de docs por los
+  verbos ECC importados (documentados en `docs/cli-reference.md`) y flake
+  del smoke vivo de OpenCode bajo concurrencia 6 (`mcp list` del fixture;
+  presupuesto de reintentos ampliado en `scripts/opencode-smoke.mjs`).
+- **Gates:** `npm run lint` 0 errores (2 warnings preexistentes en tests),
+  `typecheck:core` 0 regresiones sobre el baseline, `generate-docs --check`,
+  `check-doc-claims`, `check-requirements` y `build-docs-site --check`
+  (219 páginas / 4231 enlaces) en verde sobre el árbol integrado.
+- **Cierre en store:** 3 de las 11 tareas cerradas con evidencia
+  (`81c7c725`, `3f88fc6d`, `b1ea69ee`); `66e857e0` permanece abierta
+  (ninguna dimensión del scorecard llega a 9/10) y las otras 7 quedan en
+  PLAN con nota de evidencia: su cierre está bloqueado por el gate
+  metodológico (ruta sdd / incertidumbre sin resolver), comprobado por
+  dry-run. El trabajo integrado no se confunde con el cierre administrativo.

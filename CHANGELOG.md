@@ -5,9 +5,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2027-01-02
+
 ### Added
 
 - **ECC commands and rules conversion (tasks 4f5a6e13 / 3640160f)** - converted all 99 maintained ECC commands (+ 12 legacy shims) and 112/121 ECC rules across 22 directories from the pinned `affaan-m/ECC` snapshot into `resources/advanced/` (`resources/manifest.json` `0.2.8`, `730` entries; `ecc-integration` bundle `562` entries), with code-aware placeholder detection, fail-closed `{SCRIPT}` validation, `rule-meta` lifecycle/stack/language frontmatter, `ruleMatchesStack` opt-in filtering, and `docs/ecc-commands-rules-inventory.json`.
+- **Hybrid native bridge projection (task 9dd442a8)** - `src/hosts/native.mjs` now inlines verified canonical bodies (with `sha256` provenance) for skills, agents and single-mode commands, keeps a smart multi-mode bridge with exact snapshot fallback, and keeps host-interpolated bodies on the safe bridge with the reason declared; `doctor` detects a tampered inline byte and `update --reconcile` renders bridges against the prospective catalog.
+- **Local eval promotion registry (task 371f8762)** - deterministic `eval record|activate|promote|rollback|registry` family over immutable SHA-256 candidates, paired seeds and `minMeanDelta`/`minWinRate`/`minSamples` gates, with health snapshots, hash-chained audit and evidence rollback; no network, shell evaluators or auto-promotion.
+- **OpenCode Console interop, experimental (task b1ea69ee)** - reference plus `src/core/console-interop.mjs`: reads one bounded local workspace-budget declaration, clamps local limits with `min(local, remaining)`, fails closed on stale/future/credential-shaped data and degrades to local budgets; no HTTP, credentials, remote writes or parallel billing.
+- **Viewer retention signals (task dd8f1293)** - `retentionSignals` on `/api/metrics` and a local-only panel in the viewer Metrics view (conversion, repeated contexts, host retention from gate decisions, default cost postures) derived only from recorded data, with explicit empty states and no external telemetry.
+- **ECC re-pin/sync policy and rehearsal (task 7abeed09)** - ES/EN policy (no network or auto-update, SHA-to-SHA diff, changed-only re-audit) and hardened `scripts/ecc-resync.mjs` with pack diff/bump, persisted pack state and exact rollback, rehearsed on synthetic fixtures.
+- **Hidden-test acceptance design and ODD pilot (tasks 81c7c725 / 3f88fc6d)** - design-only hidden-test pattern with a calibrated deterministic fixture (no product surface change), and a pre-registered offline ODD formal-vs-light pilot with confidence intervals whose recorded decision is no v3 and no rigor automations from fixture evidence.
+
+### Changed
+
+- **Outcome V2 mandatory for light tasks under `closeContract` (task 1d7c3ee8)** - a light task in a plan whose `closeContract` requires `outcome` must close with typed task-bound Outcome V2 evidence (`specId`/`specDigest`/`designDigest`/`planDigest` null); forged formal bindings and mixed null/typed triples fail closed. Standing grants, viewer code-splitting and other owner-inbox improvements remain explicitly deferred and documented.
+- **`task list` summary by default (task 66e857e0)** - non-TTY `task list` now returns the summary projection declared in the CLI surface (10,757 B on the real 53-task store, under the 100 KB budget); full records remain available with `--fields tasks` or on a TTY.
+
+### Fixed
+
+- **Quality hard gaps (task 66e857e0)** - measured `doctor` on the real store drops to about 3.0 s (< 5 s) through per-run caches without relaxing checks, and the `src/**` coverage gate is green (85.43% lines / 83.29% branches / 91.95% functions, 231 files, 0 unloaded); the quality scorecard was updated honestly with no dimension claimed at 9/10.
+- **Post-conversion drift (tasks fc31b9f6 / 413964b2)** - lazy rules table in `legacy-rules-mapping` regenerated for all 138 current rules, resource suggestion ranking gains an edit-distance signal so near-identical ids stay first, and imported ECC commands are documented in the CLI reference catalog-aliases section.
 
 ## [0.3.2] - 2027-01-01
 

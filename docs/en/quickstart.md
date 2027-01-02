@@ -64,7 +64,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version                                      # expected: version 0.3.2
+scopegrain --version                                      # expected: version 0.3.3
 ```
 
 > **Using OpenCode V2?** The [OpenCode guide](opencode-quickstart.md) walks

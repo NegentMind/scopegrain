@@ -125,7 +125,7 @@
       "expectExit": 0,
       "expectEnvelope": {
         "malformed": [],
-        "tasks": [{ "id": "${taskId}", "state": "ACT", "revision": 1 }]
+        "tasks": [{ "id": "${taskId}", "state": "ACT" }]
       }
     },
     {

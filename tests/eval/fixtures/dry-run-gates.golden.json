@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.3.2"
+    "scopegrain": "0.3.3"
   },
   "setup": {
     "files": {
@@ -2413,6 +2413,898 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/commands/aside.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/astra-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/auto-update.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/build-fix.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/checkpoint.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/claw.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/code-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/cost-report.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/cpp-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/cpp-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/cpp-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/docs.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/e2e.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-agent-sort.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-context-budget.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-devfleet.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-guide-command.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-issue-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-marketing-campaign.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-add-feature.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-build-mvp.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-change-feature.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-fix-defect.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-refine-code.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-orch-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-plan-canvas.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-rules-distill.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-security-scan.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-skill-host-compat.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-token-card.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/ecc-ui-canvas.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-claim.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-decompose.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-publish.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-sync.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-unblock.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/epic-validate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/eval.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/evolve.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/fastapi-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/feature-dev.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/flutter-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/flutter-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/flutter-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/gan-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/gan-design.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/go-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/go-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/go-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/gradle-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/harness-audit.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/hookify.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/hookify-configure.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/hookify-help.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/hookify-list.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/instinct-export.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/instinct-import.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/instinct-status.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/jira.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/kotlin-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/kotlin-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/kotlin-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/learn.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/learn-eval.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/loop-start.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/loop-status.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/model-route.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/multi-backend.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/multi-execute.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/multi-frontend.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/multi-plan.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/multi-workflow.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/orchestrate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/plan.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/plan-prd.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/pm2.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/pr.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/project-init.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/projects.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/promote.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prompt-optimize.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prp-commit.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prp-implement.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prp-plan.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prp-pr.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prp-prd.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/prune.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/python-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/quality-gate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/react-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/react-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/react-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/refactor-clean.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/resume-session.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/review-pr.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/rust-build.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/rust-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/rust-test.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/santa-loop.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/save-session.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/sessions.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/setup-pm.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/skill-create.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/skill-health.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/tdd.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/test-coverage.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/update-codemaps.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/update-docs.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/verify.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/commands/vue-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/angular-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/angular-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/angular-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/angular-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/arkts-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/arkts-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/arkts-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/arkts-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/arkts-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-agents.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-code-review.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-development-workflow.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-git-workflow.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-performance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/common-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/cpp-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/cpp-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/cpp-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/cpp-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/cpp-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/csharp-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/csharp-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/csharp-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/dart-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/dart-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/dart-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/dart-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-csharp-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-fsharp-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-golang-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-golang-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-kotlin-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-perl-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-perl-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-perl-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-python-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-react-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-react-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-rust-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-rust-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ecc-typescript-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/fsharp-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/fsharp-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/fsharp-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/golang-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/golang-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/golang-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/java-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/java-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/java-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/java-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/kotlin-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/kotlin-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/kotlin-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/nuxt-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/nuxt-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/nuxt-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/nuxt-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/nuxt-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/perl-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/perl-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/php-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/php-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/php-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/php-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/php-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-fastapi.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/python-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-accessibility.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-performance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-production-readiness.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/react-native-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ruby-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ruby-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ruby-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ruby-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/ruby-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/rust-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/rust-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/rust-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/swift-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/swift-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/swift-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/swift-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/typescript-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/typescript-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/typescript-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/vue-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/vue-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/vue-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/vue-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/vue-testing.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-coding-style.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-design-quality.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-hooks.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-patterns.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-performance.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-security.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/rules/web-testing.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/catalog.json",
             "action": "create"
           },
@@ -4093,6 +4985,450 @@
             "action": "create"
           },
           {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-aside/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-astra-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-auto-update/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-build-fix/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-checkpoint/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-claw/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cost-report/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-docs/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-e2e/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-agent-sort/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-context-budget/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-devfleet/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-guide-command/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-issue-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-marketing-campaign/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-add-feature/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-build-mvp/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-change-feature/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-fix-defect/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-refine-code/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-plan-canvas/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-rules-distill/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-security-scan/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-skill-host-compat/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-token-card/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-ui-canvas/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-claim/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-decompose/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-publish/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-sync/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-unblock/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-validate/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-eval/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-evolve/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-fastapi-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-feature-dev/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gan-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gan-design/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gradle-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness-audit/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-configure/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-help/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-list/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-export/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-import/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-status/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-jira/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-learn/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-learn-eval/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-loop-start/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-loop-status/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-model-route/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-backend/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-execute/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-frontend/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-plan/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-workflow/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-orchestrate/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-prd/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pm2/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pr/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-project-init/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-projects/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-promote/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prompt-optimize/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-commit/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-implement/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-plan/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-pr/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-prd/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prune/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-python-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-quality-gate/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-refactor-clean/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-resume-session/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-pr/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-build/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-review/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-test/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-santa-loop/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-save-session/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-sessions/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-setup-pm/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-skill-create/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-skill-health/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-tdd/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-coverage/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-update-codemaps/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-update-docs/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-verify/SKILL.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-vue-review/SKILL.md",
+            "action": "create"
+          },
+          {
             "path": ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
             "action": "create"
           },
@@ -4211,7 +5547,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 961,
+        "created": 1295,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -4733,6 +6069,229 @@
           ".scopegrain/skills/workspace-surface-audit/SKILL.md",
           ".scopegrain/skills/x-api/SKILL.md",
           ".scopegrain/skills/yoruba-localization-testing/SKILL.md",
+          ".scopegrain/commands/aside.md",
+          ".scopegrain/commands/astra-review.md",
+          ".scopegrain/commands/auto-update.md",
+          ".scopegrain/commands/build-fix.md",
+          ".scopegrain/commands/checkpoint.md",
+          ".scopegrain/commands/claw.md",
+          ".scopegrain/commands/code-review.md",
+          ".scopegrain/commands/cost-report.md",
+          ".scopegrain/commands/cpp-build.md",
+          ".scopegrain/commands/cpp-review.md",
+          ".scopegrain/commands/cpp-test.md",
+          ".scopegrain/commands/docs.md",
+          ".scopegrain/commands/e2e.md",
+          ".scopegrain/commands/ecc-agent-sort.md",
+          ".scopegrain/commands/ecc-context-budget.md",
+          ".scopegrain/commands/ecc-devfleet.md",
+          ".scopegrain/commands/ecc-guide-command.md",
+          ".scopegrain/commands/ecc-issue-review.md",
+          ".scopegrain/commands/ecc-marketing-campaign.md",
+          ".scopegrain/commands/ecc-orch-add-feature.md",
+          ".scopegrain/commands/ecc-orch-build-mvp.md",
+          ".scopegrain/commands/ecc-orch-change-feature.md",
+          ".scopegrain/commands/ecc-orch-fix-defect.md",
+          ".scopegrain/commands/ecc-orch-refine-code.md",
+          ".scopegrain/commands/ecc-orch-review.md",
+          ".scopegrain/commands/ecc-plan-canvas.md",
+          ".scopegrain/commands/ecc-rules-distill.md",
+          ".scopegrain/commands/ecc-security-scan.md",
+          ".scopegrain/commands/ecc-skill-host-compat.md",
+          ".scopegrain/commands/ecc-token-card.md",
+          ".scopegrain/commands/ecc-ui-canvas.md",
+          ".scopegrain/commands/epic-claim.md",
+          ".scopegrain/commands/epic-decompose.md",
+          ".scopegrain/commands/epic-publish.md",
+          ".scopegrain/commands/epic-review.md",
+          ".scopegrain/commands/epic-sync.md",
+          ".scopegrain/commands/epic-unblock.md",
+          ".scopegrain/commands/epic-validate.md",
+          ".scopegrain/commands/eval.md",
+          ".scopegrain/commands/evolve.md",
+          ".scopegrain/commands/fastapi-review.md",
+          ".scopegrain/commands/feature-dev.md",
+          ".scopegrain/commands/flutter-build.md",
+          ".scopegrain/commands/flutter-review.md",
+          ".scopegrain/commands/flutter-test.md",
+          ".scopegrain/commands/gan-build.md",
+          ".scopegrain/commands/gan-design.md",
+          ".scopegrain/commands/go-build.md",
+          ".scopegrain/commands/go-review.md",
+          ".scopegrain/commands/go-test.md",
+          ".scopegrain/commands/gradle-build.md",
+          ".scopegrain/commands/harness-audit.md",
+          ".scopegrain/commands/hookify.md",
+          ".scopegrain/commands/hookify-configure.md",
+          ".scopegrain/commands/hookify-help.md",
+          ".scopegrain/commands/hookify-list.md",
+          ".scopegrain/commands/instinct-export.md",
+          ".scopegrain/commands/instinct-import.md",
+          ".scopegrain/commands/instinct-status.md",
+          ".scopegrain/commands/jira.md",
+          ".scopegrain/commands/kotlin-build.md",
+          ".scopegrain/commands/kotlin-review.md",
+          ".scopegrain/commands/kotlin-test.md",
+          ".scopegrain/commands/learn.md",
+          ".scopegrain/commands/learn-eval.md",
+          ".scopegrain/commands/loop-start.md",
+          ".scopegrain/commands/loop-status.md",
+          ".scopegrain/commands/model-route.md",
+          ".scopegrain/commands/multi-backend.md",
+          ".scopegrain/commands/multi-execute.md",
+          ".scopegrain/commands/multi-frontend.md",
+          ".scopegrain/commands/multi-plan.md",
+          ".scopegrain/commands/multi-workflow.md",
+          ".scopegrain/commands/orchestrate.md",
+          ".scopegrain/commands/plan.md",
+          ".scopegrain/commands/plan-prd.md",
+          ".scopegrain/commands/pm2.md",
+          ".scopegrain/commands/pr.md",
+          ".scopegrain/commands/project-init.md",
+          ".scopegrain/commands/projects.md",
+          ".scopegrain/commands/promote.md",
+          ".scopegrain/commands/prompt-optimize.md",
+          ".scopegrain/commands/prp-commit.md",
+          ".scopegrain/commands/prp-implement.md",
+          ".scopegrain/commands/prp-plan.md",
+          ".scopegrain/commands/prp-pr.md",
+          ".scopegrain/commands/prp-prd.md",
+          ".scopegrain/commands/prune.md",
+          ".scopegrain/commands/python-review.md",
+          ".scopegrain/commands/quality-gate.md",
+          ".scopegrain/commands/react-build.md",
+          ".scopegrain/commands/react-review.md",
+          ".scopegrain/commands/react-test.md",
+          ".scopegrain/commands/refactor-clean.md",
+          ".scopegrain/commands/resume-session.md",
+          ".scopegrain/commands/review-pr.md",
+          ".scopegrain/commands/rust-build.md",
+          ".scopegrain/commands/rust-review.md",
+          ".scopegrain/commands/rust-test.md",
+          ".scopegrain/commands/santa-loop.md",
+          ".scopegrain/commands/save-session.md",
+          ".scopegrain/commands/sessions.md",
+          ".scopegrain/commands/setup-pm.md",
+          ".scopegrain/commands/skill-create.md",
+          ".scopegrain/commands/skill-health.md",
+          ".scopegrain/commands/tdd.md",
+          ".scopegrain/commands/test-coverage.md",
+          ".scopegrain/commands/update-codemaps.md",
+          ".scopegrain/commands/update-docs.md",
+          ".scopegrain/commands/verify.md",
+          ".scopegrain/commands/vue-review.md",
+          ".scopegrain/rules/angular-coding-style.md",
+          ".scopegrain/rules/angular-hooks.md",
+          ".scopegrain/rules/angular-patterns.md",
+          ".scopegrain/rules/angular-testing.md",
+          ".scopegrain/rules/arkts-coding-style.md",
+          ".scopegrain/rules/arkts-hooks.md",
+          ".scopegrain/rules/arkts-patterns.md",
+          ".scopegrain/rules/arkts-security.md",
+          ".scopegrain/rules/arkts-testing.md",
+          ".scopegrain/rules/common-agents.md",
+          ".scopegrain/rules/common-code-review.md",
+          ".scopegrain/rules/common-coding-style.md",
+          ".scopegrain/rules/common-development-workflow.md",
+          ".scopegrain/rules/common-git-workflow.md",
+          ".scopegrain/rules/common-hooks.md",
+          ".scopegrain/rules/common-patterns.md",
+          ".scopegrain/rules/common-performance.md",
+          ".scopegrain/rules/common-security.md",
+          ".scopegrain/rules/common-testing.md",
+          ".scopegrain/rules/cpp-coding-style.md",
+          ".scopegrain/rules/cpp-hooks.md",
+          ".scopegrain/rules/cpp-patterns.md",
+          ".scopegrain/rules/cpp-security.md",
+          ".scopegrain/rules/cpp-testing.md",
+          ".scopegrain/rules/csharp-coding-style.md",
+          ".scopegrain/rules/csharp-hooks.md",
+          ".scopegrain/rules/csharp-patterns.md",
+          ".scopegrain/rules/dart-coding-style.md",
+          ".scopegrain/rules/dart-hooks.md",
+          ".scopegrain/rules/dart-patterns.md",
+          ".scopegrain/rules/dart-testing.md",
+          ".scopegrain/rules/ecc-csharp-testing.md",
+          ".scopegrain/rules/ecc-fsharp-testing.md",
+          ".scopegrain/rules/ecc-golang-patterns.md",
+          ".scopegrain/rules/ecc-golang-testing.md",
+          ".scopegrain/rules/ecc-kotlin-patterns.md",
+          ".scopegrain/rules/ecc-perl-patterns.md",
+          ".scopegrain/rules/ecc-perl-security.md",
+          ".scopegrain/rules/ecc-perl-testing.md",
+          ".scopegrain/rules/ecc-python-patterns.md",
+          ".scopegrain/rules/ecc-react-patterns.md",
+          ".scopegrain/rules/ecc-react-testing.md",
+          ".scopegrain/rules/ecc-rust-patterns.md",
+          ".scopegrain/rules/ecc-rust-testing.md",
+          ".scopegrain/rules/ecc-typescript-patterns.md",
+          ".scopegrain/rules/fsharp-coding-style.md",
+          ".scopegrain/rules/fsharp-hooks.md",
+          ".scopegrain/rules/fsharp-patterns.md",
+          ".scopegrain/rules/golang-coding-style.md",
+          ".scopegrain/rules/golang-hooks.md",
+          ".scopegrain/rules/golang-security.md",
+          ".scopegrain/rules/java-coding-style.md",
+          ".scopegrain/rules/java-hooks.md",
+          ".scopegrain/rules/java-patterns.md",
+          ".scopegrain/rules/java-testing.md",
+          ".scopegrain/rules/kotlin-coding-style.md",
+          ".scopegrain/rules/kotlin-hooks.md",
+          ".scopegrain/rules/kotlin-testing.md",
+          ".scopegrain/rules/nuxt-coding-style.md",
+          ".scopegrain/rules/nuxt-hooks.md",
+          ".scopegrain/rules/nuxt-patterns.md",
+          ".scopegrain/rules/nuxt-security.md",
+          ".scopegrain/rules/nuxt-testing.md",
+          ".scopegrain/rules/perl-coding-style.md",
+          ".scopegrain/rules/perl-hooks.md",
+          ".scopegrain/rules/php-coding-style.md",
+          ".scopegrain/rules/php-hooks.md",
+          ".scopegrain/rules/php-patterns.md",
+          ".scopegrain/rules/php-security.md",
+          ".scopegrain/rules/php-testing.md",
+          ".scopegrain/rules/python-coding-style.md",
+          ".scopegrain/rules/python-fastapi.md",
+          ".scopegrain/rules/python-hooks.md",
+          ".scopegrain/rules/python-security.md",
+          ".scopegrain/rules/python-testing.md",
+          ".scopegrain/rules/react-coding-style.md",
+          ".scopegrain/rules/react-hooks.md",
+          ".scopegrain/rules/react-native-accessibility.md",
+          ".scopegrain/rules/react-native-coding-style.md",
+          ".scopegrain/rules/react-native-hooks.md",
+          ".scopegrain/rules/react-native-patterns.md",
+          ".scopegrain/rules/react-native-performance.md",
+          ".scopegrain/rules/react-native-production-readiness.md",
+          ".scopegrain/rules/react-native-security.md",
+          ".scopegrain/rules/react-native-testing.md",
+          ".scopegrain/rules/ruby-coding-style.md",
+          ".scopegrain/rules/ruby-hooks.md",
+          ".scopegrain/rules/ruby-patterns.md",
+          ".scopegrain/rules/ruby-security.md",
+          ".scopegrain/rules/ruby-testing.md",
+          ".scopegrain/rules/rust-coding-style.md",
+          ".scopegrain/rules/rust-hooks.md",
+          ".scopegrain/rules/rust-security.md",
+          ".scopegrain/rules/swift-coding-style.md",
+          ".scopegrain/rules/swift-hooks.md",
+          ".scopegrain/rules/swift-patterns.md",
+          ".scopegrain/rules/swift-testing.md",
+          ".scopegrain/rules/typescript-coding-style.md",
+          ".scopegrain/rules/typescript-hooks.md",
+          ".scopegrain/rules/typescript-testing.md",
+          ".scopegrain/rules/vue-coding-style.md",
+          ".scopegrain/rules/vue-hooks.md",
+          ".scopegrain/rules/vue-patterns.md",
+          ".scopegrain/rules/vue-security.md",
+          ".scopegrain/rules/vue-testing.md",
+          ".scopegrain/rules/web-coding-style.md",
+          ".scopegrain/rules/web-design-quality.md",
+          ".scopegrain/rules/web-hooks.md",
+          ".scopegrain/rules/web-patterns.md",
+          ".scopegrain/rules/web-performance.md",
+          ".scopegrain/rules/web-security.md",
+          ".scopegrain/rules/web-testing.md",
           ".scopegrain/catalog.json",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-work/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-implement-task/SKILL.md",
@@ -5153,6 +6712,117 @@
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-workspace-surface-audit/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-x-api/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-yoruba-localization-testing/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-aside/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-astra-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-auto-update/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-build-fix/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-checkpoint/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-claw/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-code-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cost-report/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-cpp-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-docs/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-e2e/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-agent-sort/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-context-budget/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-devfleet/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-guide-command/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-issue-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-marketing-campaign/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-add-feature/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-build-mvp/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-change-feature/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-fix-defect/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-refine-code/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-orch-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-plan-canvas/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-rules-distill/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-security-scan/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-skill-host-compat/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-token-card/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-ecc-ui-canvas/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-claim/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-decompose/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-publish/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-sync/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-unblock/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-epic-validate/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-eval/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-evolve/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-fastapi-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-feature-dev/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-flutter-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gan-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gan-design/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-go-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-gradle-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-harness-audit/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-configure/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-help/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-hookify-list/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-export/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-import/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-instinct-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-jira/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-kotlin-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-learn/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-learn-eval/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-loop-start/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-loop-status/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-model-route/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-backend/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-execute/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-frontend/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-plan/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-multi-workflow/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-orchestrate/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-plan-prd/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pm2/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-project-init/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-projects/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-promote/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prompt-optimize/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-commit/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-implement/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-plan/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prp-prd/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-prune/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-python-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-quality-gate/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-react-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-refactor-clean/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-resume-session/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-review-pr/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-build/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-review/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-rust-test/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-santa-loop/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-save-session/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-sessions/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-setup-pm/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-skill-create/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-skill-health/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-tdd/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-test-coverage/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-update-codemaps/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-update-docs/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-verify/SKILL.md",
+          ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-vue-review/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-pipeline/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-spec/SKILL.md",
           ".scopegrain/integrations/native/claude/.claude/skills/scopegrain-backlog/SKILL.md",
@@ -5185,7 +6855,7 @@
           "existing": []
         },
         "counts": {
-          "create": 961,
+          "create": 1295,
           "noop": 0,
           "conflict": 0
         },
@@ -5298,7 +6968,8 @@
       "exit": 0,
       "stdout": {
         "tasks": [],
-        "malformed": []
+        "malformed": [],
+        "summary": true
       },
       "stderr": ""
     },
@@ -5362,7 +7033,8 @@
       "exit": 0,
       "stdout": {
         "tasks": [],
-        "malformed": []
+        "malformed": [],
+        "summary": true
       },
       "stderr": ""
     },
@@ -5467,5 +7139,5 @@
       }
     }
   ],
-  "storeHash": "10ab62a68e2a22867902e6a305f385ca1c91b8483c1bc64df4003708b2e8ac93"
+  "storeHash": "15df0aba5adb24ce3ea4cb48fa59fd465b1d4b7f3e99ccb25cbc6b1f060872d5"
 }

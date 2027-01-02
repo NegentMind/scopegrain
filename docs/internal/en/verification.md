@@ -1797,3 +1797,24 @@ the report declares so.
 tests/context-stale-metrics-wave-mcp-usage.test.mjs
 tests/surface-usage.test.mjs tests/api-surface-usage.test.mjs
 tests/context-structure-slice.test.mjs` -> 26 pass, 0 fail.
+
+## Release 0.3.3 (2027-01-02)
+
+- **Fresh full suite (local):** `npm run test:fast` on the fully integrated
+  tree (merge of the owner-selected 11-task wave): **4129 tests,
+  4127 pass, 0 fail, 2 skipped**. Two previous full runs each left a single
+  failure, fixed and focally re-verified before the final green run: docs
+  drift from the imported ECC verbs (documented in
+  `docs/cli-reference.md`) and a live OpenCode smoke flake under
+  concurrency 6 (`mcp list` on the fixture; retry budget widened in
+  `scripts/opencode-smoke.mjs`).
+- **Gates:** `npm run lint` 0 errors (2 pre-existing test warnings),
+  `typecheck:core` 0 regressions over the baseline, `generate-docs --check`,
+  `check-doc-claims`, `check-requirements` and `build-docs-site --check`
+  (219 pages / 4231 links) green on the integrated tree.
+- **Store closure:** 3 of the 11 tasks closed with evidence
+  (`81c7c725`, `3f88fc6d`, `b1ea69ee`); `66e857e0` stays open (no scorecard
+  dimension reaches 9/10) and the other 7 remain in PLAN with an evidence
+  note: their closure is blocked by the methodology gate (sdd route /
+  unresolved uncertainty), checked by dry-run. Integrated work is not
+  conflated with administrative closure.
