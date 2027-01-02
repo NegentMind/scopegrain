@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.4] - 2027-01-02
+
+### Fixed
+
+- **Global shim MCP launch missing `mcp` subcommand (`src/hosts/render.mjs`)** - global-mode MCP fragments (`deriveLaunch`, `normalizeShimResult`, `useScopegrainShim`) now emit `["scopegrain", "mcp", "--project", ..., "--config", ...]` instead of `["scopegrain", "--project", ...]`, which printed brief CLI help instead of starting the stdio MCP server. Single-token shim arrays passed to `deriveLaunch` also normalize to include `"mcp"`, while dev-mode `["node", serverPath]` launches remain unchanged.
+- **False-positive `approve` error signatures in `doctor` (`src/core/error-signature.mjs`)** - `failureSignatures` now skips closed/approved progress entries (`outcome: "ok"`, or `result: "approve"` without `outcome: "fail"`) that lack an explicit `error` field, so completed task summaries mentioning words such as `error`, `fail-closed` or `blocked` are no longer grouped as repeated `approve` failures.
+
 ## [0.3.3] - 2027-01-02
 
 ### Added

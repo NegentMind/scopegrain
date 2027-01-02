@@ -3,7 +3,7 @@
 
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
-state: `develop` branch, `scopegrain@0.3.3`, catalog `731` entries (`manifest.json`
+state: `develop` branch, `scopegrain@0.3.4`, catalog `731` entries (`manifest.json`
 v`0.2.8`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](../internal/en/verification.md) (it
 changes with every run).

@@ -3,7 +3,7 @@
   "name": "io.github.NegentMind/scopegrain",
   "title": "Scopegrain",
   "description": "Local-first project-neutral engineering harness for coding agents.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "repository": {
     "url": "https://github.com/NegentMind/scopegrain",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "@negent-mind/scopegrain",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "runtimeHint": "npx",
       "packageArguments": [
         {

@@ -1818,3 +1818,21 @@ tests/context-structure-slice.test.mjs` -> 26 pass, 0 fail.
   note: their closure is blocked by the methodology gate (sdd route /
   unresolved uncertainty), checked by dry-run. Integrated work is not
   conflated with administrative closure.
+
+## Release 0.3.4 (2027-01-02)
+
+- **Fixes:** (1) `src/hosts/render.mjs` now emits `["scopegrain", "mcp",
+  "--project", ..., "--config", ...]` in global shim mode (previously the
+  `mcp` subcommand was omitted and the shim printed brief help instead of
+  starting the stdio MCP server); verified against OpenCode v2.7 on Windows
+  (`sg-bare connected`). (2) `src/core/error-signature.mjs` skips
+  approved/`ok` progress entries without an explicit `error` field,
+  eliminating the `signature repeated x56: approve` false positive observed
+  in `doctor`.
+- **Focused verification:** `render-shim`, `native-shim-parity`,
+  `win32-spaces-paths`, `win32-parity-677`, `error-signature`, `adapters`,
+  `host-activation`, `opencode-follow-wave-docs`, `doctor` → **111/111
+  pass**; `lint:core`, `typecheck:core` (0 regressions),
+  `generate-docs --check`, `check-doc-claims`, `check-requirements` and
+  `build-docs-site --check` (219 pages / 4231 links) green. Full suite and
+  coverage gate run in `release.yml` before OIDC publish.

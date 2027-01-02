@@ -30,15 +30,15 @@ deja el plugin sin cargar sin bloquear la sesion; ver
 Requisito: Node.js 22 o posterior. El servidor MCP necesita las dependencias
 declaradas en `package.json` (`npm install` en el origen).
 
-Desde npm (release publicada `0.3.3`):
+Desde npm (release publicada `0.3.4`):
 
 ```powershell
-npm install -g @negent-mind/scopegrain@0.3.3
+npm install -g @negent-mind/scopegrain@0.3.4
 scopegrain --version
 ```
 
 ```bash
-npm install -g @negent-mind/scopegrain@0.3.3
+npm install -g @negent-mind/scopegrain@0.3.4
 scopegrain --version
 ```
 
@@ -51,7 +51,7 @@ npm install
 npm --prefix viewer install
 npm run build:viewer
 npm link
-scopegrain --version   # esperado: 0.3.3
+scopegrain --version   # esperado: 0.3.4
 ```
 
 Sin `npm link`, usa `node .\bin\scopegrain.mjs` (Windows) o

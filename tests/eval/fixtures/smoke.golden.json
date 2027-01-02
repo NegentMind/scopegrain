@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.3.3"
+    "scopegrain": "0.3.4"
   },
   "setup": {
     "files": {
@@ -2924,5 +2924,5 @@
       "stderr": ""
     }
   ],
-  "storeHash": "1cf25b165a7d8eec1dbbd11e2c29159a8b88c56eaece3c39d95f2ebec8b4817b"
+  "storeHash": "62a0921a0e09759b82c33f330e8ab4d4f3efa3dd6a4c7b616ea4ba9d50e3f8b5"
 }
