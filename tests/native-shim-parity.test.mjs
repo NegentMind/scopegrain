@@ -125,7 +125,7 @@ test('global mode (injected resolver): bare shim, no server path embedded', () =
         const srv = JSON.parse(content).mcpServers.scopegrain;
         assert.equal(srv.command, 'scopegrain', suffix);
         assert.deepEqual(srv.args,
-          ['--project', projectRoot, '--config', CFG], suffix);
+          ['mcp', '--project', projectRoot, '--config', CFG], suffix);
         assert.ok(!content.includes('server.mjs'), suffix);
         assert.ok(!content.includes('tool dir'), suffix);
       }

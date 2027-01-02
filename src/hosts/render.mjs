@@ -10,12 +10,13 @@
 // - Global mode: when the `scopegrain` binary resolves on PATH for the
 //   same installed package that owns serverPath (the default resolver), or
 //   when a resolver injected via opts.resolveScopegrainShim finds it, the
-//   launch is the bare ['scopegrain'] shim token: no absolute serverPath
+//   launch is ['scopegrain', 'mcp']: no absolute serverPath
 //   (and no `node <serverPath>`) is embedded, so the fragment survives
-//   relocating the global installation. Detection accepts the npm-generated
-//   Windows candidates (scopegrain.cmd/.ps1/.exe/.bat) but emission is
-//   always the bare, quoting-safe token `scopegrain`. Fragments are
-//   machineLocal:false in this mode.
+//   relocating the global installation and invokes the MCP stdio server
+//   subcommand instead of printing CLI help. Detection accepts the
+//   npm-generated Windows candidates (scopegrain.cmd/.ps1/.exe/.bat) but
+//   emission is always the bare, quoting-safe token `scopegrain` followed
+//   by `mcp`. Fragments are machineLocal:false in this mode.
 // - Dev mode (default otherwise, including a development checkout even
 //   when an unrelated global copy happens to be on PATH): the launch is
 //   ['node', serverPath] exactly as before, serverPath must be an absolute
@@ -48,6 +49,7 @@ export function configArgToken(projectRoot, configAbs) {
 // --- Launch derivation -------------------------------------------------
 
 const SHIM_BARE = 'scopegrain';
+const SHIM_LAUNCH = Object.freeze([SHIM_BARE, 'mcp']);
 const WIN_SHIM_CANDIDATES = [
   'scopegrain.cmd', 'scopegrain.ps1', 'scopegrain.exe',
   'scopegrain.bat', 'scopegrain',
@@ -194,8 +196,10 @@ function isShimToken(token) {
 }
 
 // Normalize an injected resolver result / explicit launch to a launch
-// prefix. A found shim (true, a path string, or a token array) always
-// emits the bare `scopegrain` token. Returns null for "not found".
+// prefix. A found shim (true, a path string, or a bare single-token
+// shim array) always emits `['scopegrain', 'mcp']` so MCP hosts launch
+// the stdio server subcommand rather than CLI help. Returns null for
+// "not found".
 function normalizeShimResult(result) {
   if (Array.isArray(result)) {
     if (result.length === 0
@@ -203,10 +207,14 @@ function normalizeShimResult(result) {
       throw err('INVALID_ADAPTER_INPUT',
         'launch must be a non-empty array of non-empty strings');
     }
-    return { launch: [...result], shim: isShimToken(result[0]) };
+    const isShim = isShimToken(result[0]);
+    const launch = isShim && result.length === 1
+      ? [result[0], 'mcp']
+      : [...result];
+    return { launch, shim: isShim };
   }
   if (result === true || (typeof result === 'string' && result !== '')) {
-    return { launch: [SHIM_BARE], shim: true };
+    return { launch: [...SHIM_LAUNCH], shim: true };
   }
   return null;
 }
@@ -243,14 +251,14 @@ export function deriveLaunch(opts, serverPath) {
   }
   if ('useScopegrainShim' in opts) {
     return opts.useScopegrainShim
-      ? { launch: [SHIM_BARE], shim: true }
+      ? { launch: [...SHIM_LAUNCH], shim: true }
       : { launch: null, shim: false };
   }
   const found = resolveScopegrainShimOnPath({
     serverPath, env: opts.env, platform: opts.platform,
   });
   return found
-    ? { launch: [SHIM_BARE], shim: true }
+    ? { launch: [...SHIM_LAUNCH], shim: true }
     : { launch: null, shim: false };
 }
 

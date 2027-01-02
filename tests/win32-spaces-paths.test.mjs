@@ -96,7 +96,7 @@ test('MCP fragments keep a spaced project root as a single argv token (shim mode
     for (const f of out.files) {
       const { command, args } = launchOf(f.content);
       assert.equal(command, 'scopegrain', f.host);
-      assert.deepEqual(args, ['--project', projectRoot, '--config', CFG],
+      assert.deepEqual(args, ['mcp', '--project', projectRoot, '--config', CFG],
         f.host);
     }
   } finally { cleanup(holder); }

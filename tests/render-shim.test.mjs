@@ -65,8 +65,8 @@ function setup(hosts = ALL_HOSTS) {
   return { dir, config, projectRoot, serverPath, base };
 }
 
-const GLOBAL_ARGS = (projectRoot) => ['--project', projectRoot, '--config', CFG];
-const DEV_ARGS = (serverPath, projectRoot) => [serverPath, ...GLOBAL_ARGS(projectRoot)];
+const GLOBAL_ARGS = (projectRoot) => ['mcp', '--project', projectRoot, '--config', CFG];
+const DEV_ARGS = (serverPath, projectRoot) => [serverPath, '--project', projectRoot, '--config', CFG];
 
 test('global mode: bare scopegrain shim, zero embedded server paths', () => {
   const { dir, config, projectRoot, serverPath, base } = setup();
