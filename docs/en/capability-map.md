@@ -1,4 +1,4 @@
-<!-- translated-from: docs/capability-map.md @ 2026-12-29 -->
+<!-- translated-from: docs/capability-map.md @ 2027-01-01 -->
 # Scopegrain — Complete capability map
 
 <!-- GENERATED:reference-state -->
@@ -110,7 +110,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; best-effort rotation to `memory/archive/` by size, maximum line window or episodic-log inactivity TTL; bounded tail-window reads with archive-aware continuation where the consumer opts in |
 | `goal create/list/show/transition/update` | Goals linked to tasks, aggregate progress and CAS updates of measurement metrics |
 | `metrics` | Store aggregates + per-skill outcome rates derived from active and archived logs, with explicit coverage |
-| `outcome create/show --owned` | Canonical report: V2 report bound to a formal task |
+| `outcome create/show --owned` | Canonical report: V2 report bound to a formal task or to a light task under `closeContract.outcome: "required"` (formal fields `null`) |
 | `report save/list` | Deprecated legacy alias: doctor snapshots (canonical: `outcome create`) |
 | `activity record` | Activity linking task + progress |
 

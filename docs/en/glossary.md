@@ -1,4 +1,4 @@
-<!-- translated-from: docs/glossary.md @ 2026-12-31 -->
+<!-- translated-from: docs/glossary.md @ 2027-01-01 -->
 # Glossary
 
 One canonical term per concept. This glossary fixes how concepts are named
@@ -24,7 +24,7 @@ terms.
 | Who answers for the project | **owner** | "propietario", owner | In roles, decisions and the `owner` field use `owner`; "propietario" is prose only. |
 | Decision point of an operation | **gate** | "puerta", "compuerta" | It is not a test or an approval: it is the `task gate` decision (allow/deny/require-gate) combining state, methodology and `preAction` policy. Do not translate it in command names. |
 | Enrolled workspace | **workspace** | "espacio de trabajo", "área inscrita" | `workspace` is the `.scopegrain/state/workspace.json` descriptor (enrolled project and its **optional/opt-in** areas; enrollment neither requires nor invents areas and is not ACL or sandbox). Spanish UI uses `workspace`, "enrolado" and "Enrolamiento", never "espacio de trabajo" or "Inscripción"; `nav.workspace` is the "Summary" view. |
-| Result report bound to a task | **outcome / report V2** | `outcome create`, report V2, "Informe" (UI) | Canonical path: `outcome create` produces a `kind: report` artifact with `schemaVersion: 2` digest-bound to a formal task. `report save` (doctor snapshot) and `artifact add report` (free-form V1 report) are compatible deprecated aliases (ADR 0010). |
+| Result report bound to a task | **outcome / report V2** | `outcome create`, report V2, "Informe" (UI) | Canonical path: `outcome create` produces a `kind: report` artifact with `schemaVersion: 2` digest-bound to a formal task; for a light task only under a plan with `closeContract.outcome: "required"`, with the spec/design/plan fields set to `null`. `report save` (doctor snapshot) and `artifact add report` (free-form V1 report) are compatible deprecated aliases (ADR 0010). |
 | Experimental GitHub view | **GitHub/Repo (experimental)** | `nav.repo`, `RepoView`, `/api/repo` | Depends on the external `gh` CLI, hidden from default navigation (18 views) and enabled only with `experimental.viewer.repo: true` in `.scopegrain/config.json` (19th view). |
 | Ephemeral project work area | **scratch** | "scratch workspace", temporary area | `scratch` is the ephemeral `paths.scratch` path (default `.scopegrain/workspace`) holding `tmp/`, `logs/` and `scripts/`; it is NOT the enrolled workspace (`state/workspace.json`). In prose: "scratch area". |
 | Content distribution | **pack** (installable unit) · **bundle** (on-disk package) · **preset** (saved selection) · **mount** (catalog enrollment) | "paquete", "extensión", "montaje" | A *pack* is packaged as a domain *bundle* (id `ecc-<kind>`), installed and mounted into the workspace catalog; a *preset* groups sources and priorities. Bare "paquete" is ambiguous: `dist pack` produces the bundle, and the session context packet is a different thing. |

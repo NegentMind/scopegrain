@@ -289,10 +289,25 @@ function checkOutcomeTaskBinding(ctx, task, report, verification,
         : null,
     };
     if (checkRevision) expected.taskRevision = expectedRevision;
-    if (typeof task.specId === 'string') expected.specId = task.specId;
+    const absent = (v) => v === null || v === undefined;
+    const lightTask = absent(task.specId) && absent(task.designId);
+    if (lightTask) {
+      // Light outcomes carry no formal bindings: the typed data must state
+      // that explicitly as null instead of accepting forged spec/design/plan
+      // digests that no light gate could ever validate.
+      expected.specId = null;
+      expected.specDigest = null;
+      expected.designDigest = null;
+      expected.planDigest = null;
+    } else if (typeof task.specId === 'string') {
+      expected.specId = task.specId;
+    }
     for (const [key, value] of Object.entries(expected)) {
-      const equal = key === 'taskId' || key === 'specId'
-        ? sameId(report.data[key], value) : report.data[key] === value;
+      let equal;
+      if (value === null) equal = report.data[key] === null;
+      else if (key === 'taskId' || key === 'specId') {
+        equal = sameId(report.data[key], value);
+      } else equal = report.data[key] === value;
       if (!equal) {
         issues.push(issue('OUTCOME_BINDING_MISMATCH',
           `outcome report ${id} ${key} does not match current task/bindings`));
@@ -308,7 +323,10 @@ function checkOutcomeTaskBinding(ctx, task, report, verification,
 // layer enforces typed form plus task/verification binding for every
 // member alike, but never the spec-level digests or scenario coverage.
 // Formal ACCEPT enforces those via checkOutcome; light members have no
-// such bindings to validate against.
+// such bindings to validate against, and since 2027-01-01 a light outcome
+// must carry null specId/specDigest/designDigest/planDigest (enforced, not
+// merely ignored) while the closeContract gate still never compares them
+// against a real spec/design/plan or checks scenario coverage.
 const OUTCOME_NOT_ENFORCED_BY_CLOSE_CONTRACT = [
   'specDigest', 'designDigest', 'planDigest', 'scenarioCoverage',
 ];
@@ -462,10 +480,21 @@ export function evaluateMethodology(ctx, task,
   issues.push(...closeResult.issues);
   const closeOutcomeChecked = closeResult.contracts
     .some((c) => c.outcome === 'required');
+  const closeClaims = closeResult.contracts.length > 0
+    ? {
+      closeContract: {
+        contracts: closeResult.contracts,
+        requirementsEnforced: closeResult.requirementsEnforced,
+        outcomeEnforced: closeResult.outcomeEnforced,
+        outcomeNotEnforced: closeResult.outcomeNotEnforced,
+      },
+    }
+    : {};
   const result = (route) => ({
     mode, enforced, allowed: issues.length === 0, route,
     classificationBasis: 'operator-attestation', issues,
     authenticatesEvidence: false, interceptsNativeTools: false,
+    ...closeClaims,
   });
   if (!enforced) return result('manual');
   // Range admission is fail-closed: versions below 2 lack the metadata
@@ -568,13 +597,15 @@ export function evaluateMethodology(ctx, task,
     }
     if (to === 'ACCEPT') {
       const verification = checkAcceptance(ctx, task, issues);
-      // Light ACCEPT does not require outcome evidence, but a present
-      // locator gets the same task-bound checks as the closeContract
-      // layer (task 260, H-12) instead of passing on mere existence.
-      // Spec-level bindings stay formal-only and are not claimed here
-      // (see checkOutcomeTaskBinding). Skipped when a closeContract
-      // already validated this locator above, so probes do not
-      // double-report the same failure.
+      // Light ACCEPT without a closeContract requirement does not require
+      // outcome evidence, but a present locator gets the same task-bound
+      // checks as the closeContract layer (task 260, H-12; owner decision
+      // 2027-01-01 for closeContract outcome=required) instead of passing on
+      // mere existence. For light tasks the typed data must declare null
+      // spec/design/plan bindings. Spec-level bindings stay formal-only and
+      // are not claimed here (see checkOutcomeTaskBinding). Skipped when a
+      // closeContract already validated this locator above, so probes do
+      // not double-report the same failure.
       if (verification?.outcomeEvidenceId && !closeOutcomeChecked) {
         let report;
         try {

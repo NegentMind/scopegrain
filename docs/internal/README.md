@@ -34,7 +34,9 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Contrato del producto](product-contract.md) — definición y requisitos de la primera base.
 - [Posicionamiento](product-positioning.md) — capa host-neutral y límites local-first.
 - [Núcleo gratuito y Pro](core-vs-pro.md) — frontera sin precios.
-- [Organic y SDD](methodology.md) — ruta ligera y formal.
+- [Organic y SDD](methodology.md) - ruta ligera y formal, Outcome V2 light bajo `closeContract`.
+- [Decisiones del owner (2027-01-01)](owner-decisions-2027-01-01.md) - pendientes del buzón `1d7c3ee8`: qué se implementó, qué se difirió y sus límites.
+- [Revisión de tareas `ABANDON` (2027-01-01)](abandon-archive-review-2027-01-01.md) - revisión caso a caso del archivo del checkout principal, en solo lectura.
 - [Verificación](verification.md) — evidencia operativa local registrada.
 - [Ola de rendimiento de `context` (2027-01-01)](context-perf-wave.md) — perfilado, cambios y mediciones antes/después (tarea c358c131).
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.

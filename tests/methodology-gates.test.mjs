@@ -83,13 +83,14 @@ for (const mode of ['manual', 'organic-sdd']) {
   });
 }
 
-// H-12: a light ACCEPT does not require outcome evidence, but when a
-// locator is present it must be a typed report bound to THIS task (same
-// task-bound subset of checkOutcome as the closeContract layer), never
-// mere existence of a resolvable report. Spec/design/plan digests and
-// scenario coverage stay formal-only: light tasks have no such bindings
-// and typed outcome data always carries non-null spec fields, so those
-// are declared not-validated for light rather than faked as checked.
+// H-12: a light ACCEPT without a closeContract requirement does not require
+// outcome evidence, but when a locator is present it must be a typed report
+// bound to THIS task (same task-bound subset of checkOutcome as the
+// closeContract layer), never mere existence of a resolvable report. Since
+// 2027-01-01 a light outcome must declare null specId/specDigest/designDigest/
+// planDigest rather than forged formal-looking values; spec/design/plan
+// comparison and scenario coverage stay formal-only and are declared
+// not-validated for light rather than faked as checked.
 test('light ACCEPT validates a present outcomeEvidenceId task-bound, without requiring one', () => {
   const f = lightFixture({ mode: 'organic-sdd' });
   try {
@@ -101,19 +102,26 @@ test('light ACCEPT validates a present outcomeEvidenceId task-bound, without req
     has(query(f, { to: 'ACCEPT', outcomeEvidenceId: documentary.artifact.id }),
       'OUTCOME_BINDING_MISMATCH', 'typed V2');
     const base = getTask(f.ctx, f.task.id);
-    const typed = (taskId) => prepareArtifact(f.ctx, 'report', {
+    const typed = (taskId, spec = {}) => prepareArtifact(f.ctx, 'report', {
       title: 'Light outcome', body: 'typed task-bound outcome evidence',
     }, { data: {
       schemaVersion: 1, taskId, taskRevision: base.revision,
       taskDigest: canonicalDigest(taskStaticProjection(base)),
-      specId: crypto.randomUUID(),
-      specDigest: 'a'.repeat(64), designDigest: 'b'.repeat(64),
+      specId: null, specDigest: null, designDigest: null,
       planDigest: null,
       verificationDigest: canonicalDigest({
         checks: base.verification.checks,
         coverage: base.verification.coverage ?? [],
       }),
+      ...spec,
     } });
+    const forged = typed(base.id, {
+      specId: crypto.randomUUID(),
+      specDigest: 'a'.repeat(64), designDigest: 'b'.repeat(64),
+    });
+    applyPlan(f.dir, [forged.file]);
+    has(query(f, { to: 'ACCEPT', outcomeEvidenceId: forged.artifact.id }),
+      'OUTCOME_BINDING_MISMATCH', 'specId');
     const wrongTask = typed(crypto.randomUUID());
     applyPlan(f.dir, [wrongTask.file]);
     has(query(f, { to: 'ACCEPT', outcomeEvidenceId: wrongTask.artifact.id }),
