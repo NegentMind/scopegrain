@@ -274,6 +274,90 @@ const DICT: Record<Locale, Record<string, string>> = {
     'metrics.surfaceClass.core': 'core',
     'metrics.surfaceClass.occasional': 'occasional',
     'metrics.surfaceClass.never': 'never',
+    'metrics.retentionSignals': 'Local retention signals',
+    'metrics.retentionSignalsNote':
+      'Derived on read from already recorded local data: no external telemetry and no automatic upload.',
+    'metrics.retention.conversion': 'Issues → results conversion',
+    'metrics.retention.conversionEmpty':
+      'No tasks recorded yet, so there is no conversion to derive.',
+    'metrics.retention.issues': 'Issues (live tasks)',
+    'metrics.retention.resultsOk': 'Results (ok)',
+    'metrics.retention.resultsFail': 'Closed without ok',
+    'metrics.retention.inProgress': 'In progress',
+    'metrics.retention.abandoned': 'Abandoned / other terminal',
+    'metrics.retention.conversionRate': 'Conversion rate',
+    'metrics.retention.outcomeRate': 'Success among closed',
+    'metrics.retention.repeatedTeams': 'Repeated teams (context proxy)',
+    'metrics.retention.repeatedTeamsEmpty':
+      'No author contexts recorded; repeated teams cannot be derived.',
+    'metrics.retention.contexts': 'Distinct author contexts',
+    'metrics.retention.recurringContexts': 'Recurring contexts (2+ tasks)',
+    'metrics.retention.repeatRate': 'Recurring share',
+    'metrics.retention.distinctReviewers':
+      'Tasks with a distinct reviewer context',
+    'metrics.retention.hosts': 'Retention by host',
+    'metrics.retention.hostsEmpty':
+      'No host-tagged gate decisions recorded yet.',
+    'metrics.retention.host': 'Host',
+    'metrics.retention.hostConfigured': 'Configured',
+    'metrics.retention.hostDecisions': 'Gate decisions',
+    'metrics.retention.hostActiveDays': 'Active days',
+    'metrics.retention.hostStatus': 'Status',
+    'metrics.retention.hostReturning': 'returning',
+    'metrics.retention.hostSingleDay': 'single day',
+    'metrics.retention.hostNoActivity': 'no recorded activity',
+    'metrics.retention.hostConfiguredYes': 'yes',
+    'metrics.retention.hostConfiguredNo': 'no',
+    'metrics.retention.hostUntagged':
+      '{n} gate decision(s) have no host token.',
+    'metrics.retention.hostTruncated':
+      'Gate-decision scan truncated — activity may be partial.',
+    'metrics.retention.hostRetentionRate': 'Configured hosts returning',
+    'metrics.retention.defaultCost': 'Measured default cost',
+    'metrics.retention.defaultCostEmpty':
+      'No recorded token estimate, declared session tokens or context bytes yet.',
+    'metrics.retention.costPosture': 'Posture',
+    'metrics.retention.outcomeSnapshots': 'Outcome snapshot estimate',
+    'metrics.retention.outcomeSnapshotsOutcomes': 'Terminal outcomes',
+    'metrics.retention.outcomeSnapshotsTotal': 'Estimated tokens (total)',
+    'metrics.retention.outcomeSnapshotsP50': 'Estimated tokens (p50)',
+    'metrics.retention.sessionTokensDeclared': 'Declared session tokens (total)',
+    'metrics.retention.sessionTokensEstimated':
+      'Estimated session tokens (total)',
+    'metrics.retention.contextBytes':
+      'Observed context bytes (opt-in OpenCode log)',
+    'metrics.retention.limit.live-tasks-only':
+      'Live task store only: archived records are excluded to keep the metrics read bounded.',
+    'metrics.retention.limit.requires-verification-and-review':
+      'A result is ok only when every recorded check passes and the review verdict is approve (canonical close measure).',
+    'metrics.retention.limit.no-external-issues':
+      'Issues are recorded tasks, not external GitHub issues; no tracker is contacted.',
+    'metrics.retention.limit.free-text-contexts':
+      'Author and reviewer contexts are free-text labels recorded by callers.',
+    'metrics.retention.limit.no-authenticated-identity':
+      'No authenticated team or account identity is stored, so recurring contexts are a proxy, not proof of distinct teams.',
+    'metrics.retention.limit.repeat-focus-is-proxy':
+      'Repeated teams measure recurrence of context labels across tasks, not retention of an organization.',
+    'metrics.retention.limit.gate-decisions-only':
+      'Host activity is read only from host-tagged task gate decisions.',
+    'metrics.retention.limit.no-host-in-tasks':
+      'Tasks, sessions and outcomes do not record a host, so per-host activity may be missing.',
+    'metrics.retention.limit.zero-not-unused':
+      'Zero recorded activity means no attributed signal, not proven non-use of the host.',
+    'metrics.retention.limit.no-observed-metering':
+      'No observed LLM billing or host metering exists locally; no figure is labeled real.',
+    'metrics.retention.limit.estimated-from-bytes':
+      'Outcome snapshot estimates use utf8 bytes/4 of the latest verified document snapshot.',
+    'metrics.retention.limit.declared-self-reported':
+      'Session tokens are self-reported by the caller and kept separate from estimates.',
+    'metrics.retention.limit.no-external-telemetry':
+      'No external telemetry is collected or sent.',
+    'metrics.retention.limit.no-automatic-upload':
+      'Nothing is uploaded automatically; the report stays in the local viewer.',
+    'metrics.retention.limit.derived-on-read':
+      'Derived on read from recorded state; not an authoritative audit store.',
+    'metrics.retention.limit.live-reference-state':
+      'Figures reflect the project store at read time and exclude state not on disk.',
     'reports.title': 'Saved reports',
     'reports.file': 'File',
     'reports.status': 'Status',
@@ -1404,6 +1488,91 @@ const DICT: Record<Locale, Record<string, string>> = {
     'metrics.surfaceClass.core': 'núcleo',
     'metrics.surfaceClass.occasional': 'ocasional',
     'metrics.surfaceClass.never': 'nunca',
+    'metrics.retentionSignals': 'Señales locales de retención',
+    'metrics.retentionSignalsNote':
+      'Derivado al leer de datos locales ya registrados: sin telemetría externa ni subida automática.',
+    'metrics.retention.conversion': 'Conversión issues → resultados',
+    'metrics.retention.conversionEmpty':
+      'Aún no hay tareas registradas, así que no hay conversión que derivar.',
+    'metrics.retention.issues': 'Issues (tareas vivas)',
+    'metrics.retention.resultsOk': 'Resultados (ok)',
+    'metrics.retention.resultsFail': 'Cerradas sin ok',
+    'metrics.retention.inProgress': 'En curso',
+    'metrics.retention.abandoned': 'Abandonadas / otro terminal',
+    'metrics.retention.conversionRate': 'Tasa de conversión',
+    'metrics.retention.outcomeRate': 'Éxito entre cerradas',
+    'metrics.retention.repeatedTeams': 'Equipos repetidos (proxy de contexto)',
+    'metrics.retention.repeatedTeamsEmpty':
+      'Sin contextos de autor registrados; no se pueden derivar equipos repetidos.',
+    'metrics.retention.contexts': 'Contextos de autor distintos',
+    'metrics.retention.recurringContexts': 'Contextos recurrentes (2+ tareas)',
+    'metrics.retention.repeatRate': 'Proporción recurrente',
+    'metrics.retention.distinctReviewers':
+      'Tareas con contexto de revisor distinto',
+    'metrics.retention.hosts': 'Retención por host',
+    'metrics.retention.hostsEmpty':
+      'Aún no hay decisiones de gate etiquetadas por host.',
+    'metrics.retention.host': 'Host',
+    'metrics.retention.hostConfigured': 'Configurado',
+    'metrics.retention.hostDecisions': 'Decisiones de gate',
+    'metrics.retention.hostActiveDays': 'Días activos',
+    'metrics.retention.hostStatus': 'Estado',
+    'metrics.retention.hostReturning': 'recurrente',
+    'metrics.retention.hostSingleDay': 'un solo día',
+    'metrics.retention.hostNoActivity': 'sin actividad registrada',
+    'metrics.retention.hostConfiguredYes': 'sí',
+    'metrics.retention.hostConfiguredNo': 'no',
+    'metrics.retention.hostUntagged':
+      '{n} decisión(es) de gate sin host.',
+    'metrics.retention.hostTruncated':
+      'Escaneo de decisiones de gate truncado — la actividad puede ser parcial.',
+    'metrics.retention.hostRetentionRate': 'Hosts configurados recurrentes',
+    'metrics.retention.defaultCost': 'Coste por defecto medido',
+    'metrics.retention.defaultCostEmpty':
+      'Aún no hay estimación de tokens, tokens de sesión declarados ni bytes de contexto registrados.',
+    'metrics.retention.costPosture': 'Postura',
+    'metrics.retention.outcomeSnapshots': 'Estimación por instantánea de resultado',
+    'metrics.retention.outcomeSnapshotsOutcomes': 'Resultados terminales',
+    'metrics.retention.outcomeSnapshotsTotal': 'Tokens estimados (total)',
+    'metrics.retention.outcomeSnapshotsP50': 'Tokens estimados (p50)',
+    'metrics.retention.sessionTokensDeclared':
+      'Tokens de sesión declarados (total)',
+    'metrics.retention.sessionTokensEstimated':
+      'Tokens de sesión estimados (total)',
+    'metrics.retention.contextBytes':
+      'Bytes de contexto observados (log opt-in de OpenCode)',
+    'metrics.retention.limit.live-tasks-only':
+      'Solo el almacén vivo de tareas: los registros archivados se excluyen para mantener acotada la lectura de métricas.',
+    'metrics.retention.limit.requires-verification-and-review':
+      'Un resultado es ok solo si todas las comprobaciones registradas pasan y el veredicto de revisión es approve (medida canónica de cierre).',
+    'metrics.retention.limit.no-external-issues':
+      'Los issues son tareas registradas, no issues externos de GitHub; no se contacta ningún tracker.',
+    'metrics.retention.limit.free-text-contexts':
+      'Los contextos de autor y revisor son etiquetas de texto libre registradas por quien llama.',
+    'metrics.retention.limit.no-authenticated-identity':
+      'No se almacena identidad autenticada de equipo o cuenta, así que los contextos recurrentes son un proxy, no prueba de equipos distintos.',
+    'metrics.retention.limit.repeat-focus-is-proxy':
+      'Equipos repetidos mide la recurrencia de etiquetas de contexto entre tareas, no la retención de una organización.',
+    'metrics.retention.limit.gate-decisions-only':
+      'La actividad por host se lee solo de decisiones de gate con host etiquetado.',
+    'metrics.retention.limit.no-host-in-tasks':
+      'Tareas, sesiones y resultados no registran host, así que puede faltar actividad por host.',
+    'metrics.retention.limit.zero-not-unused':
+      'Cero actividad registrada significa ausencia de señal atribuida, no desuso probado del host.',
+    'metrics.retention.limit.no-observed-metering':
+      'No existe facturación LLM observada ni medición del host en local; ninguna cifra se etiqueta como real.',
+    'metrics.retention.limit.estimated-from-bytes':
+      'Las estimaciones por instantánea de resultado usan bytes utf8/4 de la última instantánea verificada del documento.',
+    'metrics.retention.limit.declared-self-reported':
+      'Los tokens de sesión son autoinformados por quien llama y se mantienen separados de las estimaciones.',
+    'metrics.retention.limit.no-external-telemetry':
+      'No se recoge ni envía telemetría externa.',
+    'metrics.retention.limit.no-automatic-upload':
+      'Nada se sube automáticamente; el informe permanece en el visor local.',
+    'metrics.retention.limit.derived-on-read':
+      'Derivado al leer del estado registrado; no es un almacén de auditoría autoritativo.',
+    'metrics.retention.limit.live-reference-state':
+      'Las cifras reflejan el almacén del proyecto en el momento de la lectura y excluyen estado que no está en disco.',
     'reports.title': 'Informes guardados',
     'reports.file': 'Archivo',
     'reports.status': 'Estado',

@@ -12,12 +12,15 @@ import { err } from './errors.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from './fsx.mjs';
-import { loadLimits } from './policy.mjs';
+import { loadLimits, terminalStates } from './policy.mjs';
 import { resolveInside, resolveOperationalForContext } from './paths.mjs';
 import { listVerifyCommands } from './verify-commands.mjs';
 import { validateVerifyRunArtifact } from './verify-runs.mjs';
 import { listTerminalTaskOutcomes } from './outcomes.mjs';
-import { skillOutcomeStats } from './worklog.mjs';
+import { closeProgressOutcome, skillOutcomeStats } from './worklog.mjs';
+import { listTasks } from './tasks.mjs';
+import { readGateDecisions } from './gate-decisions.mjs';
+import { getSession, sessionsDirAbs } from './sessions.mjs';
 
 // Nearest-rank percentile over a sorted numeric sample. Empty input is
 // null so absent data stays absent.
@@ -461,5 +464,390 @@ export function multiProjectOutcomeMetrics(entries, opts = {}) {
   return {
     projects,
     totals: summarizeOutcomes(pooled, mergeSkillStats(statsList)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Local retention signals (task dd8f1293).
+//
+// Internal, local-only surface built exclusively from state the project
+// already records (live tasks, task verification/review evidence, gate
+// decisions, outcomes and session token records). Nothing here writes,
+// spawns a process, contacts a network or uploads anything: it is pure
+// aggregation over recorded data. Every section carries an explicit
+// `status` ('ok' | 'empty') and machine-readable `limits` codes so an
+// absent signal is never read as a measured zero.
+//
+// Signal definitions:
+// - conversion (issues -> results): every live task is an issue/work item;
+//   a result is a task in CLOSE whose canonical close measure
+//   (closeProgressOutcome: every verification check passes AND the review
+//   verdict is approve) is 'ok'. conversionRate = ok / issues.
+// - repeatedTeams (proxy): distinct non-empty task authorContext labels
+//   that recur across >=2 tasks. There is no authenticated team or account
+//   identity in the store; context labels are free-text caller metadata.
+// - hosts: per-host activity read only from host-tagged `task gate`
+//   decisions (gate-decisions log, host token optional). Configured hosts
+//   come from config.hosts; a configured host with zero tagged decisions is
+//   "no recorded activity", never proven non-use.
+// - defaultCost: measured/default-cost proxies already on record: terminal
+//   outcome snapshot estimates (utf8-bytes/4), self-reported session token
+//   postures (declared/estimated kept apart) and observed context bytes
+//   from the opt-in OpenCode usage log when the metrics payload carries it.
+//   No observed host LLM billing exists locally, so no figure is labeled
+//   'real'.
+// ---------------------------------------------------------------------------
+
+const RETENTION_RETURNING_MIN_ACTIVE_DAYS = 2;
+const RETENTION_GATE_DECISIONS_TAIL = 1000;
+const RETENTION_MAX_SESSION_FILES = 500;
+
+function emptyRetentionBucket() {
+  return { prompt: 0, completion: 0, total: 0, events: 0 };
+}
+
+// Same closed token report shape as sessions.mjs/telemetry sessions:
+// exactly {prompt, completion, total}, integers >= 0 with total = sum.
+function isValidRetentionTokens(t) {
+  return t !== null && typeof t === 'object' && !Array.isArray(t)
+    && Object.keys(t).length === 3
+    && Number.isInteger(t.prompt) && t.prompt >= 0
+    && Number.isInteger(t.completion) && t.completion >= 0
+    && Number.isInteger(t.total) && t.total >= 0
+    && t.total === t.prompt + t.completion;
+}
+
+// Bounded session read for standalone calls (the API passes the already
+// computed sessionConsumption aggregate instead). Malformed records are
+// counted, never fatal; missing directory is an empty set.
+function readSessionRecordsForRetention(ctx) {
+  const dir = sessionsDirAbs(ctx);
+  const st = lstatOrNull(dir);
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) {
+    return { records: [], truncated: false, malformed: 0, readable: false };
+  }
+  let listing;
+  try {
+    listing = readDirBounded(dir, RETENTION_MAX_SESSION_FILES + 1);
+  } catch {
+    return { records: [], truncated: false, malformed: 0, readable: false };
+  }
+  const names = listing.entries
+    .filter((entry) => entry.isFile() && !entry.isSymbolicLink()
+      && entry.name.endsWith('.json'))
+    .map((entry) => entry.name)
+    .sort();
+  const records = [];
+  let malformed = 0;
+  for (const name of names.slice(0, RETENTION_MAX_SESSION_FILES)) {
+    const id = name.slice(0, -'.json'.length);
+    try {
+      records.push(getSession(ctx, id));
+    } catch {
+      malformed += 1;
+    }
+  }
+  return {
+    records,
+    truncated: listing.truncated === true
+      || names.length > RETENTION_MAX_SESSION_FILES,
+    malformed,
+    readable: true,
+  };
+}
+
+function summarizeRetentionSessionTokens(records, { truncated = false } = {}) {
+  const declared = emptyRetentionBucket();
+  const estimated = emptyRetentionBucket();
+  let unavailableEvents = 0;
+  for (const session of records) {
+    const events = Array.isArray(session?.events) ? session.events : [];
+    for (const ev of events) {
+      if (!isValidRetentionTokens(ev?.tokens)) {
+        unavailableEvents += 1;
+        continue;
+      }
+      const posture = ev.tokenPosture === undefined
+        || ev.tokenPosture === 'declared'
+        ? 'declared' : ev.tokenPosture === 'estimated' ? 'estimated' : null;
+      if (posture === null) {
+        unavailableEvents += 1;
+        continue;
+      }
+      const bucket = posture === 'declared' ? declared : estimated;
+      bucket.prompt += ev.tokens.prompt;
+      bucket.completion += ev.tokens.completion;
+      bucket.total += ev.tokens.total;
+      bucket.events += 1;
+    }
+  }
+  const posture = declared.events > 0 ? 'declared'
+    : estimated.events > 0 ? 'estimated' : 'unavailable';
+  return {
+    sessions: records.length,
+    posture,
+    tokens: {
+      prompt: declared.prompt, completion: declared.completion,
+      total: declared.total,
+    },
+    declaredEvents: declared.events,
+    estimatedTokens: {
+      prompt: estimated.prompt, completion: estimated.completion,
+      total: estimated.total,
+    },
+    estimatedEvents: estimated.events,
+    unavailableEvents,
+    sessionsTruncated: truncated,
+  };
+}
+
+function deriveConversionSignals(tasks) {
+  const terminal = new Set(terminalStates());
+  let results = 0;
+  let resultsFail = 0;
+  let inProgress = 0;
+  let abandoned = 0;
+  for (const task of tasks) {
+    if (task.state === 'CLOSE') {
+      // Canonical close measure shared with CLOSE paths: ok requires every
+      // recorded check to pass AND an approving review.
+      if (closeProgressOutcome(task).outcome === 'ok') results += 1;
+      else resultsFail += 1;
+    } else if (terminal.has(task.state)) {
+      abandoned += 1;
+    } else {
+      inProgress += 1;
+    }
+  }
+  const issues = tasks.length;
+  const closed = results + resultsFail;
+  return {
+    status: issues === 0 ? 'empty' : 'ok',
+    issues,
+    results,
+    resultsFail,
+    inProgress,
+    abandoned,
+    conversionRate: issues === 0 ? null : results / issues,
+    outcomeRate: closed === 0 ? null : results / closed,
+    coverage: { tasksConsidered: issues },
+    limits: [
+      'live-tasks-only', 'requires-verification-and-review',
+      'no-external-issues',
+    ],
+  };
+}
+
+function deriveRepeatedTeamSignals(tasks) {
+  const counts = new Map();
+  let withAuthorContext = 0;
+  let withDistinctReviewer = 0;
+  for (const task of tasks) {
+    const author = typeof task.authorContext === 'string'
+      ? task.authorContext.trim() : '';
+    if (author !== '') {
+      withAuthorContext += 1;
+      counts.set(author, (counts.get(author) ?? 0) + 1);
+    }
+    const reviewer = typeof task.review?.reviewerContext === 'string'
+      ? task.review.reviewerContext.trim() : '';
+    if (reviewer !== '' && reviewer !== author) withDistinctReviewer += 1;
+  }
+  const contexts = counts.size;
+  let recurring = 0;
+  for (const count of counts.values()) if (count >= 2) recurring += 1;
+  return {
+    status: contexts === 0 ? 'empty' : 'ok',
+    contexts,
+    recurringContexts: recurring,
+    repeatRate: contexts === 0 ? null : recurring / contexts,
+    tasks: tasks.length,
+    tasksWithDistinctReviewer: withDistinctReviewer,
+    coverage: { tasks: tasks.length, withAuthorContext },
+    limits: [
+      'free-text-contexts', 'no-authenticated-identity',
+      'repeat-focus-is-proxy',
+    ],
+  };
+}
+
+function deriveHostRetentionSignals(ctx) {
+  const configured = [...new Set(
+    (Array.isArray(ctx?.config?.hosts) ? ctx.config.hosts : [])
+      .filter((h) => typeof h === 'string' && h.trim() !== '')
+      .map((h) => h.trim()))].sort();
+  let read = null;
+  let readError = null;
+  try {
+    read = readGateDecisions(ctx, {
+      tail: RETENTION_GATE_DECISIONS_TAIL, archives: true,
+    });
+  } catch (e) {
+    readError = e?.code ?? 'INTERNAL';
+  }
+  const byHost = new Map();
+  let untagged = 0;
+  let decisionsRead = 0;
+  for (const entry of read?.entries ?? []) {
+    decisionsRead += 1;
+    const host = typeof entry.host === 'string' && entry.host.trim() !== ''
+      ? entry.host.trim() : null;
+    if (host === null) {
+      untagged += 1;
+      continue;
+    }
+    let row = byHost.get(host);
+    if (!row) {
+      row = { host, decisions: 0, days: new Set(), firstAt: null, lastAt: null };
+      byHost.set(host, row);
+    }
+    row.decisions += 1;
+    const at = typeof entry.at === 'string'
+      && Number.isFinite(Date.parse(entry.at)) ? entry.at : null;
+    if (at !== null) {
+      row.days.add(at.slice(0, 10));
+      if (row.firstAt === null || at < row.firstAt) row.firstAt = at;
+      if (row.lastAt === null || at > row.lastAt) row.lastAt = at;
+    }
+  }
+  const names = new Set([...configured, ...byHost.keys()]);
+  const recorded = [...names].map((host) => {
+    const row = byHost.get(host);
+    const activeDays = row ? row.days.size : 0;
+    return {
+      host,
+      configured: configured.includes(host),
+      decisions: row ? row.decisions : 0,
+      activeDays,
+      returning: activeDays >= RETENTION_RETURNING_MIN_ACTIVE_DAYS,
+      firstAt: row ? row.firstAt : null,
+      lastAt: row ? row.lastAt : null,
+    };
+  }).sort((a, b) => (b.activeDays - a.activeDays)
+    || (b.decisions - a.decisions)
+    || (a.host < b.host ? -1 : a.host > b.host ? 1 : 0));
+  const configuredReturning = recorded
+    .filter((row) => row.configured && row.returning).length;
+  const coverage = {
+    decisionsRead,
+    totalDecisions: read?.count ?? 0,
+    malformed: Array.isArray(read?.malformed) ? read.malformed.length : 0,
+    truncated: read?.truncated === true,
+    segments: Array.isArray(read?.segments) ? read.segments.length : 0,
+  };
+  if (readError !== null) coverage.error = readError;
+  return {
+    // status 'empty' means no host-tagged gate decision was recorded yet;
+    // configured hosts are still listed with zero rows (never proven
+    // non-use).
+    status: byHost.size === 0 ? 'empty' : 'ok',
+    configured,
+    recorded,
+    untaggedDecisions: untagged,
+    coverage,
+    thresholds: {
+      returningMinActiveDays: RETENTION_RETURNING_MIN_ACTIVE_DAYS,
+    },
+    retentionRate: configured.length === 0 ? null
+      : configuredReturning / configured.length,
+    limits: ['gate-decisions-only', 'no-host-in-tasks', 'zero-not-unused'],
+  };
+}
+
+function deriveDefaultCostSignal(ctx, opts) {
+  const outcomes = opts.outcomes ?? outcomeMetrics(ctx);
+  let sessionConsumption = opts.sessionConsumption;
+  if (sessionConsumption === undefined || sessionConsumption === null) {
+    const scanned = readSessionRecordsForRetention(ctx);
+    sessionConsumption = summarizeRetentionSessionTokens(scanned.records, {
+      truncated: scanned.truncated,
+    });
+  }
+  const estTok = outcomes?.estTok ?? { total: null, p50: null };
+  const estimatedOutcomesAvailable = typeof estTok.total === 'number'
+    || typeof estTok.p50 === 'number';
+  const declaredEvents = Number.isInteger(sessionConsumption?.declaredEvents)
+    ? sessionConsumption.declaredEvents : 0;
+  const estimatedEvents = Number.isInteger(sessionConsumption?.estimatedEvents)
+    ? sessionConsumption.estimatedEvents : 0;
+  const sessionAvailable = (sessionConsumption?.sessions ?? 0) > 0
+    && (declaredEvents > 0 || estimatedEvents > 0);
+  const opencodeContext = opts.surfaceUsage?.opencode?.context ?? null;
+  const requests = opencodeContext?.requests ?? 0;
+  const contextBytes = {
+    available: requests > 0,
+    requests: requests > 0 ? requests : 0,
+    bytesTotal: requests > 0 ? opencodeContext.bytesTotal ?? 0 : 0,
+    bytesMax: requests > 0 ? opencodeContext.bytesMax ?? 0 : 0,
+  };
+  const posture = declaredEvents > 0 ? 'declared'
+    : estimatedOutcomesAvailable || sessionAvailable
+      || contextBytes.available ? 'estimated' : 'unavailable';
+  const declaredTokens = sessionConsumption?.tokens
+    ?? { prompt: 0, completion: 0, total: 0 };
+  const estimatedTokens = sessionConsumption?.estimatedTokens
+    ?? { prompt: 0, completion: 0, total: 0 };
+  return {
+    status: estimatedOutcomesAvailable || sessionAvailable
+      || contextBytes.available ? 'ok' : 'empty',
+    posture,
+    estimator: 'utf8-bytes/4',
+    outcomeSnapshots: {
+      outcomes: outcomes?.count ?? 0,
+      estimatedTokensTotal: estTok.total ?? null,
+      estimatedTokensP50: estTok.p50 ?? null,
+      coverage: outcomes?.coverage ?? { full: 0, partial: 0, unavailable: 0 },
+    },
+    sessionTokens: {
+      sessions: sessionConsumption?.sessions ?? 0,
+      posture: sessionConsumption?.posture ?? 'unavailable',
+      declared: {
+        prompt: declaredTokens.prompt ?? 0,
+        completion: declaredTokens.completion ?? 0,
+        total: declaredTokens.total ?? 0,
+        events: declaredEvents,
+      },
+      estimated: {
+        prompt: estimatedTokens.prompt ?? 0,
+        completion: estimatedTokens.completion ?? 0,
+        total: estimatedTokens.total ?? 0,
+        events: estimatedEvents,
+      },
+      unavailableEvents: sessionConsumption?.unavailableEvents ?? 0,
+      truncated: sessionConsumption?.sessionsTruncated === true,
+    },
+    contextBytes,
+    limits: [
+      'no-observed-metering', 'estimated-from-bytes', 'declared-self-reported',
+    ],
+  };
+}
+
+// retentionSignals(ctx, { outcomes?, sessionConsumption?, surfaceUsage? }):
+// local retention dashboard payload. Callers that already derived the
+// metrics aggregates pass them in to avoid a second scan; omitted inputs
+// are derived here from the same recorded stores.
+export function retentionSignals(ctx, opts = {}) {
+  if (ctx === null || typeof ctx !== 'object' || Array.isArray(ctx)) {
+    throw err('INVALID_ARGS', 'ctx must be a resolved project context');
+  }
+  const { tasks } = listTasks(ctx);
+  return {
+    schemaVersion: 1,
+    privacy: {
+      localOnly: true,
+      externalTelemetry: false,
+      automaticUpload: false,
+      aggregateOnly: true,
+      recordedDataOnly: true,
+    },
+    conversion: deriveConversionSignals(tasks),
+    repeatedTeams: deriveRepeatedTeamSignals(tasks),
+    hosts: deriveHostRetentionSignals(ctx),
+    defaultCost: deriveDefaultCostSignal(ctx, opts),
+    limits: [
+      'no-external-telemetry', 'no-automatic-upload',
+      'derived-on-read', 'live-reference-state',
+    ],
   };
 }

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import {
-  api, type Metrics, type OutcomeMetrics, type SessionConsumption,
-  type SurfaceUsage, type SurfaceUsageSection, type VerifyRunMetrics,
+  api, type Metrics, type OutcomeMetrics, type RetentionSignals,
+  type SessionConsumption, type SurfaceUsage, type SurfaceUsageSection,
+  type VerifyRunMetrics,
 } from '@/lib/api';
 import { setLocale } from '@/lib/i18n';
 import { clearApiCache } from '@/lib/useApi';
@@ -756,5 +757,194 @@ describe('MetricsView verification runs (ed44afc3)', () => {
     render(<MetricsView />);
     await screen.findByText('Durations');
     expect(screen.queryByText('Verification runs')).toBeNull();
+  });
+});
+
+function retention(
+  overrides: Partial<RetentionSignals> = {},
+): RetentionSignals {
+  return {
+    schemaVersion: 1,
+    privacy: {
+      localOnly: true, externalTelemetry: false, automaticUpload: false,
+      aggregateOnly: true, recordedDataOnly: true,
+    },
+    conversion: {
+      status: 'ok', issues: 10, results: 4, resultsFail: 2, inProgress: 3,
+      abandoned: 1, conversionRate: 0.4, outcomeRate: 2 / 3,
+      coverage: { tasksConsidered: 10 }, limits: ['live-tasks-only'],
+    },
+    repeatedTeams: {
+      status: 'ok', contexts: 3, recurringContexts: 1, repeatRate: 1 / 3,
+      tasks: 10, tasksWithDistinctReviewer: 2,
+      coverage: { tasks: 10, withAuthorContext: 10 },
+      limits: ['free-text-contexts'],
+    },
+    hosts: {
+      status: 'ok', configured: ['opencode'],
+      recorded: [
+        {
+          host: 'opencode', configured: true, decisions: 4, activeDays: 2,
+          returning: true, firstAt: '2026-12-01T00:00:00.000Z',
+          lastAt: '2026-12-02T00:00:00.000Z',
+        },
+        {
+          host: 'claude', configured: true, decisions: 0, activeDays: 0,
+          returning: false, firstAt: null, lastAt: null,
+        },
+      ],
+      untaggedDecisions: 1,
+      coverage: {
+        decisionsRead: 5, totalDecisions: 5, malformed: 0,
+        truncated: false, segments: 1,
+      },
+      thresholds: { returningMinActiveDays: 2 },
+      retentionRate: 0.5,
+      limits: ['gate-decisions-only'],
+    },
+    defaultCost: {
+      status: 'ok', posture: 'declared', estimator: 'utf8-bytes/4',
+      outcomeSnapshots: {
+        outcomes: 7, estimatedTokensTotal: 8000, estimatedTokensP50: 500,
+        coverage: { full: 5, partial: 2, unavailable: 0 },
+      },
+      sessionTokens: {
+        sessions: 2, posture: 'declared',
+        declared: { prompt: 10, completion: 5, total: 15, events: 1 },
+        estimated: { prompt: 40, completion: 10, total: 50, events: 1 },
+        unavailableEvents: 0, truncated: false,
+      },
+      contextBytes: {
+        available: true, requests: 2, bytesTotal: 2048, bytesMax: 1024,
+      },
+      limits: ['no-observed-metering'],
+    },
+    limits: ['no-external-telemetry', 'no-automatic-upload'],
+    ...overrides,
+  };
+}
+
+describe('MetricsView local retention signals', () => {
+  beforeEach(() => {
+    clearApiCache();
+    setLocale('en', { persist: false });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearApiCache();
+  });
+
+  it('hides the panel when the payload carries no retentionSignals', async () => {
+    mockMetrics(BASE);
+    render(<MetricsView />);
+    await screen.findByText('Durations');
+    expect(screen.queryByText('Local retention signals')).toBeNull();
+  });
+
+  it('renders conversion, repeated teams, hosts and default cost', async () => {
+    mockMetrics({ ...BASE, retentionSignals: retention() });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Local retention signals'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Issues → results conversion')).toBeInTheDocument();
+    expect(screen.getByText('40.0%')).toBeInTheDocument();
+    expect(screen.getByText('66.7%')).toBeInTheDocument();
+    expect(screen.getByText('Repeated teams (context proxy)'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Retention by host')).toBeInTheDocument();
+    expect(screen.getByText('opencode')).toBeInTheDocument();
+    expect(screen.getByText('returning')).toBeInTheDocument();
+    expect(screen.getByText('no recorded activity')).toBeInTheDocument();
+    expect(screen.getByText('Measured default cost')).toBeInTheDocument();
+    expect(screen.getByText('8000')).toBeInTheDocument();
+    expect(screen.getByText('15')).toBeInTheDocument();
+    expect(screen.getByText('50')).toBeInTheDocument();
+    expect(screen.getByText('2048 B (max 1024 B)')).toBeInTheDocument();
+    expect(screen.getByText('1 gate decision(s) have no host token.'))
+      .toBeInTheDocument();
+    expect(screen.getByText('No external telemetry is collected or sent.'))
+      .toBeInTheDocument();
+  });
+
+  it('shows explicit empty states when a signal has no recorded data', async () => {
+    mockMetrics({
+      ...BASE,
+      retentionSignals: retention({
+        conversion: {
+          status: 'empty', issues: 0, results: 0, resultsFail: 0,
+          inProgress: 0, abandoned: 0, conversionRate: null,
+          outcomeRate: null, coverage: { tasksConsidered: 0 },
+          limits: ['live-tasks-only'],
+        },
+        repeatedTeams: {
+          status: 'empty', contexts: 0, recurringContexts: 0,
+          repeatRate: null, tasks: 0, tasksWithDistinctReviewer: 0,
+          coverage: { tasks: 0, withAuthorContext: 0 },
+          limits: ['free-text-contexts'],
+        },
+        hosts: {
+          status: 'empty', configured: ['opencode'], recorded: [],
+          untaggedDecisions: 0,
+          coverage: {
+            decisionsRead: 0, totalDecisions: 0, malformed: 0,
+            truncated: false, segments: 0,
+          },
+          thresholds: { returningMinActiveDays: 2 },
+          retentionRate: null, limits: ['gate-decisions-only'],
+        },
+        defaultCost: {
+          status: 'empty', posture: 'unavailable', estimator: 'utf8-bytes/4',
+          outcomeSnapshots: {
+            outcomes: 0, estimatedTokensTotal: null, estimatedTokensP50: null,
+            coverage: { full: 0, partial: 0, unavailable: 0 },
+          },
+          sessionTokens: {
+            sessions: 0, posture: 'unavailable',
+            declared: { prompt: 0, completion: 0, total: 0, events: 0 },
+            estimated: { prompt: 0, completion: 0, total: 0, events: 0 },
+            unavailableEvents: 0, truncated: false,
+          },
+          contextBytes: {
+            available: false, requests: 0, bytesTotal: 0, bytesMax: 0,
+          },
+          limits: ['no-observed-metering'],
+        },
+      }),
+    });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Local retention signals'))
+      .toBeInTheDocument();
+    expect(screen.getByText(
+      'No tasks recorded yet, so there is no conversion to derive.',
+    )).toBeInTheDocument();
+    expect(screen.getByText(
+      'No author contexts recorded; repeated teams cannot be derived.',
+    )).toBeInTheDocument();
+    expect(screen.getByText(
+      'No host-tagged gate decisions recorded yet.',
+    )).toBeInTheDocument();
+    expect(screen.getByText(
+      'No recorded token estimate, declared session tokens or context bytes yet.',
+    )).toBeInTheDocument();
+  });
+
+  it('localizes the panel in Spanish', async () => {
+    setLocale('es', { persist: false });
+    mockMetrics({ ...BASE, retentionSignals: retention() });
+    render(<MetricsView />);
+
+    expect(await screen.findByText('Señales locales de retención'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Conversión issues → resultados'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Equipos repetidos (proxy de contexto)'))
+      .toBeInTheDocument();
+    expect(screen.getByText('Retención por host')).toBeInTheDocument();
+    expect(screen.getByText('Coste por defecto medido')).toBeInTheDocument();
+    expect(screen.getByText('No se recoge ni envía telemetría externa.'))
+      .toBeInTheDocument();
   });
 });

@@ -40,6 +40,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Decisiones del owner (2027-01-01)](owner-decisions-2027-01-01.md) - pendientes del buzón `1d7c3ee8`: qué se implementó, qué se difirió y sus límites.
 - [Revisión de tareas `ABANDON` (2027-01-01)](abandon-archive-review-2027-01-01.md) - revisión caso a caso del archivo del checkout principal, en solo lectura.
 - [Verificación](verification.md) — evidencia operativa local registrada.
+- [Señales locales de retención](retention-signals.md) - señales del visor desde datos registrados, sin telemetría externa ni subida automática, con límites y estados vacíos (tarea dd8f1293).
 - [Ola de rendimiento de `context` (2027-01-01)](context-perf-wave.md) — perfilado, cambios y mediciones antes/después (tarea c358c131).
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
 - [Diseño: aceptación test-first con tests ocultos](hidden-tests-design.md) - patrón de aceptación con tests ocultos (G10): aplicabilidad, contrato por cláusulas, riesgos, fixture calibrado y medición determinista.

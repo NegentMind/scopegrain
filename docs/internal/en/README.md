@@ -41,6 +41,7 @@ moved here without deleting content and with links updated.
 - [Owner decisions (2027-01-01)](owner-decisions-2027-01-01.md) - `1d7c3ee8` inbox items: what was implemented, what was deferred and its limits.
 - [`ABANDON` task review (2027-01-01)](abandon-archive-review-2027-01-01.md) - read-only case-by-case review of the main checkout archive.
 - [Verification](verification.md) — recorded local operational evidence.
+- [Local retention signals](retention-signals.md) - viewer signals from recorded data, no external telemetry or automatic upload, with limits and empty states (task dd8f1293).
 - [`context` performance wave (2027-01-01)](context-perf-wave.md) — profiling, changes and before/after measurements (task c358c131).
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
 - [Design: test-first acceptance with hidden tests](hidden-tests-design.md) - hidden-test acceptance pattern (G10): applicability, clause contract, risks, calibrated fixture and deterministic measurement.
