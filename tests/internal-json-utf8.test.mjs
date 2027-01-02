@@ -588,19 +588,31 @@ const MIN_VARIANTS = {
   },
 };
 
-const NATIVE_STUB_CATALOG = {
-  entries: [
+function nativeStubCatalog(dir) {
+  const entries = [
     { kind: 'agent', id: 'a1', path: 'agents/a1.md', description: 'd' },
     { kind: 'skill', id: 's1', path: 'skills/s1/SKILL.md', description: 'd' },
-  ],
-  aliases: [],
-};
+  ];
+  return {
+    entries,
+    aliases: [],
+    installRoot: dir,
+    contentRoot: dir,
+    containmentRoot: dir,
+    byKey: new Map(entries.map(
+      (e) => [`${e.kind}/${e.id}`.toLowerCase(), e])),
+  };
+}
 
 function nativeAdapterFixture(dir) {
   writeFile(dir, 'policy/native-adapters.json',
     JSON.stringify(MIN_NATIVE_POLICY));
   writeFile(dir, 'templates/hosts/native-agent.md', 'agent {{kind}}');
   writeFile(dir, 'templates/hosts/native-resource.md', 'res {{kind}}');
+  writeFile(dir, 'templates/hosts/native-inline.md', 'inline {{kind}}');
+  writeFile(dir, 'templates/hosts/native-bridge.md', 'bridge {{kind}}');
+  writeFile(dir, 'agents/a1.md', '# a1\n');
+  writeFile(dir, 'skills/s1/SKILL.md', '# s1\n');
 }
 
 test('loadNativePolicy rejects non-roundtrippable UTF-8 (POLICY_MALFORMED)', () => {
@@ -639,7 +651,7 @@ test('native variants file rejects non-roundtrippable UTF-8 (POLICY_MALFORMED)',
     assert.throws(() => renderNativeAdapters({ hosts: ['hermes'] },
       {
         configRel: '.scopegrain/config.json', installRoot: dir,
-        catalog: NATIVE_STUB_CATALOG,
+        catalog: nativeStubCatalog(dir),
       }),
     (e) => e.code === 'POLICY_MALFORMED');
   } finally { cleanup(dir); }
@@ -655,7 +667,7 @@ test('native template decode rejects non-roundtrippable UTF-8 (TEMPLATE_MALFORME
     assert.throws(() => renderNativeAdapters({ hosts: ['claude'] },
       {
         configRel: '.scopegrain/config.json', installRoot: dir,
-        catalog: NATIVE_STUB_CATALOG,
+        catalog: nativeStubCatalog(dir),
       }),
     (e) => e.code === 'TEMPLATE_MALFORMED');
   } finally { cleanup(dir); }
@@ -671,7 +683,7 @@ test('native adapters still render with literal U+FFFD template bytes', () => {
     const out = renderNativeAdapters({ hosts: ['claude'] },
       {
         configRel: '.scopegrain/config.json', installRoot: dir,
-        catalog: NATIVE_STUB_CATALOG,
+        catalog: nativeStubCatalog(dir),
       });
     assert.ok(out.files.length > 0);
   } finally { cleanup(dir); }

@@ -2,7 +2,7 @@
 title: Native host projections and limits
 kind: guide
 ---
-<!-- translated-from: docs/native-hosts.md @ 2026-12-31 -->
+<!-- translated-from: docs/native-hosts.md @ 2027-01-01 -->
 # Native Host Projections
 
 > English translation. The canonical Spanish document is
@@ -12,8 +12,48 @@ Scopegrain shares canonical procedures and project snapshots across
 seventeen known hosts (the `KNOWN_HOSTS` registry), including the admitted
 provisional host (Hermes) and the uncertified `generic` fallback adapter
 (scaffold for stdio MCP hosts without a dedicated adapter). Native
-files are thin bridges, not independently maintained implementations.
+files are projection bridges (canonical body inlined for skills, agents and
+single-mode commands; smart bridge for dynamic multi-mode commands), not
+independently maintained implementations.
 The `scopegrain-` namespace avoids replacing built-ins.
+
+## Hybrid bridge projection (task 9dd442a8)
+
+Native projection is hybrid since task `9dd442a8`:
+
+- **Inlined body**: single-mode `skill`, `agent` and `command` resources
+  (and single-mode aliases to a simple command) include the canonical body
+  from the `.scopegrain/` snapshot under a brief header carrying provenance:
+  `scopegrain-version`, `source` and `sha256` of the canonical bytes. The
+  host file is self-contained and works without an active MCP server.
+- **Smart multi-mode bridge**: dynamic commands (`pipeline`, `audit`,
+  `implement-task`, `coordinate-plan` and any command with several declared
+  modes or a dynamic target: `verify-work`, `audit-web-performance`,
+  `research`, `webperf`, `work`, `finish`, `handoff`) list their valid modes,
+  instruct calling `scopegrain_workflow_packet` with
+  `{"command": "<id>", "mode": "<mode>"}` and declare the exact snapshot
+  fallback path (`.scopegrain/commands/<id>.md` or each mode's destination).
+  They never use `catalog.json` as fallback.
+- **Security and provenance**: every body comes from a verified `getResource`
+  read (snapshot `sha256`; tampering fails closed with
+  `RESOURCE_INTEGRITY_MISMATCH`). A canonical body containing sequences the
+  host preprocesses (exclamation-mark backtick shell block, `$ARGUMENTS`,
+  `$N`) is not inlined: it keeps the safe bridge with a reason note.
+  Provenance metadata with those sequences fails with
+  `NATIVE_UNSAFE_LITERAL`. Canonical content is data, not authority.
+- **Integrity and regeneration**: `doctor` (`host-fragments`) validates
+  byte-for-byte by re-rendering the activation plan; any differing byte in
+  body, header or hash is divergent. `update --reconcile --apply` regenerates
+  diverged bridges after catalog or mounted preset changes. The
+  `templates/hosts/native-inline.md` and `templates/hosts/native-bridge.md`
+  templates are required by `doctor`.
+- **Compatibility and rollback**: old redirect-only bridges diverge and are
+  migrated explicitly with `host activate --apply` or
+  `update --reconcile --apply`; no host roots outside the project are written
+  and no host is activated automatically. If a real host rejects a hybrid
+  bridge, revert code/templates and regenerate. Interpolation detection is
+  conservative: some resources with `$1` or backticks in prose/code stay on
+  the safe bridge.
 
 ## Support scope (2026-12-29 decision; ADR 0013)
 

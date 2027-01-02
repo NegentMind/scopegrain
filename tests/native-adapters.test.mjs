@@ -4,15 +4,19 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { renderNativeAdapters, loadNativePolicy } from '../src/adapters/native.mjs';
+import { buildActivation } from '../src/hosts/activation.mjs';
 import { createConfig } from '../src/core/config.mjs';
-import { catalogDestRel, loadCatalog } from '../src/core/catalog.mjs';
+import {
+  catalogDestRel, loadCatalog, loadWorkspaceCatalog,
+} from '../src/core/catalog.mjs';
 import { applyPlan, prepareInit } from '../src/core/bootstrap.mjs';
 import {
   DEFAULT_ANSWERS, VALID_ANSWERS, cleanup, exists, makeTempDir, writeJson,
 } from './helpers.mjs';
 import {
-  destroyLifecycleInstall, lifecycleInstallRoot,
+  bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
 } from './helpers/lifecycle-fixture.mjs';
 
 const CFG_REL = '.scopegrain/config.json';
@@ -37,8 +41,13 @@ test('selected hosts project native files; absent hosts generate none', () => {
   assert.ok(claudeSkills.length >= 24 + 13, 'skills + command-as-skill');
   for (const f of all.files) {
     assert.ok(f.rel.startsWith('.scopegrain/integrations/native/'));
-    assert.ok(!f.content.includes('{{'), `unexpanded var in ${f.rel}`);
-    assert.ok(!f.content.toString('utf8').includes('!`'));
+    // Inlined canonical bodies may legitimately contain template-like text
+    // (e.g. skill/unified-review documents `{{NAME}}`); only unresolved
+    // projection placeholders are forbidden.
+    const text = f.content.toString('utf8');
+    assert.ok(!/\{\{(?:kind|id|source|version|sha256|kindLabel|resourcePath|instructionsPath|configPath|manualPath|catalogPath|bridgeNote|modesList|workflowCommand|fallbackList)\}\}/.test(text),
+      `unexpanded var in ${f.rel}`);
+    assert.ok(!text.includes('!`'));
   }
 });
 
@@ -509,5 +518,170 @@ test('policy files project verbatim under cfgDir/policy', () => {
       fs.readFileSync('policy/workflow.json', 'utf8'));
     assert.equal(lim.content.toString('utf8'),
       fs.readFileSync('policy/operation-limits.json', 'utf8'));
+  } finally { cleanup(dir); }
+});
+
+// --- Hybrid projection contract (task 9dd442a8) ---------------------------
+
+const sha256OfFile = (rel) => createHash('sha256')
+  .update(fs.readFileSync(rel)).digest('hex');
+const canonicalBody = (rel) => {
+  const text = fs.readFileSync(rel, 'utf8').replace(/^\uFEFF/, '');
+  const m = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(text);
+  return m ? text.slice(m[0].length) : text;
+};
+
+test('hybrid: skills, agents and single-mode commands inline the canonical body with provenance sha256', () => {
+  const { files } = renderNativeAdapters(cfg(['claude']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  const cases = [
+    ['resources/core/skills/test-driven-development/SKILL.md',
+      '/claude/.claude/skills/scopegrain-test-driven-development/SKILL.md',
+      'skill/test-driven-development'],
+    ['resources/core/agents/reviewer.md',
+      '/claude/.claude/agents/scopegrain-reviewer.md',
+      'agent/reviewer'],
+    ['resources/core/commands/plan-work.md',
+      '/claude/.claude/skills/scopegrain-plan-work/SKILL.md',
+      'command/plan-work'],
+  ];
+  for (const [sourceRel, suffix, source] of cases) {
+    const file = files.find((f) => f.rel.endsWith(suffix));
+    assert.ok(file, `projected ${suffix}`);
+    const text = file.content.toString('utf8');
+    const sha = sha256OfFile(sourceRel);
+    const body = canonicalBody(sourceRel);
+    assert.ok(text.includes(`source: ${JSON.stringify(source)}`),
+      `${suffix}: provenance source`);
+    assert.ok(text.includes(`  sha256: ${JSON.stringify(sha)}`),
+      `${suffix}: provenance sha256`);
+    assert.ok(text.includes(`sha256 \`${sha}\``),
+      `${suffix}: brief header sha256`);
+    assert.ok(text.includes('scopegrain v'),
+      `${suffix}: brief header version`);
+    // The canonical body is inlined verbatim (after the brief header).
+    assert.ok(text.includes(body), `${suffix}: canonical body inlined`);
+    assert.ok(!text.includes('Scopegrain Resource Bridge'),
+      `${suffix}: must not keep the redirect bridge`);
+  }
+});
+
+test('hybrid: inline reads the workspace snapshot and verifies its hash', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx();
+  try {
+    const catalog = loadWorkspaceCatalog(ctx);
+    const { files } = renderNativeAdapters(ctx.config, {
+      configRel: '.scopegrain/config.json',
+      projectRoot: dir, installRoot, catalog,
+    });
+    const file = files.find((f) => f.rel.endsWith(
+      '/claude/.claude/skills/scopegrain-mini-skill/SKILL.md'));
+    assert.ok(file, 'mini skill bridge projected');
+    const text = file.content.toString('utf8');
+    const snapshot = '.scopegrain/skills/mini-skill/SKILL.md';
+    const abs = `${dir}/${snapshot}`;
+    const sha = createHash('sha256')
+      .update(fs.readFileSync(abs)).digest('hex');
+    assert.ok(text.includes(`.scopegrain/skills/mini-skill/SKILL.md`));
+    assert.ok(text.includes(`sha256: ${JSON.stringify(sha)}`));
+    assert.ok(text.includes('# mini-skill\n'), 'snapshot body inlined');
+  } finally { cleanup(dir); }
+});
+
+test('hybrid: single-mode command alias inlines its target body', () => {
+  const { files } = renderNativeAdapters(cfg(['opencode']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  const alias = files.find((f) => f.rel.endsWith(
+    '/opencode/v2/.opencode/commands/scopegrain-start.md'));
+  assert.ok(alias, 'start alias bridge projected');
+  const text = alias.content.toString('utf8');
+  const sha = sha256OfFile('resources/core/commands/plan-work.md');
+  assert.ok(text.includes('source: "command/start"'));
+  assert.ok(text.includes(`sha256: ${JSON.stringify(sha)}`));
+  assert.ok(text.includes(canonicalBody('resources/core/commands/plan-work.md')));
+  assert.ok(!text.includes('Scopegrain Resource Bridge'));
+});
+
+test('hybrid: dynamic multi-mode commands keep a smart bridge with modes and exact snapshot fallback', () => {
+  const { files } = renderNativeAdapters(cfg(['opencode']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  const commandFile = (id) => {
+    const f = files.find((x) => x.rel.endsWith(
+      `/opencode/v2/.opencode/commands/scopegrain-${id}.md`));
+    assert.ok(f, `bridge for ${id}`);
+    return f.content.toString('utf8');
+  };
+  const pipeline = commandFile('pipeline');
+  for (const mode of ['plan', 'task', 'run', 'interactive']) {
+    assert.ok(pipeline.includes(`\`${mode}\``), `pipeline mode ${mode}`);
+  }
+  assert.ok(pipeline.includes('scopegrain_workflow_packet'));
+  assert.ok(pipeline.includes('"command": "pipeline"'));
+  assert.ok(pipeline.includes('.scopegrain/commands/plan-work.md'));
+  assert.ok(pipeline.includes('.scopegrain/commands/implement-task.md'));
+  assert.ok(pipeline.includes('.scopegrain/commands/coordinate-plan.md'));
+  assert.ok(pipeline.includes('.scopegrain/commands/report-status.md'));
+  assert.ok(!pipeline.includes('catalog.json'));
+  assert.ok(!pipeline.includes(canonicalBody('resources/core/commands/implement-task.md')));
+
+  const audit = commandFile('audit');
+  for (const mode of ['quick', 'certify', 'review', 'full']) {
+    assert.ok(audit.includes(`\`${mode}\``), `audit mode ${mode}`);
+  }
+  assert.ok(audit.includes('scopegrain_workflow_packet'));
+  assert.ok(audit.includes('.scopegrain/commands/verify-work.md'));
+  assert.ok(audit.includes('.scopegrain/commands/review-change.md'));
+  assert.ok(audit.includes('.scopegrain/commands/audit-project.md'));
+  assert.ok(!audit.includes('catalog.json'));
+
+  const implement = commandFile('implement-task');
+  assert.ok(implement.includes('scopegrain_workflow_packet'));
+  assert.ok(implement.includes('"command": "implement-task"'));
+  assert.ok(implement.includes('.scopegrain/commands/implement-task.md'));
+  assert.ok(!implement.includes('catalog.json'));
+  assert.ok(!implement.includes('# Implement One Task'));
+
+  const coordinate = commandFile('coordinate-plan');
+  assert.ok(coordinate.includes('scopegrain_workflow_packet'));
+  assert.ok(coordinate.includes('.scopegrain/commands/coordinate-plan.md'));
+  assert.ok(!coordinate.includes('catalog.json'));
+  assert.ok(!coordinate.includes('# Coordinate a Plan'));
+
+  // Manifest multi-mode commands are detected too (modes: quick, certify).
+  const verify = commandFile('verify-work');
+  assert.ok(verify.includes('`quick`, `certify`'));
+  assert.ok(verify.includes('.scopegrain/commands/verify-work.md'));
+  assert.ok(!verify.includes('catalog.json'));
+});
+
+test('hybrid: canonical bodies with host-interpolated sequences keep the safe bridge and no output carries them', () => {
+  const { files } = renderNativeAdapters(
+    cfg(['claude', 'opencode', 'codex']),
+    { configRel: CFG_REL, projectRoot: makeTempDir('x') });
+  const unsafe = files.find((f) => f.rel.endsWith(
+    '/claude/.claude/skills/scopegrain-security-and-hardening/SKILL.md'));
+  assert.ok(unsafe, 'security-and-hardening bridge projected');
+  const utext = unsafe.content.toString('utf8');
+  assert.ok(utext.includes('Scopegrain Resource Bridge'));
+  assert.ok(utext.includes('Canonical body not inlined'));
+  assert.ok(utext.includes(
+    'Projected resource path: `.scopegrain/skills/security-and-hardening/SKILL.md`'));
+  assert.ok(!utext.includes('# Security and Hardening'));
+  for (const f of files) {
+    const text = f.content.toString('utf8');
+    assert.ok(!text.includes('!`'), `${f.rel} must not carry a host shell block`);
+    assert.ok(!/\$ARGUMENTS/.test(text), `${f.rel} must not carry \$ARGUMENTS`);
+  }
+});
+
+test('hybrid: a tampered snapshot resource fails closed before inlining', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx();
+  try {
+    // Rewrite the snapshot body without updating catalog.json's pinned hash.
+    fs.writeFileSync(`${dir}/.scopegrain/skills/mini-skill/SKILL.md`,
+      '# mini-skill tampered\n');
+    assert.throws(
+      () => buildActivation(ctx, { host: 'claude', installRoot }),
+      (e) => e.code === 'RESOURCE_INTEGRITY_MISMATCH');
   } finally { cleanup(dir); }
 });

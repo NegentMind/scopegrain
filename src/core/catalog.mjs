@@ -316,13 +316,32 @@ function catalogTier(value, label, defaultTier = 'core') {
 /**
  * @param {{installRoot?: string, manifestRel?: string,
  *   verifyResources?: boolean, snapshot?: boolean,
- *   containmentRoot?: string, bundles?: string[]}} [options]
+ *   containmentRoot?: string, bundles?: string[],
+ *   virtualFiles?: Map<string, Buffer|string>}} [options]
  */
 export function loadCatalog({
   installRoot = INSTALL_ROOT, manifestRel, verifyResources,
   snapshot = false, containmentRoot, bundles: requestedBundles,
+  virtualFiles: virtualInput,
 } = {}) {
   const opts = { verifyResources };
+  // Prospective catalog (update --reconcile plans against files the incoming
+  // plan is about to write): an in-memory rel -> bytes overlay read instead
+  // of disk for the manifest and for entries present in it. Never persisted
+  // and never bypasses structural/hash validation.
+  const virtualFiles = virtualInput instanceof Map ? virtualInput : null;
+  const virtualBytes = (vrel) => {
+    if (virtualFiles === null) return null;
+    const key = toCanonicalRelative(vrel, `virtual resource ${vrel}`);
+    const hit = virtualFiles.get(key);
+    if (hit === undefined) return null;
+    const buf = Buffer.isBuffer(hit) ? hit : Buffer.from(String(hit));
+    if (buf.length > loadLimits().maxDocumentBytes) {
+      throw err('CATALOG_INVALID_FILE',
+        'catalog resource exceeds document limit');
+    }
+    return buf;
+  };
   let rel = manifestRel ?? MANIFEST_REL;
   if (!manifestRel) {
     const st = lstatOrNull(path.join(installRoot, MANIFEST_REL));
@@ -338,8 +357,10 @@ export function loadCatalog({
   const verifiedDirs = new Set();
   let manifest;
   try {
+    const manifestBytes = virtualFiles !== null
+      ? virtualBytes(rel) : null;
     manifest = JSON.parse(decodeUtf8Strict(
-      limitedDoc(manifestAbs, 'catalog manifest',
+      manifestBytes ?? limitedDoc(manifestAbs, 'catalog manifest',
         { memo: memoContent }), 'CATALOG_MALFORMED', rel));
   } catch (e) {
     if (e && e.code === 'CATALOG_MISSING_FILE') {
@@ -510,8 +531,9 @@ export function loadCatalog({
       }
     }
     if (verify) {
-      const bytes = readEntryContent(contentRoot, entryRel, root,
-        { memo: memoContent, verifiedDirs });
+      const bytes = virtualBytes(entryRel)
+        ?? readEntryContent(contentRoot, entryRel, root,
+          { memo: memoContent, verifiedDirs });
       if (isSnapshot && manifest.schemaVersion === 2) {
         const digest = crypto.createHash('sha256').update(bytes).digest('hex');
         if (digest !== e.sha256.toLowerCase()) {
@@ -643,8 +665,9 @@ export function loadCatalog({
   if (verify) for (const e of entries) {
     if (e.kind !== 'profile') continue;
     const profile = validateProfile(
-      e.id, readEntryContent(contentRoot, e.path, root,
-        { memo: memoContent, verifiedDirs }));
+      e.id, virtualBytes(e.path)
+        ?? readEntryContent(contentRoot, e.path, root,
+          { memo: memoContent, verifiedDirs }));
     for (const lk of Object.keys(PROFILE_DEP_KIND)) {
       if (!Array.isArray(profile[lk])) continue;
       for (const dep of profile[lk]) {
@@ -743,6 +766,7 @@ export function loadCatalog({
     snapshot: isSnapshot, snapshotVersion: isSnapshot ? version : null,
     contentRoot, containmentRoot: root, integrity, manifestRel: rel,
     version: manifest.version ?? null,
+    ...(virtualFiles !== null ? { virtualFiles } : {}),
   };
 }
 
@@ -787,11 +811,25 @@ export function getResource(kind, id, opts = {}) {
     ?? null;
   // Snapshot delivery stays a fresh read + re-hash every call (stat-preserving
   // tamper fails closed); installation content is memoized per process.
-  const content = readEntryContent(catalog.contentRoot ?? catalog.installRoot,
-    ov?.overridePath ?? e.path, catalog.containmentRoot, {
-      memo: catalog.snapshot !== true,
-      verifiedDirs: opts.verifiedDirs instanceof Set ? opts.verifiedDirs : null,
-    });
+  // A prospective catalog (update --reconcile planning against the incoming
+  // plan bytes) may supply virtualFiles keyed by snapshot-relative path; an
+  // explicit local override still wins and is read from disk.
+  const virtual = ov === null && catalog.virtualFiles instanceof Map
+    ? catalog.virtualFiles.get(e.path)
+    : undefined;
+  const virtualBuf = virtual === undefined ? null
+    : Buffer.isBuffer(virtual) ? virtual : Buffer.from(String(virtual));
+  const content = ov !== null
+    ? readEntryContent(catalog.contentRoot ?? catalog.installRoot,
+      ov.overridePath, catalog.containmentRoot, {
+        memo: catalog.snapshot !== true,
+        verifiedDirs: opts.verifiedDirs instanceof Set ? opts.verifiedDirs : null,
+      })
+    : virtualBuf ?? readEntryContent(catalog.contentRoot ?? catalog.installRoot,
+      e.path, catalog.containmentRoot, {
+        memo: catalog.snapshot !== true,
+        verifiedDirs: opts.verifiedDirs instanceof Set ? opts.verifiedDirs : null,
+      });
   // Snapshot bytes are always re-verified before being handed out.
   const expectedSha = ov ? ov.sha256 : e.sha256;
   if (catalog.snapshot && expectedSha) {
@@ -1318,7 +1356,15 @@ function persistFingerprint(ctx, doc) {
 // `selection` map they return is empty. A caller that resolves presets
 // (catalog select) asks for the full verified pass instead of mistaking
 // "not scanned" for "nothing declared".
-export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelection = false } = {}) {
+/**
+ * @param {any} ctx
+ * @param {{verifyResources?: boolean, requireSelection?: boolean,
+ *   virtualFiles?: Map<string, Buffer|string>}} [options]
+ * @returns {any}
+ */
+export function loadWorkspaceCatalog(ctx, {
+  verifyResources = true, requireSelection = false, virtualFiles,
+} = {}) {
   const configDir = ctx.configDir === '.'
     ? ctx.projectRoot
     : resolveInside(ctx.projectRoot, ctx.configDir, 'config directory');
@@ -1327,9 +1373,13 @@ export function loadWorkspaceCatalog(ctx, { verifyResources = true, requireSelec
       installRoot: configDir, manifestRel: 'catalog.json',
       verifyResources: verify,
       snapshot: true, containmentRoot: ctx.projectRoot,
+      ...(virtualFiles !== undefined ? { virtualFiles } : {}),
     }), configDir, ctx.projectRoot, verify),
     configDir, ctx.projectRoot),
     configDir, ctx.projectRoot);
+  // A prospective catalog (in-memory plan bytes) is never cached or
+  // fingerprint-bound to disk state: every call verifies the overlay bytes.
+  if (virtualFiles !== undefined) return load(verifyResources);
   if (!verifyResources) return load(false);
   const manifestAbs = path.join(configDir, 'catalog.json');
   const mountedAbs = path.join(configDir, 'mounted-catalog.json');

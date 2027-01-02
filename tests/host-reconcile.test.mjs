@@ -6,6 +6,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { applyUpdate, prepareUpdate } from '../src/core/lifecycle.mjs';
 import { runDoctor } from '../src/core/doctor.mjs';
 import {
@@ -13,7 +14,7 @@ import {
 } from '../src/hosts/activation.mjs';
 import { renderNativeAdapters } from '../src/hosts/native.mjs';
 import {
-  cleanup, DEFAULT_ANSWERS, exists, readJson, writeFile,
+  cleanup, DEFAULT_ANSWERS, exists, makeTempDir, readJson, writeFile,
 } from './helpers.mjs';
 import {
   bootstrappedMiniCtx, destroyLifecycleInstall, lifecycleInstallRoot,
@@ -234,4 +235,57 @@ test('doctor host-merge-targets: pending, stale and diverged literals', () => {
     assert.equal(check.ok, false);
     assert.equal(check.severity, 'warning');
   } finally { cleanup(dir); }
+});
+
+test('update --reconcile regenerates inline bridges after a canonical body change (9dd442a8)', () => {
+  const { dir, ctx } = hostFixture();
+  const patched = makeTempDir('patched-install');
+  try {
+    applyActivation(ctx, { host: 'claude', installRoot: miniInstall() });
+    const target = '.claude/skills/scopegrain-mini-skill/SKILL.md';
+    const targetAbs = path.join(dir, ...target.split('/'));
+    const oldText = fs.readFileSync(targetAbs, 'utf8');
+    // A new installation carries a different canonical body for the skill.
+    fs.cpSync(miniInstall(), patched, { recursive: true });
+    const newBody = '# mini-skill v2\n';
+    fs.writeFileSync(
+      path.join(patched, 'resources', 'skills', 'mini-skill', 'SKILL.md'),
+      newBody);
+    const newSha = createHash('sha256').update(newBody).digest('hex');
+
+    const preview = prepareUpdate(ctx,
+      { reconcile: true, installRoot: patched });
+    const previewEntry = preview.hostBridges.files.find(
+      (f) => f.rel === target);
+    assert.equal(previewEntry.action, 'conflict');
+    assert.equal(previewEntry.reconcile, true);
+    // The snapshot and the bridge both carry the incoming body: the
+    // prospective catalog renders against the plan bytes, not the old
+    // on-disk snapshot.
+    const snapEntry = preview.files.find(
+      (f) => f.rel === '.scopegrain/skills/mini-skill/SKILL.md');
+    assert.equal(snapEntry.action, 'conflict');
+    assert.equal(snapEntry.reconcile, true);
+
+    const res = applyUpdate(ctx,
+      { reconcile: true, installRoot: patched });
+    assert.ok(res.hostBridges.reconciled.some((r) => r.path === target));
+    assert.ok(res.reconciled.some(
+      (r) => r.path === '.scopegrain/skills/mini-skill/SKILL.md'));
+    const newText = fs.readFileSync(targetAbs, 'utf8');
+    assert.notEqual(newText, oldText);
+    assert.ok(newText.includes(newBody.trim()));
+    assert.ok(newText.includes(`sha256: "${newSha}"`));
+
+    const after = prepareUpdate(ctx,
+      { reconcile: true, installRoot: patched });
+    assert.equal(after.hostBridges.files.find(
+      (f) => f.rel === target).action, 'noop');
+    const check = runDoctor(ctx, { installRoot: patched })
+      .checks.find((c) => c.name === 'host-fragments');
+    assert.ok(check && check.ok, check?.detail);
+  } finally {
+    cleanup(dir);
+    cleanup(patched);
+  }
 });

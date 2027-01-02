@@ -231,6 +231,8 @@ const POLICY_FILES = [
 const REQUIRED_TEMPLATES = [
   'hosts/native-resource.md',
   'hosts/native-agent.md',
+  'hosts/native-inline.md',
+  'hosts/native-bridge.md',
   'entrypoint.md',
   'project-instructions.md',
   'agent-manual.md',

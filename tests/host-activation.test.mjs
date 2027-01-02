@@ -13,7 +13,9 @@ import {
   prepareActivation as prepareActivationImpl,
   applyActivation as applyActivationImpl,
 } from '../src/hosts/activation.mjs';
+import { createHash } from 'node:crypto';
 import { KNOWN_HOSTS, createConfig } from '../src/core/config.mjs';
+import { runDoctor } from '../src/core/doctor.mjs';
 import { hostManifest as hostManifestImpl } from '../src/hosts/host-manifest.mjs';
 import { renderNativeAdapters as renderNativeAdaptersImpl } from '../src/hosts/native.mjs';
 import { renderAdapters } from '../src/hosts/render.mjs';
@@ -613,5 +615,32 @@ test('activation on a preset-bounded workspace applies the subset and declares p
     assert.ok(applied.applied > 0, 'the mounted subset still activates');
     assert.deepEqual(applied.readOnlyOmitted, declared);
     assert.ok(applied.warnings.some((w) => /installation policy/.test(w)));
+  } finally { cleanup(dir); }
+});
+
+test('hybrid activation writes inlined bodies and doctor host-fragments detects a single-byte tamper (9dd442a8)', () => {
+  const { dir, ctx, installRoot } = bootstrappedMiniCtx();
+  try {
+    const applied = applyActivation(ctx, { host: 'claude' });
+    assert.ok(applied.applied > 0);
+    const bridgeRel = '.claude/skills/scopegrain-mini-skill/SKILL.md';
+    const abs = path.join(dir, ...bridgeRel.split('/'));
+    const text = fs.readFileSync(abs, 'utf8');
+    const snapshotAbs = path.join(
+      dir, '.scopegrain', 'skills', 'mini-skill', 'SKILL.md');
+    const sha = createHash('sha256')
+      .update(fs.readFileSync(snapshotAbs)).digest('hex');
+    assert.ok(text.includes('# mini-skill'));
+    assert.ok(text.includes('Inlined canonical body'));
+    assert.ok(text.includes(`sha256: "${sha}"`));
+    const clean = runDoctor(ctx, { installRoot });
+    const cleanCheck = clean.checks.find((c) => c.name === 'host-fragments');
+    assert.ok(cleanCheck && cleanCheck.ok, cleanCheck?.detail);
+    // Tamper one byte of the inlined canonical body.
+    fs.writeFileSync(abs, text.replace('# mini-skill', '# mini-skilL'));
+    const report = runDoctor(ctx, { installRoot });
+    const check = report.checks.find((c) => c.name === 'host-fragments');
+    assert.ok(check && !check.ok, 'divergent inline body must fail');
+    assert.ok(check.detail.includes(bridgeRel));
   } finally { cleanup(dir); }
 });

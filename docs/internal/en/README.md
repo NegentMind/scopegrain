@@ -18,8 +18,10 @@ moved here without deleting content and with links updated.
 - [Selective captures](captures.md) — typed store of capture notes.
 - [Creation with proven ownership](record-ownership.md) — ownership semantics and creation seam.
 - [Signed journal checkpoint](records-integrity-design.md) — records-integrity design.
-- [Declarative distribution](distribution.md) — multi-source catalog, bundles, extensions and presets.
-- [Resource provenance and attestation](provenance.md) — per-ID attestation register.
+- [Declarative distribution](distribution.md) - multi-source catalog, bundles, extensions and presets.
+- [Hybrid native-bridge projection spec](hybrid-projection-spec.md) - body inlining with provenance, multi-mode bridge and doctor validation (2027-01-01).
+- [Hybrid native-bridge projection design](hybrid-projection-design.md) - surfaces, templates, phases, risks and rollback.
+- [Resource provenance and attestation](provenance.md) - per-ID attestation register.
 - [Versioning policy](versioning.md) — what is versioned and where each version lives.
 - [Legacy components and migration](component-migration.md) — per-component destination of inherited material.
 - [Migration and known limitations](migration.md) — repository provenance and what was migrated.

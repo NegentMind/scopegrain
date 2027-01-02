@@ -4,6 +4,7 @@
 // target path. Everything here is a reviewable proposal â€” destination
 // metadata never becomes a write outside the project workspace.
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { err } from '../core/errors.mjs';
 import { decodeUtf8Strict, lstatOrNull, readFileLimited }
   from '../core/fsx.mjs';
@@ -34,6 +35,20 @@ import {
 const POLICY_REL = 'policy/native-adapters.json';
 const TPL_RESOURCE = 'templates/hosts/native-resource.md';
 const TPL_AGENT = 'templates/hosts/native-agent.md';
+// Hybrid projection (task 9dd442a8): single-mode resources inline their
+// canonical snapshot body under a brief provenance header; dynamic
+// multi-mode commands keep a smart bridge that lists modes and the exact
+// snapshot fallback path.
+const TPL_INLINE = 'templates/hosts/native-inline.md';
+const TPL_BRIDGE = 'templates/hosts/native-bridge.md';
+// Canonical commands whose body branches by invocation/arguments even
+// though the catalog declares one default mode token (the `## Modes`
+// tables in the canonical files). Manifest multi-mode commands
+// (`modes.length > 1`) are detected dynamically too.
+const DYNAMIC_COMMAND_IDS = new Set(['implement-task', 'coordinate-plan']);
+const isDynamicCommandEntry = (e) => e !== null && e !== undefined
+  && (DYNAMIC_COMMAND_IDS.has(String(e.id).toLowerCase())
+    || (Array.isArray(e.modes) && e.modes.length > 1));
 
 // Provenance stamp for generated host artifacts (spec-kit upstream C1):
 // every projected file identifies the generator + version so a stale or
@@ -539,6 +554,17 @@ function frontmatterDescription(text) {
   return undefined;
 }
 
+// Canonical body for inline projection: the exact bytes after the leading
+// YAML frontmatter fence (or the whole document when the resource carries no
+// frontmatter). The BOM and the frontmatter are the only bytes removed; the
+// rest is inlined verbatim.
+const FRONTMATTER_FULL = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+function resourceInlineBody(text) {
+  const stripped = stripBom(text);
+  const m = FRONTMATTER_FULL.exec(stripped);
+  return m ? stripped.slice(m[0].length) : stripped;
+}
+
 // The resource file's own frontmatter description â€” the canonical
 // text the manifest must mirror â€” or the manifest text when the file
 // carries no description scalar (or cannot be read through the
@@ -912,18 +938,37 @@ export function renderNativeAdapters(config, {
 
   const tplResource = readTemplate(installRoot, TPL_RESOURCE);
   const tplAgent = readTemplate(installRoot, TPL_AGENT);
+  const tplText = (b) =>
+    decodeUtf8Strict(b, 'TEMPLATE_MALFORMED', 'native template');
+  // All four projection templates are decoded eagerly: a corrupt or missing
+  // template fails closed before any file is emitted, exactly like the
+  // original bridge templates (doctor also requires every one of them).
+  const tplResourceText = tplText(tplResource);
+  const tplAgentText = tplText(tplAgent);
+  const tplInlineText = tplText(readTemplate(installRoot, TPL_INLINE));
+  const tplBridgeText = tplText(readTemplate(installRoot, TPL_BRIDGE));
   const version = harnessVersion(installRoot);
   const provComment = `# generated-by: scopegrain v${version}\n`;
-  const provFm = (kind, id) =>
+  // Provenance stamp: generator + version + canonical source + sha256 of
+  // the canonical resource bytes. sha256 is present for every projected
+  // skill/command/agent (the inlined source bytes it was rendered from).
+  const provFm = (kind, id, sha256) =>
     'metadata:\n  generated-by: "scopegrain"\n'
     + `  scopegrain-version: ${JSON.stringify(version)}\n`
-    + `  source: ${JSON.stringify(`${kind}/${id}`)}\n`;
+    + `  source: ${JSON.stringify(`${kind}/${id}`)}\n`
+    + (sha256 === undefined ? '' : `  sha256: ${JSON.stringify(sha256)}\n`);
   // Body-carried form of the same provenance stamp, for hosts whose
   // loader rejects the `metadata` frontmatter key (Devin subagents:
-  // CFG005, tasks 383/538). Same three facts, no frontmatter key.
-  const provBodyComment = (kind, id) =>
+  // CFG005, tasks 383/538). Same facts, no frontmatter key; the sha256
+  // moves to a second comment line so the established first-line marker
+  // stays byte-identical for host-parity detection.
+  const provBodyComment = (kind, id, sha256) =>
     `<!-- generated-by: scopegrain v${version}; `
-    + `source: ${JSON.stringify(`${kind}/${id}`)} -->\n\n`;
+    + `source: ${JSON.stringify(`${kind}/${id}`)} -->\n`
+    + (sha256 === undefined
+      ? ''
+      : `<!-- scopegrain-source-sha256: ${JSON.stringify(sha256)} -->\n`)
+    + '\n';
   const files = [];
   const seenDest = new Set();
   const entries = [];
@@ -964,41 +1009,118 @@ export function renderNativeAdapters(config, {
   const eccDerived = catalog.entries.filter(
     (e) => e.bundle === ECC_BUNDLE_ID || eccPackId.test(e.bundle ?? ''));
 
-  // Canonical file descriptions are resolved once per entry and reused
-  // across hosts and variants; only kinds that carry frontmatter
-  // (skills, commands) read the resource file â€” everything else keeps
-  // the manifest text. One verifiedDirs set covers this render operation
-  // (P-02b): shared directory prefixes are lstat'ed once per render while
-  // each resource leaf is still re-checked on every read.
+  // Canonical resource bytes are resolved once per entry and reused across
+  // hosts and variants (description, sha256, inline body). Hybrid projection
+  // inlines the body, so skills, commands and agents are all read through the
+  // catalog's own containment/integrity checks; a snapshot tamper fails
+  // closed (RESOURCE_INTEGRITY_MISMATCH) instead of inlining unverified
+  // bytes. One verifiedDirs set covers this render operation (P-02b).
   const verifiedDirs = new Set();
-  const descCache = new Map();
+  const contentCache = new Map();
+  const canonicalContentFor = (e) => {
+    const key = `${e.kind}/${e.id}`.toLowerCase();
+    if (contentCache.has(key)) return contentCache.get(key);
+    const res = getResource(e.kind, e.id, { catalog, verifiedDirs });
+    const bytes = Buffer.isBuffer(res.content)
+      ? res.content : Buffer.from(res.content);
+    const text = decodeUtf8Strict(bytes, 'CATALOG_MALFORMED',
+      `catalog resource ${e.kind}/${e.id}`);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const fm = frontmatterDescription(text);
+    if (fm !== undefined && fm !== e.description) {
+      throw err('CATALOG_DESCRIPTION_MISMATCH',
+        `${e.kind}/${e.id} manifest description differs from the canonical `
+        + `frontmatter description in ${e.path}; align the manifest `
+        + `description to the file text (frontmatter is the source)`);
+    }
+    const record = {
+      sha256,
+      description: fm === undefined ? e.description : fm,
+      body: resourceInlineBody(text),
+      // Host-interpolated sequences are never inlined: a canonical body
+      // carrying them keeps the safe bridge instead (same invariant as
+      // assertSafeLiteral for templates/policy).
+      unsafe: UNSAFE_LITERAL.test(resourceInlineBody(text)),
+    };
+    contentCache.set(key, record);
+    return record;
+  };
   const descFor = (e) => {
     if (e.kind !== 'skill' && e.kind !== 'command') return e.description;
-    const key = `${e.kind}/${e.id}`.toLowerCase();
-    if (!descCache.has(key)) {
-      descCache.set(key, canonicalDescription(catalog, e, verifiedDirs));
-    }
-    return descCache.get(key);
+    return canonicalContentFor(e).description;
   };
 
-  // Description-equality gate (task 258): skill/command bridges re-check
-  // lazily through descFor, but agents are emitted from the manifest
-  // text and prompts are not emitted here at all, so validate every
-  // frontmatter-bearing kind up front. Flat kinds (rule, reference,
-  // mcp, profile) carry no frontmatter description â€” the manifest is
-  // their only text and there is nothing to differ from.
+  // Description-equality gate (task 258): validate every frontmatter-bearing
+  // kind up front; the same read populates the inline content cache so host
+  // emission never reopens the resource. Flat kinds (rule, reference, mcp,
+  // profile) carry no frontmatter description â€” the manifest is their only
+  // text and there is nothing to differ from.
   for (const e of catalog.entries) {
-    if (e.kind === 'skill' || e.kind === 'command') {
-      // Reuse descFor so the gate read populates descCache and later host
-      // emission for the same entry reuses the description instead of
-      // reading the resource file a second time.
-      descFor(e);
+    if (e.kind === 'skill' || e.kind === 'command' || e.kind === 'agent') {
+      canonicalContentFor(e);
       continue;
     }
-    if (e.kind === 'agent' || e.kind === 'prompt') {
+    if (e.kind === 'prompt') {
       canonicalDescription(catalog, e, verifiedDirs);
     }
   }
+
+  // --- Hybrid projection helpers -----------------------------------------
+  // Every generated body carries the same three-fact provenance header
+  // (source + scopegrain version + sha256), rendered from the templates so
+  // model instructions never live in executable code.
+  const styleVars = (kindLabel, kind, id, sourceRef, destRel, sha256) => {
+    const v = {
+      ...vars(kind, id, destRel),
+      source: sourceRef,
+      version,
+      sha256: sha256 ?? '',
+      kindLabel,
+    };
+    for (const [k, val] of Object.entries(v)) assertSafeLiteral(val, k);
+    return v;
+  };
+  const inlineBody = (kindLabel, kind, id, sourceRef, destRel, record) =>
+    renderTemplate(tplInlineText,
+      styleVars(kindLabel, kind, id, sourceRef, destRel, record.sha256))
+    + record.body;
+  const inlineAgentBody = (kindLabel, kind, id, sourceRef, destRel, record) =>
+    renderTemplate(tplAgentText,
+      styleVars(kindLabel, kind, id, sourceRef, destRel, record.sha256))
+    + record.body;
+  const UNSAFE_BRIDGE_NOTE = 'Canonical body not inlined: it contains a '
+    + 'host-interpolated sequence (shell block, argument placeholder or '
+    + 'positional placeholder); use the resource packet/loader or read the '
+    + 'snapshot file directly.';
+  const genericBridgeBody = (kindLabel, kind, id, destRel, bridgeNote = '') =>
+    renderTemplate(tplResourceText, {
+      ...vars(kind, id, destRel),
+      kindLabel,
+      bridgeNote: assertSafeLiteral(bridgeNote, 'bridgeNote'),
+    });
+  const smartBridgeBody = (kindLabel, id, destRel,
+    { workflowCommand, modes, fallbacks }) => {
+    const uniqueModes = [...new Set(modes)];
+    for (const m of uniqueModes) assertSafeLiteral(m, 'mode');
+    const modesList = uniqueModes.map((m) => `\`${m}\``).join(', ');
+    const byPath = new Map();
+    for (const f of fallbacks) {
+      if (!byPath.has(f.path)) byPath.set(f.path, []);
+      byPath.get(f.path).push(f.mode);
+    }
+    const fallbackList = [...byPath.entries()].map(([p, ms]) =>
+      `- ${ms.map((m) => `\`${m}\``).join(', ')} -> \`${cfgPrefix}${p}\``)
+      .join('\n');
+    const v = {
+      ...vars('command', id, destRel),
+      kindLabel,
+      workflowCommand: assertSafeLiteral(workflowCommand, 'workflowCommand'),
+      modesList,
+      fallbackList,
+    };
+    for (const [k, val] of Object.entries(v)) assertSafeLiteral(val, k);
+    return renderTemplate(tplBridgeText, v);
+  };
 
   for (const host of config.hosts) {
     // Minimal-profile hosts (task 590): declare the profile, every absent
@@ -1127,46 +1249,68 @@ export function renderNativeAdapters(config, {
           activationMode: 'apply',
         });
       };
-      const tplText = (b) =>
-        decodeUtf8Strict(b, 'TEMPLATE_MALFORMED', 'native template');
       for (const e of catalog.entries) {
       const canon = effectiveDest(e);
-      const v = vars(e.kind, e.id, canon);
       const name = nativeName(policy, e.id);
       if (e.kind === 'skill') {
-        const body = renderTemplate(tplText(tplResource), v);
+        const rec = canonicalContentFor(e);
+        const body = rec.unsafe
+          ? genericBridgeBody('skill', 'skill', e.id, canon, UNSAFE_BRIDGE_NOTE)
+          : inlineBody('skill', 'skill', e.id, `skill/${e.id}`, canon, rec);
         emitV('skill', e.id,
           `${hp.skillRoot}/${name}/SKILL.md`,
           frontmatter([['name', name], ['description', descFor(e)]],
-            provFm('skill', e.id)) + body);
+            provFm('skill', e.id, rec.sha256)) + body);
       } else if (e.kind === 'command') {
-        const body = renderTemplate(tplText(tplResource), v);
+        const rec = canonicalContentFor(e);
+        const modes = Array.isArray(e.modes) && e.modes.length > 0
+          ? e.modes : ['default'];
+        let body;
+        if (isDynamicCommandEntry(e)) {
+          body = smartBridgeBody('command', e.id, canon, {
+            workflowCommand: e.id,
+            modes,
+            fallbacks: modes.map((mode) => ({ mode, path: canon })),
+          });
+        } else if (rec.unsafe) {
+          body = genericBridgeBody('command', 'command', e.id, canon,
+            UNSAFE_BRIDGE_NOTE);
+        } else {
+          body = inlineBody('command', 'command', e.id,
+            `command/${e.id}`, canon, rec);
+        }
         if (hp.commandFormat === 'skill') {
           // Host command frontmatter is INSIDE the YAML fence.
           emitV('command', e.id,
             `${hp.skillRoot}/${name}/SKILL.md`,
             frontmatter([['name', name], ['description', descFor(e)]],
-              (hp.commandFrontmatter || '') + provFm('command', e.id)) + body);
+              (hp.commandFrontmatter || '')
+              + provFm('command', e.id, rec.sha256)) + body);
         } else if (hp.commandFormat === 'toml') {
           // Gemini CLI custom command (.gemini/commands/<name>.toml):
-          // `prompt` is required, `description` optional. The bridge body
-          // becomes the prompt text; JSON.stringify is TOML-basic-string
-          // compatible (same escaping as codex developer_instructions).
+          // `prompt` is required, `description` optional. The body becomes
+          // the prompt text; JSON.stringify is TOML-basic-string compatible
+          // (same escaping as codex developer_instructions).
           emitV('command', e.id,
             `${hp.commandRoot}/${name}.toml`,
             `${provComment}# source: ${JSON.stringify(`command/${e.id}`)}\n`
+              + `# sha256: ${JSON.stringify(rec.sha256)}\n`
               + `description = ${JSON.stringify(descFor(e))}\n`
               + `prompt = ${JSON.stringify(body)}\n`);
         } else {
           emitV('command', e.id,
             `${hp.commandRoot}/${name}.md`,
             frontmatter([['description', descFor(e)]],
-              (hp.commandFrontmatter || '') + provFm('command', e.id)) + body);
+              (hp.commandFrontmatter || '')
+              + provFm('command', e.id, rec.sha256)) + body);
         }
       } else if (e.kind === 'agent' && va.emitAgents !== false
         && hp.agentRoot !== undefined) {
         const extras = agentFm + (readOnly.has(e.id) ? roFm : '');
-        const body = renderTemplate(tplText(tplAgent), v);
+        const rec = canonicalContentFor(e);
+        const body = rec.unsafe
+          ? genericBridgeBody('agent', 'agent', e.id, canon, UNSAFE_BRIDGE_NOTE)
+          : inlineAgentBody('agent', 'agent', e.id, `agent/${e.id}`, canon, rec);
         if (hp.agentFormat === 'toml-with-declarations') {
           const toml = [
             `name = ${JSON.stringify(name)}`,
@@ -1178,6 +1322,7 @@ export function renderNativeAdapters(config, {
           emitV('agent', e.id,
             `${hp.agentRoot}/${name}.toml`,
             `${provComment}# source: ${JSON.stringify(`agent/${e.id}`)}\n`
+              + `# sha256: ${JSON.stringify(rec.sha256)}\n`
               + toml);
         } else {
           // OpenCode markdown agents emit the role's resolved project
@@ -1208,17 +1353,26 @@ export function renderNativeAdapters(config, {
           emitV('agent', e.id,
             `${hp.agentRoot}/${name}.md`,
             frontmatter(pairs,
-              extras + (bodyProvenanceAgent ? '' : provFm('agent', e.id)))
-            + (bodyProvenanceAgent ? provBodyComment('agent', e.id) : '')
+              extras
+              + (bodyProvenanceAgent ? '' : provFm('agent', e.id, rec.sha256)))
+            + (bodyProvenanceAgent
+              ? provBodyComment('agent', e.id, rec.sha256) : '')
             + body);
         }
       }
       }
       // Alias bridges: one per command alias id so requested IDs resolve
-      // through the snapshot (not a static default body).
+      // through the snapshot (not a static default body). A single-mode
+      // alias to a single-mode command inlines the target body; a
+      // multi-mode alias (or one routing to a dynamic command) keeps the
+      // smart bridge listing its modes and exact snapshot fallback paths.
       const aliasById = new Map();
+      const aliasRows = new Map();
       for (const a of catalog.aliases.filter((x) => x.kind === 'command')) {
         const key = a.id.toLowerCase();
+        const list = aliasRows.get(key) ?? [];
+        list.push(a);
+        aliasRows.set(key, list);
         if (!aliasById.has(key) || a.default === true) {
           aliasById.set(key, a);
         }
@@ -1226,15 +1380,48 @@ export function renderNativeAdapters(config, {
       const aliasIds = [...aliasById.values()];
       for (const a of aliasIds) {
         const an = nativeName(policy, a.id);
+        const rows = aliasRows.get(a.id.toLowerCase()) ?? [a];
         const targetEntry = catalog.byKey.get(
           `command/${a.target}`.toLowerCase());
-        const av = vars('command', a.id,
-          targetEntry ? effectiveDest(targetEntry) : `catalog.json`);
-        const body = renderTemplate(tplText(tplResource), av);
+        const destRel = targetEntry
+          ? effectiveDest(targetEntry)
+          : `commands/${a.target}.md`;
+        const targetRec = targetEntry
+          ? canonicalContentFor(targetEntry) : null;
+        const dynamicAlias = rows.length > 1 || rows.some((r) => {
+          const te = catalog.byKey.get(`command/${r.target}`.toLowerCase());
+          return te !== undefined && isDynamicCommandEntry(te);
+        });
+        let body;
+        if (dynamicAlias) {
+          const fallbacks = rows.map((r) => {
+            const te = catalog.byKey.get(`command/${r.target}`.toLowerCase());
+            return {
+              mode: r.mode,
+              path: te ? effectiveDest(te) : `commands/${r.target}.md`,
+            };
+          });
+          body = smartBridgeBody('command alias', a.id, destRel, {
+            workflowCommand: a.id,
+            modes: rows.map((r) => r.mode),
+            fallbacks,
+          });
+        } else if (targetRec === null) {
+          body = genericBridgeBody('command alias', 'command', a.id, destRel);
+        } else if (targetRec.unsafe) {
+          body = genericBridgeBody('command alias', 'command', a.id, destRel,
+            UNSAFE_BRIDGE_NOTE);
+        } else {
+          body = inlineBody('command alias', 'command', a.id,
+            `command/${a.id}`, destRel, targetRec);
+        }
+        const sha = targetRec?.sha256;
         if (hp.commandFormat === 'toml') {
           emitV('command-alias', a.id,
             `${hp.commandRoot}/${an}.toml`,
             `${provComment}# source: ${JSON.stringify(`command/${a.id}`)}\n`
+              + (sha === undefined
+                ? '' : `# sha256: ${JSON.stringify(sha)}\n`)
               + `description = ${JSON.stringify(
                   `Compatibility alias: ${a.id}`)}\n`
               + `prompt = ${JSON.stringify(body)}\n`);
@@ -1246,7 +1433,8 @@ export function renderNativeAdapters(config, {
             : `${hp.commandRoot}/${an}.md`,
           frontmatter([['name', an],
             ['description', `Compatibility alias: ${a.id}`]],
-            (hp.commandFrontmatter || '') + provFm('command', a.id)) + body);
+            (hp.commandFrontmatter || '')
+            + provFm('command', a.id, sha)) + body);
       }
     }
     // Codex: ONE declaration fragment outside the agent dir â€” it must not
@@ -1311,7 +1499,8 @@ export function renderNativeAdapters(config, {
         files.push({
           rel: promptRel,
           content: frontmatter([['description', descFor(e)]],
-            provFm('prompt', e.id)) + renderTemplate(promptTpl, pv),
+            provFm('prompt', e.id))
+            + renderTemplate(promptTpl, { ...pv, bridgeNote: '' }),
         });
         entries.push({
           host, kind: 'prompt', id: e.id,
