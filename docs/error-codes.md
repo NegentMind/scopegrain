@@ -12,7 +12,7 @@
 
 ## Inventario de códigos vivos
 
-Extraído de los literales `err('CODE', ...)` de `src/`: **345 códigos distintos** en **2898 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
+Extraído de los literales `err('CODE', ...)` de `src/`: **345 códigos distintos** en **2916 sitios**. Un código listado aquí está vivo en el código; si un código deja de emitirse, el test de paridad `tests/cli-mcp-wave-errors.test.mjs` obliga a regenerar este documento.
 
 | Familia | n | Significado | Códigos |
 |---|---|---|---|

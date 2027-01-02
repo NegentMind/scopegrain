@@ -237,7 +237,8 @@ and simply stop being silent.
   document-reading `dist` verbs (`run`, `stack`, `compose`, `validate`,
   `bundle-validate`, `extension-register`, `bundle-install`,
   `preset-register`), `artifact add`, `session record`, `savepoint save`,
-  `helper install` and the `eval replay` fixture.
+  `helper install`, the `eval replay` fixture and the `eval record`/`eval promote`
+  documents.
 - `--baseline` on `eval replay`.
 - `--evidence` on `task transition`.
 - `--answers` on `init`, measured against the target `--project`

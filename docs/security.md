@@ -238,7 +238,8 @@ típico: funcionan igual y simplemente dejan de ser silenciosos.
   verbos `dist` que leen documento (`run`, `stack`, `compose`, `validate`,
   `bundle-validate`, `extension-register`, `bundle-install`,
   `preset-register`), `artifact add`, `session record`, `savepoint save`,
-  `helper install` y el fixture de `eval replay`.
+  `helper install`, el fixture de `eval replay` y los documentos de
+  `eval record`/`eval promote`.
 - `--baseline` en `eval replay`.
 - `--evidence` en `task transition`.
 - `--answers` en `init`, medido contra el directorio destino de

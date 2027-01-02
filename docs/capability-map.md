@@ -19,7 +19,7 @@ con cada ejecución).
 <!-- GENERATED:entry-surface-rows -->
 | Superficie | Inventario | Acceso |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 208 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
+| CLI `bin/scopegrain.mjs` | 213 subcomandos registrados en 50 familias del dispatcher, imports perezosos por comando | Humano y agente |
 | MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio por defecto; mcp --http loopback opt-in) |
 | API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
 | Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |

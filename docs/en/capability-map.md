@@ -24,7 +24,7 @@ changes with every run).
 <!-- GENERATED:entry-surface-rows -->
 | Surface | Inventory | Access |
 |---|---|---|
-| CLI `bin/scopegrain.mjs` | 208 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
+| CLI `bin/scopegrain.mjs` | 213 registered subcommands across 50 dispatcher families, lazy per-command imports | Human and agent |
 | MCP `src/mcp/server.mjs` | 79 `scopegrain_*` tools: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 30 writers (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio by default; opt-in loopback mcp --http) |
 | Local API `src/api/server.mjs` | 46 routes `/api/*` served over GET | Loopback-only; read-only by default — 4 endpoints admit PUT only with the `--allow-write`, `--allow-config-write`, `--allow-data-write` or `--allow-global-config-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 18 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |

@@ -1788,7 +1788,80 @@ mejoras, `same` en otro caso. Todo es determinista y de solo
 lectura — el juez LLM estocastico sigue externo en `eval/llm-judge`.
 Ejemplo canonico: `eval/replay-example.json`.
 
-### rule * — ciclo de vida de reglas del overlay local
+### eval * - registro local y gates de promocion auditables
+
+```text
+scopegrain eval record --project PATH --input FILE [--config REL] [--apply]
+scopegrain eval activate CANDIDATE --project PATH --evidence-ref REF [--config REL] [--apply]
+scopegrain eval promote --project PATH --input FILE [--config REL] [--apply]
+scopegrain eval rollback --project PATH --evidence-ref REF [--config REL] [--apply]
+scopegrain eval registry --project PATH [--config REL]
+```
+
+`record`/`promote`/`activate`/`rollback` previsualizan por defecto y solo
+escriben con `--apply`; `registry` es de solo lectura. Todo el estado vive
+bajo `<paths.state>/eval/` (`candidates/<sha256>.json`, `active.json`,
+`audit.jsonl`) y es inerte: no se ejecutan evaluadores, no hay red ni
+spawn, y no se promociona configuracion a ningun runtime - el puntero
+activo es estado local que el llamador consume explicitamente.
+
+`record` acepta un documento cerrado
+`{schemaVersion:1, config, traceRefs:[..], evidenceRefs:[..]}`. `config` se
+canonicaliza como JSON con claves ordenadas (<= 1 MiB); las referencias se
+recortan, ordenan y deduplican (1..100 refs, <= 4096 caracteres cada una;
+vacio o solo espacios falla). El `id` es el SHA-256 hexadecimal del
+artefacto canonico `{config, traceRefs, evidenceRefs}` y direcciona el
+candidato inmutable: re-aplicar el mismo contenido es idempotente
+(`alreadyRecorded:true`) y un archivo manipulado o una colision falla
+cerrado con `EVAL_MALFORMED`.
+
+`activate CANDIDATE --evidence-ref REF` fija el primer baseline activo
+(unico; si ya existe uno activo falla con `INVALID_STATE`, use
+`eval promote`) y registra la entrada `initial_activation` con su
+referencia de evidencia.
+
+`promote` acepta un documento cerrado
+`{schemaVersion:1, candidateId, baselineId, seeds:[u64..],
+measurements:{evaluator:"recorded-v1", scores:{<candidateId>:{<seed>:score}},
+health:{<candidateId>:bool}}, policy:{minSamples, minMeanDelta, minWinRate},
+evidenceRef}`. `seeds` son semillas pareadas explicitas, enteros seguros no
+negativos, unicas y <= 10000; por cada semilla se exige score del candidato
+y del baseline en ese orden (`scores` admite hasta 20000 entradas, finitas
+en [0,1]); `health` exige exactamente una asercion booleana indexada por
+candidato y debe corresponder al candidato promocionado. La politica se
+valida (`minSamples` > 0, `minMeanDelta` finito, `minWinRate` en [0,1]) y el
+calculo es determinista: `candidateMean`, `baselineMean`, `meanDelta` y
+`winRate` (solo cuentan victorias estrictas
+`candidateScore > baselineScore`; un empate no es victoria). Todos los
+umbrales deben pasar: muestra insuficiente, delta medio bajo o win rate
+bajo producen `passed:false` con `failures[]` descriptivos (no error). El
+baseline debe ser el candidato activo y distinto del candidato. Con
+`--apply`: una comparacion fallida persiste la evaluacion como
+`promotion_rejected` sin mover el activo; una comparacion aprobada con la
+asercion sana promueve (`promoted`, actualiza `active.json`); una
+comparacion aprobada con la asercion no sana no cambia el activo y registra
+`promotion_rolled_back` (`healthCheckStatus:"unhealthy"`, `failures` con
+"post-promotion health check returned false"). La evidencia de salud se
+guarda como snapshot `{schemaVersion:1, evaluator:"recorded-v1",
+candidateId, assertedHealthy, sha256}` con el SHA-256 del snapshot canonico
+sin el campo `sha256`.
+
+`rollback --evidence-ref REF` restaura el candidato activo antes del ultimo
+cambio de activacion (la activacion inicial no tiene candidato previo y
+falla con `INVALID_STATE`) y audita la transicion `rollback` con el
+`candidateId` restaurado, `priorCandidateId` y la referencia de evidencia;
+un segundo rollback revierte el primero.
+
+`registry` devuelve `{store, active, candidates, audit, summary}` tras
+verificar cada registro de candidato y la cadena de hash del audit
+(`prevHash`/`hash` por entrada; genesis de 64 ceros): cualquier byte
+manipulado, entrada de audit malformada o puntero activo que no coincida
+con el historial falla con `EVAL_MALFORMED`; la contencion del lock usa
+`EVAL_LOCKED`. Los documentos de entrada se leen con el lector CLI acotado
+(1 MiB; `--input` fuera del proyecto emite `INPUT_OUTSIDE_PROJECT`). Ejemplo
+canonico: `eval/promotion-example.json`.
+
+### rule * - ciclo de vida de reglas del overlay local
 
 ```text
 scopegrain rule list --project PATH

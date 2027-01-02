@@ -79,6 +79,7 @@ src/core/digests.mjs      Canonical JSON and static projections
 src/core/methodology-data.mjs Pure classification and scenario references
 src/core/formal-bindings.mjs Independent reads and relationship digests
 src/core/outcomes.mjs     Outcome evidence + terminal-task telemetry derived from journal/history
+src/core/eval-promotion.mjs Local content-addressed eval candidate registry, paired-seed promotion gates, rollback with evidence and verified audit (inert, no runtimes)
 src/core/metrics.mjs      Pure aggregate over terminal outcomes (coverage, reworks, duration, tokens)
 src/core/methodology.mjs  ACT/ACCEPT gates and shared effective actions
 src/core/sessions.mjs     Registered operations, CAS, budget, resume and mutable owned store
