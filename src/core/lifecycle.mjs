@@ -560,12 +560,35 @@ function reconcilable(f, roots, configPath) {
 // score rewrites — a tie or zero evidence is reported as
 // diverged-but-not-reconcilable for `host activate --surface` or manual
 // review.
-function hostBridgePlan(ctx, options) {
+function hostBridgePlan(ctx, options, generated) {
   let declared = {};
   try {
     declared = loadNativeVariants(
       { installRoot: options.installRoot }).hosts ?? {};
   } catch { /* variants file unusable: hosts emit no variants */ }
+  // Hybrid bridges inline canonical bodies, so after an update they must be
+  // rendered against the snapshot the incoming plan is about to write, not
+  // against the pre-update snapshot still on disk (otherwise the refresh
+  // leaves every affected bridge immediately divergent from the new catalog).
+  // Build the prospective workspace catalog from the plan's config-dir files;
+  // mounted/local/override layers still come from the live workspace.
+  const cfgDir = configDirOf(ctx.configPath);
+  const prefix = cfgDir === '.' ? '' : `${cfgDir}/`;
+  const virtualFiles = new Map();
+  for (const f of generated?.files ?? []) {
+    if (prefix !== '' && !f.rel.startsWith(prefix)) continue;
+    const key = prefix === '' ? f.rel : f.rel.slice(prefix.length);
+    virtualFiles.set(key, Buffer.isBuffer(f.content)
+      ? f.content : Buffer.from(String(f.content)));
+  }
+  let prospectiveCatalog = null;
+  let prospectiveError = null;
+  try {
+    prospectiveCatalog = loadWorkspaceCatalog(
+      { ...ctx, configDir: cfgDir }, { virtualFiles });
+  } catch (e) {
+    prospectiveError = e;
+  }
   // rel -> [{plan, buf}]: every (host, surface) unit that generates the
   // destination, in emission order.
   const rels = new Map();
@@ -577,11 +600,18 @@ function hostBridgePlan(ctx, options) {
       ? declared[host].map((v) => v.id) : [null];
     for (const surface of surfaces) {
       const key = surface === null ? host : `${host}:${surface}`;
+      if (prospectiveError !== null) {
+        errors.push({ host: key,
+          code: prospectiveError.code ?? 'ERROR',
+          message: prospectiveError.message });
+        continue;
+      }
       let plan;
       try {
         plan = buildActivation(ctx, { host,
           surface: surface ?? undefined,
-          installRoot: options.installRoot });
+          installRoot: options.installRoot,
+          catalog: prospectiveCatalog });
       } catch (e) {
         errors.push({ host: key,
           code: e.code ?? 'ERROR', message: e.message });
@@ -770,7 +800,7 @@ export function prepareUpdate(ctx, options = {}) {
   const roots = options.reconcile === true
     ? generatedRoots(plan.files) : null;
   const hostBridges = options.reconcile === true
-    ? hostBridgePlan(ctx, options) : null;
+    ? hostBridgePlan(ctx, options, plan) : null;
   const files = classified.map((f) => ({
     ...(f.reason
       ? { rel: f.rel, action: f.action, reason: f.reason }
@@ -888,7 +918,7 @@ export function applyUpdate(ctx, options = {}) {
   const roots = options.reconcile === true
     ? generatedRoots(plan.files) : null;
   const hostBridges = options.reconcile === true
-    ? hostBridgePlan(ctx, options) : null;
+    ? hostBridgePlan(ctx, options, plan) : null;
   const creates = [];
   const reconciled = [];
   const managedRefreshed = [];

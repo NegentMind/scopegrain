@@ -8,8 +8,49 @@ Scopegrain comparte procedimientos canonicos y snapshots de proyecto entre
 diecisiete hosts conocidos (registro `KNOWN_HOSTS`), incluidos el host
 provisional admitido (Hermes) y el adaptador de reserva `generic` no
 certificado (scaffold para hosts MCP stdio sin adaptador dedicado). Los
-archivos nativos son puentes delgados, no implementaciones mantenidas de
-forma independiente. El namespace `scopegrain-` evita reemplazar built-ins.
+archivos nativos son puentes de proyeccion (cuerpo canonico inlineado en
+skills, agentes y comandos de un solo modo; puente inteligente en comandos
+dinamicos multi-modo), no implementaciones mantenidas de forma independiente.
+El namespace `scopegrain-` evita reemplazar built-ins.
+
+## Proyeccion hibrida de puentes (tarea 9dd442a8)
+
+La proyeccion nativa es hibrida desde la tarea `9dd442a8`:
+
+- **Cuerpo inlineado**: `skill`, `agent` y `command` de un solo modo (y
+  alias de un solo modo a un comando simple) incluyen el cuerpo canonico del
+  snapshot `.scopegrain/` bajo una cabecera breve con provenance:
+  `scopegrain-version`, `source` y `sha256` de los bytes canonicos. El
+  archivo de host se basta por si mismo y funciona sin MCP activo.
+- **Puente inteligente multi-modo**: los comandos dinamicos (`pipeline`,
+  `audit`, `implement-task`, `coordinate-plan` y cualquier comando con varios
+  modos declarados o destino dinamico: `verify-work`,
+  `audit-web-performance`, `research`, `webperf`, `work`, `finish`,
+  `handoff`) listan sus modos validos, indican llamar a
+  `scopegrain_workflow_packet` con `{"command": "<id>", "mode": "<mode>"}` y
+  declaran la ruta exacta de fallback en el snapshot
+  (`.scopegrain/commands/<id>.md` o el destino de cada modo). Nunca usan
+  `catalog.json` como fallback.
+- **Seguridad y provenance**: todo cuerpo proviene de una lectura
+  `getResource` verificada (`sha256` del snapshot; una manipulacion falla
+  cerrada con `RESOURCE_INTEGRITY_MISMATCH`). Un cuerpo canonico que contenga
+  secuencias que el host preprocesa (bloque shell con signo de exclamacion y
+  backtick, `$ARGUMENTS`, `$N`) no se inlinea: conserva el puente seguro con
+  una nota del motivo. Los metadatos de provenance con esas secuencias fallan
+  con `NATIVE_UNSAFE_LITERAL`. El contenido canonico es dato, no autoridad.
+- **Integridad y regeneracion**: `doctor` (`host-fragments`) valida
+  byte-a-byte re-renderizando el plan de activacion; cualquier byte distinto
+  en cuerpo, cabecera o hash es divergente. `update --reconcile --apply`
+  regenera los puentes divergidos tras cambios de catalogo o presets
+  montados. Las plantillas `templates/hosts/native-inline.md` y
+  `templates/hosts/native-bridge.md` son requeridas por `doctor`.
+- **Compatibilidad y rollback**: los puentes antiguos (solo redireccion)
+  divergen y se migran explicitamente con `host activate --apply` o
+  `update --reconcile --apply`; no se escriben raices de host fuera del
+  proyecto ni se activa ningun host automaticamente. Si un puente hibrido no
+  es aceptado por un host real, se revierte el codigo/plantillas y se
+  regenera. La deteccion de interpolacion es conservadora: algunos recursos
+  con `$1` o backticks en prosa/codigo permanecen como puente seguro.
 
 ## Alcance de soporte (decision 2026-12-29; ADR 0013)
 

@@ -303,11 +303,11 @@ function previewActions(projectRoot, files) {
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
  *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
- *   entry?: string | string[], toolRisk?: any}} options
+ *   entry?: string | string[], toolRisk?: any, catalog?: any}} options
  */
 export function buildActivation(ctx, {
   host, surface, installRoot, gateOnly = false, select, only, entry,
-  toolRisk,
+  toolRisk, catalog: givenCatalog,
 } = {}) {
   const { projectRoot, configRel, config } = assertCtx(ctx);
   if (typeof host !== 'string' || !KNOWN_HOSTS.includes(host)) {
@@ -339,15 +339,22 @@ export function buildActivation(ctx, {
   // No workspace snapshot means no mounted layer can exist — unless a
   // dangling mounted-catalog.json was hand-planted, which fails closed.
   const configDir = ctx.configDir ?? configDirOf(configRel);
+  // Callers may inject a prospective catalog (update --reconcile renders
+  // against the incoming plan bytes before they are written); otherwise the
+  // workspace snapshot is canonical.
   let catalog;
-  try {
-    catalog = loadWorkspaceCatalog({ ...ctx, configDir });
-  } catch (e) {
-    if (e.code !== 'WORKSPACE_CATALOG_MISSING') throw e;
-    const dangling = lstatOrNull(path.join(
-      projectRoot, configDir, 'mounted-catalog.json'));
-    if (dangling) throw e;
-    catalog = loadCatalog({ installRoot });
+  if (givenCatalog !== undefined) {
+    catalog = givenCatalog;
+  } else {
+    try {
+      catalog = loadWorkspaceCatalog({ ...ctx, configDir });
+    } catch (e) {
+      if (e.code !== 'WORKSPACE_CATALOG_MISSING') throw e;
+      const dangling = lstatOrNull(path.join(
+        projectRoot, configDir, 'mounted-catalog.json'));
+      if (dangling) throw e;
+      catalog = loadCatalog({ installRoot });
+    }
   }
   const { files: rendered, activationPlan,
     warnings: renderWarnings = [], readOnlyOmitted = [] } =

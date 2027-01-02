@@ -17,8 +17,10 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Capturas selectivas](captures.md) — store tipado de notas de captura.
 - [Creación con ownership probado](record-ownership.md) — semántica de ownership y seam de creación.
 - [Checkpoint firmado del journal](records-integrity-design.md) — diseño de integridad de registros.
-- [Distribución declarativa](distribution.md) — catálogo multi-fuente, bundles, extensiones y presets.
-- [Procedencia y atestación de recursos](provenance.md) — registro de atestación por ID.
+- [Distribución declarativa](distribution.md) - catálogo multi-fuente, bundles, extensiones y presets.
+- [Spec de proyección híbrida de puentes nativos](hybrid-projection-spec.md) - inlining de cuerpos con provenance, puente multi-modo y validación doctor (2027-01-01).
+- [Design de proyección híbrida de puentes nativos](hybrid-projection-design.md) - superficies, plantillas, fases, riesgos y rollback.
+- [Procedencia y atestación de recursos](provenance.md) - registro de atestación por ID.
 - [Política de versionado](versioning.md) — qué se versiona y dónde vive cada versión.
 - [Componentes heredados y migración](component-migration.md) — destino por componente del material heredado.
 - [Migración y limitaciones conocidas](migration.md) — procedencia del repositorio y qué se migró.
