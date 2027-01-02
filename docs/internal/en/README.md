@@ -35,7 +35,8 @@ moved here without deleting content and with links updated.
 - [Positioning](product-positioning.md) — host-neutral layer and local-first limits.
 - [Free core and Pro](core-vs-pro.md) — boundary without prices.
 - [Organic and SDD](methodology.md) — lightweight and formal route.
-- [Verification](verification.md) — recorded local operational evidence.
+- [Verification](verification.md) - recorded local operational evidence.
+- [Local retention signals](retention-signals.md) - viewer signals from recorded data, no external telemetry or automatic upload, with limits and empty states (task dd8f1293).
 - [`context` performance wave (2027-01-01)](context-perf-wave.md) — profiling, changes and before/after measurements (task c358c131).
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
 - [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.

@@ -290,7 +290,7 @@ unknown paths 404; unknown query parameters 400.
 | `GET /api/active-task` | active-task pointer resolved from `SCOPEGRAIN_TASK` or the persisted file: `{task, source}` (`source`: `env`\|`file`\|`null`); when the pointer fails, `task: null` plus a declared `error` |
 | `GET /api/goals` | project goals + linked tasks and completion progress; `truncated` (bool) and `tail` (1000) report whether the read window covers `goals.jsonl` |
 | `GET /api/goals/:id` | single-goal rollup (goal, linked tasks, counts, percentage, plans and health); API-only route with no viewer consumer (decision `be411e22`; the Goals view uses `/api/goals`) |
-| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens), `verifyRuns` (verify-run durations per approved command: p50/p95, samples, declared coverage and deviation from `scripts/verify-timing-baseline.json`, read-only) and declared `sessionConsumption`; when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
+| `GET /api/metrics` | aggregates by state/backlog/priority/type/disposition and verification; terminal `outcomes` (coverage, reworks, duration, estTok, real tokens), `verifyRuns` (verify-run durations per approved command: p50/p95, samples, declared coverage and deviation from `scripts/verify-timing-baseline.json`, read-only), declared `sessionConsumption` and `retentionSignals` (local retention signals derived on read: issues→results conversion, repeated teams, retention by host and measured default cost; each section declares `status` ok/empty and `limits`, and the `privacy` block declares `localOnly:true`, `externalTelemetry:false` and `automaticUpload:false`); when the server process received the CLI surface catalog, adds `surfaceUsage` (the same report as `metrics --usage`: window, coverage, `cli`/`mcp`/`unknown` and limits) |
 | `GET /api/reports` / `GET /api/reports/:name` | `<stamp>-status.json` snapshots saved by `report save`, where `<stamp>` is the canonical ISO instant with `:`/`.` → `-` in fixed width (`YYYY-MM-DDTHH-MM-SS-SSS-Z`); only stamps that are real dates are snapshots, so name order is chronological by construction. Other co-resident `.json` files in `paths.reports` (UUID `kind=report` artifacts, evidence dumps) count toward `foreignCount`, never `malformed`; `malformed` is reserved for real snapshot corruption (non-regular `*-status.json`, a name that is not a valid CLI stamp — e.g. `zzz-status.json` — or unreadable JSON) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | bounded sessions + `resumeContext` (linked task, budget bar, CLI resume command) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | HITL approval queue and answer/revocation detail |
@@ -340,6 +340,41 @@ counts and a read-only comparison against `scripts/verify-timing-baseline.json`
 approved commands with/without runs and valid, malformed, unmatched or
 truncated artifacts; missing data stays `null` and is never invented. The
 Metrics view renders the table and thresholds.
+
+`retentionSignals` (always present) is the internal/local retention signal
+surface derived only from already recorded state, with no external
+telemetry and no automatic upload (`privacy.localOnly:true`,
+`externalTelemetry:false`, `automaticUpload:false`). Every section carries
+`status` (`ok` or `empty`), `limits` with stable codes and no invented
+figures:
+
+- `conversion`: every live task is an issue; a result is a task in `CLOSE`
+  with the canonical close measure `ok` (every check passes and the review
+  verdict is `approve`). `conversionRate = results / issues` and
+  `outcomeRate = results / (results + resultsFail)`, both `null` without a
+  denominator.
+- `repeatedTeams`: repeated-team proxy; counts non-empty author contexts
+  (`authorContext`) appearing across 2+ tasks and tasks with a distinct
+  reviewer context. No authenticated team or account identity exists: these
+  are free-text labels.
+- `hosts`: per-host activity read only from host-tagged gate decisions
+  (`gate-decisions.jsonl`, live and archived). Configured hosts come from
+  `config.hosts`; `activeDays` counts distinct UTC days and `returning`
+  requires >= 2 days (`thresholds.returningMinActiveDays`). A configured
+  host with zero decisions is "no recorded activity", never proven non-use;
+  decisions without a host are counted in `untaggedDecisions`.
+- `defaultCost`: measured default-cost proxies already on record: terminal
+  outcome snapshot estimate (`utf8-bytes/4`, `total` and `p50`), session
+  tokens separated by posture (`declared` vs `estimated`) and observed
+  context bytes from the opt-in OpenCode log when the payload carries
+  `surfaceUsage`. No observed LLM billing exists locally, so no figure is
+  labeled `real`.
+
+Per-signal limits and the privacy contract live in
+[internal/en/retention-signals](../internal/en/retention-signals.md).
+Archived tasks are excluded from conversion and contexts to keep the
+metrics read bounded; the "Local retention signals" panel renders inside
+the Metrics view.
 
 Journal operation `state` values: `committed`, `prepared` (unconfirmed),
 `abandoned`. Capture `status` values:
@@ -510,7 +545,7 @@ The viewer is **read-only by default** (loopback-only, no authentication): its o
 | **Memory** | JSONL worklogs (`progress`, `lessons`, `outcomes`, `activity`) with commit and task links, plus a read-only Notes panel with search over the project's proven notes. |
 | **Reports** | Historical status snapshots saved via `report save` (legacy alias; the canonical report is `outcome create` / report V2). |
 | **Map** | C0 lifecycle funnel (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) and SVG task dependency map. The `N of M tasks linked` counter counts active tasks only; archived plan members stay visible in their plan DAGs and are reported on a separate line. |
-| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates and read-only surface usage when the API delivers it. |
+| **Metrics** | Store breakdowns by state/backlog/priority/type/disposition, verification rates, local retention signals (issues→results conversion, repeated teams, retention by host and measured default cost, with visible empty states and limits) and read-only surface usage when the API delivers it. |
 | **Catalog** | Projected workspace resources (commands, agents, skills, rules, references, prompts, profiles) and hash integrity. Read-only: it lists and searches every resource; to edit, locate the file with `scopegrain catalog show` and edit it from the CLI. |
 | **System** | Human operator essentials, live C0 workflow state machine, VantaDB enrollment status, approved/discovered verification commands and, with the opt-in API, the governed project-configuration editor (safe fields with preview and confirmation; dangerous fields are listed as non-editable), the governed global user-configuration editor (only onboarding defaults allowed by the contract, never touching workspaces; excluded keys declared) and the governed project-data editor (owner context.md with a diff, note correction through `supersedes`, task disposition/priority/backlog/metadata; everything previewed, CAS-checked and confirmed, with non-editable surfaces declared). |
 

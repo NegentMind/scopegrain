@@ -72,7 +72,9 @@ import {
   prepareGlobalConfigEdit,
 } from '../../core/global-config-edit.mjs';
 import { vantaDBStatus } from '../../integrations/vantadb-runtime.mjs';
-import { outcomeMetrics, verifyRunMetrics } from '../../core/metrics.mjs';
+import {
+  outcomeMetrics, retentionSignals, verifyRunMetrics,
+} from '../../core/metrics.mjs';
 import { surfaceUsageReport } from '../../core/surface-usage.mjs';
 import { aggregateSessionUsage } from '../../telemetry/sessions.mjs';
 
@@ -1709,18 +1711,20 @@ export function createApiQueries(ctx, options = {}) {
     const records = windowed.map((item) => item.record);
     const sessionsTruncated = scan.items.length > LIMITS.maxListLimit
       || scan.scanTruncated === true;
+    const outcomes = outcomeMetrics(ctx);
+    const sessionConsumption = {
+      ...aggregateSessionUsage(records),
+      // Same dual-flag honesty as the sessions list (BC-VD-010 P3-2):
+      // a scan-capped directory makes the aggregate partial even when
+      // the valid-record window fits in one page.
+      sessionsTruncated,
+    };
     /** @type {Record<string, any>} */
     const payload = {
       ...taskMetrics(ctx),
-      outcomes: outcomeMetrics(ctx),
+      outcomes,
       verifyRuns: verifyRunMetrics(ctx, { baseline: verifyTimingBaseline }),
-      sessionConsumption: {
-        ...aggregateSessionUsage(records),
-        // Same dual-flag honesty as the sessions list (BC-VD-010 P3-2):
-        // a scan-capped directory makes the aggregate partial even when
-        // the valid-record window fits in one page.
-        sessionsTruncated,
-      },
+      sessionConsumption,
     };
     // Surface usage (f1-progress-activity): same report as
     // `metrics --usage` (default window), derived only from already
@@ -1730,6 +1734,14 @@ export function createApiQueries(ctx, options = {}) {
         catalog: surfaceCatalog,
       });
     }
+    // Local retention signals (task dd8f1293): derived on read from
+    // recorded state only, reusing the aggregates just computed above so
+    // the extra work is one live-task scan plus the gate-decisions read.
+    payload.retentionSignals = retentionSignals(ctx, {
+      outcomes,
+      sessionConsumption,
+      ...(payload.surfaceUsage ? { surfaceUsage: payload.surfaceUsage } : {}),
+    });
     return payload;
   }
 
@@ -1749,6 +1761,12 @@ export function createApiQueries(ctx, options = {}) {
         'verify runs'), exts: ['.json'] },
       { file: resolveInside(stateRootAbs(),
         stateDirRel('verify-commands.json'), 'verify store') },
+      // Retention signals read the host-tagged gate-decision log (live +
+      // archived segments): fold both into the cache fingerprint.
+      { file: resolveInside(stateRootAbs(),
+        stateDirRel('gate-decisions.jsonl'), 'gate decisions') },
+      { dir: resolveInside(stateRootAbs(),
+        stateDirRel('gate-decisions/archive'), 'gate decisions archive') },
     ];
     return scanCache.getOrCompute('metrics', fingerprint(specs), metricsScan);
   }

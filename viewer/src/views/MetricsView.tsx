@@ -13,8 +13,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  api, type OutcomeMetrics, type SessionConsumption, type SurfaceUsage,
-  type SurfaceUsageSection, type VerifyRunMetrics,
+  api, type OutcomeMetrics, type RetentionSignals, type SessionConsumption,
+  type SurfaceUsage, type SurfaceUsageSection, type VerifyRunMetrics,
 } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { useApi } from '@/lib/useApi';
@@ -473,6 +473,280 @@ function SurfaceUsageReport({
   );
 }
 
+function RetentionLimits({
+  t,
+  codes,
+}: {
+  t: (key: string) => string;
+  codes: string[];
+}) {
+  if (codes.length === 0) return null;
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+      {codes.map((code) => {
+        const key = `metrics.retention.limit.${code}`;
+        const label = t(key);
+        return <li key={code}>{label === key ? code : label}</li>;
+      })}
+    </ul>
+  );
+}
+
+function RetentionRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <TableRow>
+      <th scope="row" className="p-2 align-middle text-left">{label}</th>
+      <TableCell className="text-right font-mono tabular-nums">{value}</TableCell>
+    </TableRow>
+  );
+}
+
+function ConversionSection({
+  t,
+  c,
+}: {
+  t: (key: string) => string;
+  c: RetentionSignals['conversion'];
+}) {
+  return (
+    <section aria-label={t('metrics.retention.conversion')} className="space-y-2">
+      <h4 className="text-sm font-medium">{t('metrics.retention.conversion')}</h4>
+      {c.status === 'empty' ? (
+        <EmptyBox>{t('metrics.retention.conversionEmpty')}</EmptyBox>
+      ) : (
+        <Table>
+          <TableBody>
+            <RetentionRow label={t('metrics.retention.issues')}
+              value={String(c.issues)} />
+            <RetentionRow label={t('metrics.retention.resultsOk')}
+              value={String(c.results)} />
+            <RetentionRow label={t('metrics.retention.resultsFail')}
+              value={String(c.resultsFail)} />
+            <RetentionRow label={t('metrics.retention.inProgress')}
+              value={String(c.inProgress)} />
+            <RetentionRow label={t('metrics.retention.abandoned')}
+              value={String(c.abandoned)} />
+            <RetentionRow label={t('metrics.retention.conversionRate')}
+              value={fmtPct(c.conversionRate === null
+                ? null : c.conversionRate * 100, '—')} />
+            <RetentionRow label={t('metrics.retention.outcomeRate')}
+              value={fmtPct(c.outcomeRate === null
+                ? null : c.outcomeRate * 100, '—')} />
+          </TableBody>
+        </Table>
+      )}
+      <RetentionLimits t={t} codes={c.limits} />
+    </section>
+  );
+}
+
+function RepeatedTeamsSection({
+  t,
+  r,
+}: {
+  t: (key: string) => string;
+  r: RetentionSignals['repeatedTeams'];
+}) {
+  return (
+    <section aria-label={t('metrics.retention.repeatedTeams')} className="space-y-2">
+      <h4 className="text-sm font-medium">
+        {t('metrics.retention.repeatedTeams')}
+      </h4>
+      {r.status === 'empty' ? (
+        <EmptyBox>{t('metrics.retention.repeatedTeamsEmpty')}</EmptyBox>
+      ) : (
+        <Table>
+          <TableBody>
+            <RetentionRow label={t('metrics.retention.contexts')}
+              value={String(r.contexts)} />
+            <RetentionRow label={t('metrics.retention.recurringContexts')}
+              value={String(r.recurringContexts)} />
+            <RetentionRow label={t('metrics.retention.repeatRate')}
+              value={fmtPct(r.repeatRate === null
+                ? null : r.repeatRate * 100, '—')} />
+            <RetentionRow label={t('metrics.retention.distinctReviewers')}
+              value={String(r.tasksWithDistinctReviewer)} />
+          </TableBody>
+        </Table>
+      )}
+      <RetentionLimits t={t} codes={r.limits} />
+    </section>
+  );
+}
+
+function HostsSection({
+  t,
+  h,
+}: {
+  t: (key: string) => string;
+  h: RetentionSignals['hosts'];
+}) {
+  const statusLabel = (row: RetentionSignals['hosts']['recorded'][number]) => {
+    if (row.decisions === 0) return t('metrics.retention.hostNoActivity');
+    if (row.returning) return t('metrics.retention.hostReturning');
+    return t('metrics.retention.hostSingleDay');
+  };
+  return (
+    <section aria-label={t('metrics.retention.hosts')} className="space-y-2">
+      <h4 className="text-sm font-medium">{t('metrics.retention.hosts')}</h4>
+      {h.status === 'empty' ? (
+        <EmptyBox>{t('metrics.retention.hostsEmpty')}</EmptyBox>
+      ) : null}
+      {h.recorded.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('metrics.retention.host')}</TableHead>
+              <TableHead>{t('metrics.retention.hostConfigured')}</TableHead>
+              <TableHead className="w-24 text-right">
+                {t('metrics.retention.hostDecisions')}
+              </TableHead>
+              <TableHead className="w-24 text-right">
+                {t('metrics.retention.hostActiveDays')}
+              </TableHead>
+              <TableHead>{t('metrics.retention.hostStatus')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {h.recorded.map((row) => (
+              <TableRow key={row.host}>
+                <TableCell className="font-mono text-xs">{row.host}</TableCell>
+                <TableCell>
+                  {row.configured
+                    ? t('metrics.retention.hostConfiguredYes')
+                    : t('metrics.retention.hostConfiguredNo')}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {row.decisions}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {row.activeDays}
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={row.decisions === 0
+                      ? 'outline' : row.returning ? 'secondary' : 'default'}
+                    className="font-mono text-2xs"
+                  >
+                    {statusLabel(row)}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      {h.retentionRate !== null ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.retention.hostRetentionRate')}:{' '}
+          {fmtPct(h.retentionRate * 100, '—')}
+        </p>
+      ) : null}
+      {h.untaggedDecisions > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.retention.hostUntagged')
+            .replace('{n}', String(h.untaggedDecisions))}
+        </p>
+      ) : null}
+      {h.coverage.truncated ? (
+        <p className="text-xs text-muted-foreground">
+          {t('metrics.retention.hostTruncated')}
+        </p>
+      ) : null}
+      <RetentionLimits t={t} codes={h.limits} />
+    </section>
+  );
+}
+
+function DefaultCostSection({
+  t,
+  c,
+}: {
+  t: (key: string) => string;
+  c: RetentionSignals['defaultCost'];
+}) {
+  return (
+    <section aria-label={t('metrics.retention.defaultCost')} className="space-y-2">
+      <h4 className="text-sm font-medium">
+        {t('metrics.retention.defaultCost')}
+      </h4>
+      {c.status === 'empty' ? (
+        <EmptyBox>{t('metrics.retention.defaultCostEmpty')}</EmptyBox>
+      ) : (
+        <Table>
+          <TableBody>
+            <TableRow>
+              <th scope="row" className="p-2 align-middle text-left">
+                {t('metrics.retention.costPosture')}
+              </th>
+              <TableCell className="text-right">
+                <Badge variant={POSTURE_VARIANT[c.posture] ?? 'outline'}>
+                  {t(`metrics.posture.${c.posture}`)}
+                </Badge>
+              </TableCell>
+            </TableRow>
+            <RetentionRow
+              label={t('metrics.retention.outcomeSnapshotsOutcomes')}
+              value={String(c.outcomeSnapshots.outcomes)}
+            />
+            <RetentionRow
+              label={t('metrics.retention.outcomeSnapshotsTotal')}
+              value={num(c.outcomeSnapshots.estimatedTokensTotal)}
+            />
+            <RetentionRow
+              label={t('metrics.retention.outcomeSnapshotsP50')}
+              value={num(c.outcomeSnapshots.estimatedTokensP50)}
+            />
+            <RetentionRow
+              label={t('metrics.retention.sessionTokensDeclared')}
+              value={String(c.sessionTokens.declared.total)}
+            />
+            <RetentionRow
+              label={t('metrics.retention.sessionTokensEstimated')}
+              value={String(c.sessionTokens.estimated.total)}
+            />
+            {c.contextBytes.available ? (
+              <RetentionRow
+                label={t('metrics.retention.contextBytes')}
+                value={`${c.contextBytes.bytesTotal} B (max ${c.contextBytes.bytesMax} B)`}
+              />
+            ) : null}
+          </TableBody>
+        </Table>
+      )}
+      <RetentionLimits t={t} codes={c.limits} />
+    </section>
+  );
+}
+
+function RetentionSignalsSection({
+  t,
+  s,
+}: {
+  t: (key: string) => string;
+  s: RetentionSignals;
+}) {
+  return (
+    <section aria-label={t('metrics.retentionSignals')} className="space-y-6">
+      <h3 className="text-sm font-medium">{t('metrics.retentionSignals')}</h3>
+      <p className="text-xs text-muted-foreground">
+        {t('metrics.retentionSignalsNote')}
+      </p>
+      <ConversionSection t={t} c={s.conversion} />
+      <RepeatedTeamsSection t={t} r={s.repeatedTeams} />
+      <HostsSection t={t} h={s.hosts} />
+      <DefaultCostSection t={t} c={s.defaultCost} />
+      <RetentionLimits t={t} codes={s.limits} />
+    </section>
+  );
+}
+
 export function MetricsView() {
   const t = useT();
   const { data, loading, error, reload } = useApi(() => api.metrics(), [], 'metrics');
@@ -666,6 +940,13 @@ export function MetricsView() {
               t={t}
               outcomes={m.outcomes}
             />
+          </CardContent>
+        </Card>
+      ) : null}
+      {m?.retentionSignals ? (
+        <Card>
+          <CardContent className="pt-6">
+            <RetentionSignalsSection t={t} s={m.retentionSignals} />
           </CardContent>
         </Card>
       ) : null}

@@ -298,7 +298,7 @@ rutas desconocidas
 | `GET /api/active-task` | puntero de tarea activa resuelto desde `SCOPEGRAIN_TASK` o el archivo persistido: `{task, source}` (`source`: `env`\|`file`\|`null`); si el puntero falla, `task: null` y `error` declarado |
 | `GET /api/goals` | metas del proyecto + tareas enlazadas y porcentaje de avance; `truncated` (bool) y `tail` (1000) declaran si la ventana leída cubre `goals.jsonl` |
 | `GET /api/goals/:id` | rollup de una meta (meta, tareas enlazadas, conteos, porcentaje, planes y salud); ruta solo-API sin consumidor en el visor (decisión `be411e22`; la vista Metas usa `/api/goals`) |
-| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposición y verificación; `outcomes` terminales (cobertura, reworks, duración, estTok, tokens reales), `verifyRuns` (duraciones de verify-runs por comando aprobado: p50/p95, muestras, cobertura declarada y desviación sobre `scripts/verify-timing-baseline.json`, solo lectura) y `sessionConsumption` declarado; cuando el proceso servidor recibió el catálogo de superficie de la CLI, añade `surfaceUsage` (el mismo informe de `metrics --usage`: ventana, cobertura, `cli`/`mcp`/`unknown` y límites) |
+| `GET /api/metrics` | agregados por estado/backlog/prioridad/tipo/disposición y verificación; `outcomes` terminales (cobertura, reworks, duración, estTok, tokens reales), `verifyRuns` (duraciones de verify-runs por comando aprobado: p50/p95, muestras, cobertura declarada y desviación sobre `scripts/verify-timing-baseline.json`, solo lectura), `sessionConsumption` declarado y `retentionSignals` (señales locales de retención derivadas al leer: conversión issues→resultados, equipos repetidos, retención por host y coste por defecto medido; cada sección declara `status` ok/empty y `limits`, y el bloque `privacy` declara `localOnly:true`, `externalTelemetry:false` y `automaticUpload:false`); cuando el proceso servidor recibió el catálogo de superficie de la CLI, añade `surfaceUsage` (el mismo informe de `metrics --usage`: ventana, cobertura, `cli`/`mcp`/`unknown` y límites) |
 | `GET /api/reports` / `GET /api/reports/:name` | snapshots `<stamp>-status.json` guardados por `report save`, donde `<stamp>` es el instante ISO canonico con `:`/`.` → `-` de ancho fijo (`AAAA-MM-DDTHH-MM-SS-SSS-Z`); solo los stamps que son fechas reales son snapshots, así que el orden por nombre es cronologico por construccion. Otros `.json` co-residentes en `paths.reports` (artefactos UUID `kind=report`, volcados de evidencia) se cuentan en `foreignCount`, nunca como `malformed`; `malformed` queda para corrupción real de un snapshot (`*-status.json` no regular, nombre que no es un stamp CLI valido — p. ej. `zzz-status.json` — o JSON ilegible) |
 | `GET /api/sessions` / `GET /api/sessions/:id` | sesiones acotadas + `resumeContext` (tarea vinculada, presupuesto, comando de reanudación) |
 | `GET /api/approvals` / `GET /api/approvals/:id` | cola HITL de aprobaciones y detalle con respuestas/scope/digest |
@@ -349,6 +349,41 @@ y una comparación de solo lectura contra `scripts/verify-timing-baseline.json`
 comandos aprobados con/sin ejecuciones y artefactos válidos, malformados,
 sin comando aprobado o truncados; los datos ausentes quedan en `null` y
 nunca se inventan. La vista Métricas muestra la tabla y los umbrales.
+
+`retentionSignals` (siempre presente) es la superficie interna/local de
+señales de retención derivada solo de estado ya registrado, sin telemetría
+externa ni subida automática (`privacy.localOnly:true`,
+`externalTelemetry:false`, `automaticUpload:false`). Cada sección trae
+`status` (`ok` o `empty`), `limits` con códigos estables y cifras nunca
+inventadas:
+
+- `conversion`: cada tarea viva es un issue; un resultado es una tarea en
+  `CLOSE` con la medida canónica de cierre `ok` (todas las comprobaciones
+  pasan y el veredicto de revisión es `approve`). `conversionRate = results /
+  issues` y `outcomeRate = results / (results + resultsFail)`, ambos `null`
+  si no hay denominador.
+- `repeatedTeams`: proxy de equipos repetidos; cuenta contextos de autor
+  (`authorContext`) no vacíos que aparecen en 2 o más tareas y tareas con
+  contexto de revisor distinto. No hay identidad autenticada de equipo o
+  cuenta: son etiquetas de texto libre.
+- `hosts`: actividad por host leída solo de decisiones de gate con `host`
+  etiquetado (`gate-decisions.jsonl`, vivas y archivadas). Los hosts
+  configurados salen de `config.hosts`; `activeDays` cuenta días UTC
+  distintos y `returning` exige >= 2 días (`thresholds.returningMinActiveDays`).
+  Un host configurado con cero decisiones es "sin actividad registrada", no
+  desuso probado; las decisiones sin host se cuentan en `untaggedDecisions`.
+- `defaultCost`: proxys medidos de coste por defecto ya registrados:
+  estimación por instantánea de resultado (`utf8-bytes/4`, `total` y `p50`),
+  tokens de sesión separados por postura (`declared` frente a `estimated`) y
+  bytes de contexto observados del log opt-in de OpenCode cuando el payload
+  incluye `surfaceUsage`. No existe facturación LLM observada en local, así
+  que ninguna cifra se etiqueta como `real`.
+
+Los límites detallados por señal y el contrato de privacidad están en
+[internal/retention-signals](internal/retention-signals.md). Las tareas
+archivadas quedan fuera de la conversión y de los contextos para mantener
+acotada la lectura de métricas; el panel "Señales locales de retención" se
+muestra dentro de la vista Métricas.
 
 Valores de `state` de las operaciones del journal: `committed`,
 `prepared` (sin confirmar), `abandoned`. Valores de `status` de
@@ -534,7 +569,7 @@ El visor es **de solo lectura por defecto** (loopback-only, sin autenticación):
 | **Memoria (`Memory`)** | Worklogs JSONL (`progress`, `lessons`, `outcomes`, `activity`) con trazabilidad a commits y tareas: en `progress` cada fila muestra la tarea, el outcome archivado al CLOSE (`approve` u otro veredicto) y el resumen, y panel «Notas» de solo lectura con búsqueda sobre las notas probadas del proyecto. |
 | **Informes (`Reports`)** | Snapshots históricos guardados con `report save` (alias legado; el informe canónico es `outcome create` / report V2). |
 | **Mapa (`Map`)** | Embudo de ciclo de vida C0 (`PLAN → ACT → VERIFY → COLLATERAL → EVALUATE → REVIEW → ACCEPT → CLOSE` + `RESEARCH`/`STALL`/`ABANDON`) y mapa SVG de dependencias entre tareas. El contador `N de M tareas enlazadas` cuenta solo tareas activas; los miembros archivados de planes se dibujan en sus DAGs y se informan en una linea aparte. |
-| **Métricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposición, tasas de cierre/verificación y uso de superficie (solo lectura) cuando la API lo entrega. |
+| **Métricas (`Metrics`)** | Distribuciones por estado/backlog/prioridad/tipo/disposición, tasas de cierre/verificación, señales locales de retención (conversión issues→resultados, equipos repetidos, retención por host y coste por defecto medido, con estados vacíos y límites visibles) y uso de superficie (solo lectura) cuando la API lo entrega. |
 | **Catálogo (`Catalog`)** | Inventario de recursos proyectados (comandos, agentes, skills, reglas, referencias, prompts, perfiles) e integridad por hash. Solo lectura: muestra y busca cada recurso; para editar, localiza el archivo con `scopegrain catalog show` y edítalo desde la CLI. |
 | **Sistema (`System`)** | Guia rapida del operador humano, maquina de estados en vivo, enrolamiento VantaDB, comandos de verificación aprobados/descubiertos y, con la API opt-in, el editor gobernado de la configuración del proyecto (campos seguros con vista previa y confirmacion; los campos peligrosos se listan como no editables), el editor gobernado de la configuración global del usuario (solo defaults de onboarding permitidos por el contrato, sin tocar workspaces; lo excluido se declara) y el editor gobernado de datos del proyecto (context.md del owner con diff, correccion de notas por `supersedes`, disposición/prioridad/backlog/metadatos de una tarea; todo con vista previa, CAS y confirmacion, y lo no editable declarado). |
 

@@ -239,6 +239,22 @@ test('payload samples pin the field names the viewer renders', async () => {
     assert.ok('realTotal' in oc.tokens && 'realCoverage' in oc.tokens);
     assert.equal(typeof oc.skillOutcomeCoverage.entries, 'number');
 
+    // Local retention signals (dd8f1293): the viewer panel dereferences
+    // these sections; empty state and privacy flags stay explicit.
+    const rs = metrics.body.retentionSignals;
+    assert.equal(rs.schemaVersion, 1);
+    assert.equal(rs.privacy.localOnly, true);
+    assert.equal(rs.privacy.externalTelemetry, false);
+    assert.equal(rs.privacy.automaticUpload, false);
+    for (const section of ['conversion', 'repeatedTeams', 'hosts', 'defaultCost']) {
+      assert.equal(typeof rs[section], 'object', `retentionSignals.${section}`);
+      assert.ok(['ok', 'empty'].includes(rs[section].status),
+        `retentionSignals.${section}.status`);
+      assert.ok(Array.isArray(rs[section].limits));
+    }
+    assert.ok(Array.isArray(rs.hosts.recorded));
+    assert.ok(Array.isArray(rs.limits));
+
     const tasks = await srv.get('/api/tasks');
     assert.equal(tasks.status, 200);
     assert.ok(Array.isArray(tasks.body.tasks));

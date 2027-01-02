@@ -1259,11 +1259,100 @@ export interface VerifyRunMetrics {
   storeError?: { code: string; message: string };
 }
 
+// Local retention signals (task dd8f1293), derived on read from recorded
+// state only: no external telemetry and no automatic upload. Mirrors
+// src/core/metrics.mjs retentionSignals().
+export interface RetentionSignals {
+  schemaVersion: number;
+  privacy: {
+    localOnly: boolean;
+    externalTelemetry: boolean;
+    automaticUpload: boolean;
+    aggregateOnly: boolean;
+    recordedDataOnly: boolean;
+  };
+  conversion: {
+    status: 'ok' | 'empty';
+    issues: number;
+    results: number;
+    resultsFail: number;
+    inProgress: number;
+    abandoned: number;
+    conversionRate: number | null;
+    outcomeRate: number | null;
+    coverage: { tasksConsidered: number };
+    limits: string[];
+  };
+  repeatedTeams: {
+    status: 'ok' | 'empty';
+    contexts: number;
+    recurringContexts: number;
+    repeatRate: number | null;
+    tasks: number;
+    tasksWithDistinctReviewer: number;
+    coverage: { tasks: number; withAuthorContext: number };
+    limits: string[];
+  };
+  hosts: {
+    status: 'ok' | 'empty';
+    configured: string[];
+    recorded: {
+      host: string;
+      configured: boolean;
+      decisions: number;
+      activeDays: number;
+      returning: boolean;
+      firstAt: string | null;
+      lastAt: string | null;
+    }[];
+    untaggedDecisions: number;
+    coverage: {
+      decisionsRead: number;
+      totalDecisions: number;
+      malformed: number;
+      truncated: boolean;
+      segments: number;
+      error?: string;
+    };
+    thresholds: { returningMinActiveDays: number };
+    retentionRate: number | null;
+    limits: string[];
+  };
+  defaultCost: {
+    status: 'ok' | 'empty';
+    posture: 'declared' | 'estimated' | 'unavailable';
+    estimator: string;
+    outcomeSnapshots: {
+      outcomes: number;
+      estimatedTokensTotal: number | null;
+      estimatedTokensP50: number | null;
+      coverage: { full: number; partial: number; unavailable: number };
+    };
+    sessionTokens: {
+      sessions: number;
+      posture: 'real' | 'declared' | 'estimated' | 'unavailable';
+      declared: { prompt: number; completion: number; total: number; events: number };
+      estimated: { prompt: number; completion: number; total: number; events: number };
+      unavailableEvents: number;
+      truncated: boolean;
+    };
+    contextBytes: {
+      available: boolean;
+      requests: number;
+      bytesTotal: number;
+      bytesMax: number;
+    };
+    limits: string[];
+  };
+  limits: string[];
+}
+
 export interface Metrics {
   outcomes?: OutcomeMetrics;
   verifyRuns?: VerifyRunMetrics;
   sessionConsumption?: SessionConsumption;
   surfaceUsage?: SurfaceUsage;
+  retentionSignals?: RetentionSignals;
   sessionTokens?: { prompt: number; completion: number; total: number };
   schemaVersion: number;
   tasks: {
