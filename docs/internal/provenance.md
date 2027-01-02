@@ -390,3 +390,17 @@ registro como trazabilidad suplementaria.
   `0.2.1` por el cambio de contenido. El inventario de importacion actualiza
   el `sha256` actual y conserva `sourceSha256` del snapshot. Detalle en
   [ecc-personalize.md](ecc-personalize.md).
+
+## 11. Re-pin/sync del snapshot ECC
+
+- **Pin activo:** `provenance/ecc-pin.json` (hoy
+  `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, `autoUpdate: false`), auditado
+  contra `resources/bundles/ecc-integration.json` (`ECC_PIN_MISMATCH`).
+- **Politica y procedimiento:** [ecc-resync-policy.md](ecc-resync-policy.md)
+  (version inglesa: `en/ecc-resync-policy.md`). Sin autoupdate remoto ni red;
+  diff SHA-a-SHA, auditoria changed-only de licencias/secretos/supply-chain,
+  re-ejecucion del converter, bump de packs con rollback al pin anterior y
+  CHANGELOG en `provenance/ecc-resync-changelog.md`.
+- **Tooling:** `scripts/ecc-resync.mjs` y
+  `src/core/provenance-ecc-sync.mjs`, con ensayo desechable
+  `--rehearse` y pruebas en `tests/ecc-bundle-resync.test.mjs`.

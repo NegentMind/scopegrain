@@ -91,6 +91,10 @@ El empaquetado reutiliza la maquinaria existente sin cambios de codigo:
 - La cobertura portable de packs/montaje vive en
   `tests/ecc-bundle-packs.test.mjs` y `tests/ecc-mount-catalog.test.mjs`
   (fixtures sinteticos; no dependen del checkout local de ECC).
+- Cualquier re-pin posterior sigue la
+  [politica y procedimiento de re-pin/sync de ECC](ecc-resync-policy.md):
+  diff SHA-a-SHA, auditoria changed-only, converter, bump de packs con
+  rollback y CHANGELOG, sin autoupdate remoto.
 
 ## Limites declarados
 

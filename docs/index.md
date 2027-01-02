@@ -127,6 +127,10 @@ tareas y recuperación cuando algo queda a medias.
   registrada por pieza (adaptado / verbatim justificado / excluido), bloque
   de adaptación neutral a roles y reglas de Scopegrain y validación del
   catálogo.
+- [Política y procedimiento de re-pin/sync de ECC](internal/ecc-resync-policy.md) -
+  sincronización manual entre dos pins SHA, auditoría changed-only de
+  licencias/secretos/supply-chain, converter, bump de packs con rollback, sin
+  autoupdate remoto.
 - [Selección de agente y skills por acción](internal/action-selection.md) - mapa
   cerrado acción→agente/skills (incluye `plan` y `task-file`), inferencia
   determinista, registro CAS explícito y dogfood de `f5-selection`.
