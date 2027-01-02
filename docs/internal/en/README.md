@@ -34,7 +34,9 @@ moved here without deleting content and with links updated.
 - [Product contract](product-contract.md) — definition and first-base requirements.
 - [Positioning](product-positioning.md) — host-neutral layer and local-first limits.
 - [Free core and Pro](core-vs-pro.md) — boundary without prices.
-- [Organic and SDD](methodology.md) — lightweight and formal route.
+- [Organic and SDD](methodology.md) - lightweight and formal route, light Outcome V2 under `closeContract`.
+- [Owner decisions (2027-01-01)](owner-decisions-2027-01-01.md) - `1d7c3ee8` inbox items: what was implemented, what was deferred and its limits.
+- [`ABANDON` task review (2027-01-01)](abandon-archive-review-2027-01-01.md) - read-only case-by-case review of the main checkout archive.
 - [Verification](verification.md) — recorded local operational evidence.
 - [`context` performance wave (2027-01-01)](context-perf-wave.md) — profiling, changes and before/after measurements (task c358c131).
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
