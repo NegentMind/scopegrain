@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/provenance.md @ 2026-12-29 -->
+<!-- translated-from: docs/internal/provenance.md @ 2027-01-01 -->
 # Resource provenance and attestation
 
 > English translation. The canonical Spanish document is
@@ -390,3 +390,17 @@ as supplementary traceability.
   the content change. The import inventory updates the current `sha256` and
   keeps the snapshot `sourceSha256`. Details in
   [ecc-personalize.md](ecc-personalize.md).
+
+## 11. ECC snapshot re-pin/sync
+
+- **Active pin:** `provenance/ecc-pin.json` (currently
+  `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, `autoUpdate: false`), audited
+  against `resources/bundles/ecc-integration.json` (`ECC_PIN_MISMATCH`).
+- **Policy and procedure:** [ecc-resync-policy.md](ecc-resync-policy.md)
+  (Spanish canonical: `../ecc-resync-policy.md`). No remote auto-update or
+  network; SHA-to-SHA diff, changed-only license/secret/supply-chain audit,
+  converter re-run, pack bump with rollback to the previous pin and CHANGELOG
+  in `provenance/ecc-resync-changelog.md`.
+- **Tooling:** `scripts/ecc-resync.mjs` and
+  `src/core/provenance-ecc-sync.mjs`, with disposable rehearsal
+  `--rehearse` and tests in `tests/ecc-bundle-resync.test.mjs`.

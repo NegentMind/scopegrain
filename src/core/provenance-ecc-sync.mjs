@@ -13,12 +13,14 @@ import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { lstatOrNull, readFileLimited } from './fsx.mjs';
 import { classifyEccNature, convertEccSnapshot, eccLicenseState } from './ecc-converter.mjs';
+import { planEccPacks } from './distribution.mjs';
 import { secretPatternTag } from './secret-patterns.mjs';
 
 export const ECC_SYNC_SCHEMA = 1;
 const PIN_RE = /^[0-9a-f]{40}$/;
 const MAX_FILES = 20000;
 const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_STATE_JSON_BYTES = 256 * 1024;
 const EXEC_EXT = /\.(?:c?js|mjs|ts|tsx|jsx|py|rb|sh|bash|ps1|psm1|bat|cmd|rs|go|swift|lua|php|pl|exe|dll|so|dylib|jar)$/i;
 
 function sha256(buf) {
@@ -41,6 +43,104 @@ function assertRoot(root, label) {
     throw err('INVALID_VALUE', `${label} must be a real directory: ${root}`);
   }
   return abs;
+}
+
+function requireRealDir(abs, label, { allowMissing = false } = {}) {
+  const st = lstatOrNull(abs);
+  if (!st) {
+    if (allowMissing) return false;
+    throw err('NOT_FOUND', `${label} does not exist: ${abs}`);
+  }
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw err('INVALID_PATH', `${label} must be a real directory: ${abs}`);
+  }
+  return true;
+}
+
+function readJsonLimited(abs, label) {
+  const st = lstatOrNull(abs);
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
+    throw err('INVALID_PATH', `${label} must be a regular file: ${abs}`);
+  }
+  const read = readFileLimited(abs, MAX_STATE_JSON_BYTES);
+  if (read.exceeded) {
+    throw err('DOCUMENT_TOO_LARGE',
+      `${label} exceeds ${MAX_STATE_JSON_BYTES} bytes`);
+  }
+  try {
+    return JSON.parse(read.content.toString('utf8'));
+  } catch {
+    throw err('INVALID_VALUE', `${label} is not valid JSON: ${abs}`);
+  }
+}
+
+function readStatePin(stateAbs) {
+  const pin = readJsonLimited(path.join(stateAbs, 'pin.json'),
+    'target state pin');
+  if (pin === null || typeof pin !== 'object'
+      || typeof pin.active !== 'string' || !PIN_RE.test(pin.active)) {
+    throw err('INVALID_VALUE', 'target state pin is invalid');
+  }
+  return pin;
+}
+
+// Bounded pack summary (drop payload bytes and file inventories): enough
+// to stage a pack bump and diff old/new packs without echoing payload.
+function summarizePackPlan(plan) {
+  return {
+    version: plan.version,
+    source: {
+      pinnedSha: plan.source.pinnedSha,
+      uri: plan.source.uri,
+    },
+    packs: plan.packs.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      version: p.version,
+      entries: p.entries.length,
+      fileCount: p.fileCount,
+      totalBytes: p.totalBytes,
+      packSha256: p.packSha256,
+    })),
+    totals: {
+      packs: plan.packs.length,
+      entries: plan.packs.reduce((n, p) => n + p.entries.length, 0),
+      files: plan.packs.reduce((n, p) => n + p.fileCount, 0),
+      bytes: plan.packs.reduce((n, p) => n + p.totalBytes, 0),
+      secretExcluded: plan.excludedBySecret.length,
+    },
+    excludedBySecret: plan.excludedBySecret,
+  };
+}
+
+function diffPackPlans(previous, next) {
+  const prevMap = new Map(previous.packs.map((p) => [p.id, p]));
+  const nextMap = new Map(next.packs.map((p) => [p.id, p]));
+  const added = [];
+  const removed = [];
+  const changed = [];
+  for (const [id, pack] of nextMap) {
+    const prev = prevMap.get(id);
+    if (!prev) added.push(id);
+    else if (prev.packSha256 !== pack.packSha256
+        || prev.version !== pack.version
+        || prev.entries !== pack.entries
+        || prev.fileCount !== pack.fileCount) changed.push(id);
+  }
+  for (const id of prevMap.keys()) {
+    if (!nextMap.has(id)) removed.push(id);
+  }
+  added.sort();
+  removed.sort();
+  changed.sort();
+  return {
+    added,
+    removed,
+    changed,
+    fromVersion: previous.version,
+    toVersion: next.version,
+    pinnedSha: { from: previous.source.pinnedSha, to: next.source.pinnedSha },
+  };
 }
 
 // Bounded deterministic snapshot inventory (regular files only; symlinks
@@ -232,11 +332,13 @@ export function diffConvertedPlans(previous, next) {
 /**
  * @param {{ oldSnapshot?: string, newSnapshot?: string, oldPin?: string,
  *   newPin?: string, catalog?: any, convertedOnNew?: any,
- *   convertedOnOld?: any }} [options]
+ *   convertedOnOld?: any, packVersion?: string,
+ *   previousPackVersion?: string|null }} [options]
  */
 export function planEccResync({
   oldSnapshot, newSnapshot, oldPin, newPin, catalog = null,
   convertedOnNew = null, convertedOnOld = null,
+  packVersion = '0.1.0', previousPackVersion = null,
 } = {}) {
   assertPin(oldPin, 'oldPin');
   assertPin(newPin, 'newPin');
@@ -261,6 +363,19 @@ export function planEccResync({
     ? diffConvertedPlans(previousConverted, nextConverted)
     : { added: nextConverted.entries.map((e) => `${e.kind}/${e.id}`).sort(),
       removed: [], changed: [] };
+  const previousPacks = summarizePackPlan(planEccPacks({
+    converted: previousConverted,
+    sourceRoot: diff.before.root,
+    pinnedSha: oldPin,
+    version: previousPackVersion ?? packVersion,
+  }));
+  const nextPacks = summarizePackPlan(planEccPacks({
+    converted: nextConverted,
+    sourceRoot: diff.after.root,
+    pinnedSha: newPin,
+    version: packVersion,
+  }));
+  const packDiff = diffPackPlans(previousPacks, nextPacks);
   return {
     schemaVersion: ECC_SYNC_SCHEMA,
     oldPin,
@@ -274,6 +389,11 @@ export function planEccResync({
       count: nextConverted.entries.length,
       diff: entryDiff,
       converted: stableEntryView(nextConverted),
+    },
+    packs: {
+      old: previousPacks,
+      new: nextPacks,
+      diff: packDiff,
     },
     ok: audit.ok,
   };
@@ -314,34 +434,45 @@ function treeDigest(rootAbs) {
 /**
  * @param {{ oldSnapshot?: string, newSnapshot?: string, oldPin?: string,
  *   newPin?: string, targetDir?: string, catalog?: any,
- *   convertedOnOld?: any }} [options]
+ *   convertedOnOld?: any, convertedOnNew?: any, packVersion?: string,
+ *   previousPackVersion?: string|null }} [options]
  */
 export function applyEccResync({
   oldSnapshot, newSnapshot, oldPin, newPin, targetDir, catalog = null,
-  convertedOnOld = null,
+  convertedOnOld = null, convertedOnNew = null,
+  packVersion = '0.1.0', previousPackVersion = null,
 } = {}) {
   if (typeof targetDir !== 'string' || targetDir.trim() === '') {
     throw err('INVALID_VALUE', 'targetDir is required for apply');
   }
   const targetAbs = path.resolve(targetDir);
   const plan = planEccResync({
-    oldSnapshot, newSnapshot, oldPin, newPin, catalog, convertedOnOld,
+    oldSnapshot, newSnapshot, oldPin, newPin, catalog,
+    convertedOnOld, convertedOnNew, packVersion, previousPackVersion,
   });
   if (!plan.ok) {
     return { mode: 'apply', applied: false, rolledBack: false, plan,
       reason: 'audit-blockers' };
   }
+  requireRealDir(targetAbs, 'target', { allowMissing: true });
   const stateAbs = path.join(targetAbs, 'state');
   const backupAbs = path.join(targetAbs, 'backup');
-  const existing = lstatOrNull(stateAbs);
-  if (existing !== null && (!existing.isDirectory() || existing.isSymbolicLink())) {
-    throw err('INVALID_PATH', 'target state path must be a real directory');
+  const stateExists = requireRealDir(stateAbs, 'target state',
+    { allowMissing: true });
+  if (stateExists) {
+    const existingPin = readStatePin(stateAbs);
+    if (existingPin.active !== oldPin) {
+      throw err('CONFLICT',
+        `target active pin ${existingPin.active} does not match old pin ${oldPin}`);
+    }
   }
-  if (existing !== null) {
+  requireRealDir(backupAbs, 'target backup', { allowMissing: true });
+  if (stateExists) {
     removeTree(backupAbs);
     copyTree(stateAbs, backupAbs);
   } else {
     fs.mkdirSync(targetAbs, { recursive: true });
+    removeTree(backupAbs);
     writeJsonAbs(path.join(stateAbs, 'pin.json'), {
       schemaVersion: 1, active: oldPin, rollback: null,
     });
@@ -357,6 +488,16 @@ export function applyEccResync({
     rollback: oldPin,
   });
   writeJsonAbs(path.join(stateAbs, 'last-sync.json'), plan);
+  writeJsonAbs(path.join(stateAbs, 'packs.json'), {
+    schemaVersion: ECC_SYNC_SCHEMA,
+    pin: newPin,
+    version: plan.packs.new.version,
+    source: plan.packs.new.source,
+    packs: plan.packs.new.packs,
+    totals: plan.packs.new.totals,
+    excludedBySecret: plan.packs.new.excludedBySecret,
+    previous: { pin: oldPin, version: plan.packs.old.version },
+  });
   const afterDigest = treeDigest(stateAbs);
   return {
     mode: 'apply',
@@ -366,6 +507,7 @@ export function applyEccResync({
     beforeDigest,
     afterDigest,
     backupDigest: treeDigest(backupAbs),
+    packs: plan.packs.diff,
     plan,
   };
 }
@@ -378,21 +520,43 @@ export function rollbackEccResync({ targetDir } = {}) {
     throw err('INVALID_VALUE', 'targetDir is required for rollback');
   }
   const targetAbs = path.resolve(targetDir);
+  requireRealDir(targetAbs, 'target');
   const stateAbs = path.join(targetAbs, 'state');
   const backupAbs = path.join(targetAbs, 'backup');
-  if (!fs.existsSync(backupAbs)) {
+  const stagingAbs = path.join(targetAbs, 'state.rollback-tmp');
+  if (!lstatOrNull(backupAbs)) {
     throw err('NOT_FOUND', 'no backup state to roll back to');
   }
+  requireRealDir(backupAbs, 'backup state');
+  requireRealDir(stateAbs, 'target state', { allowMissing: true });
+  requireRealDir(stagingAbs, 'rollback staging', { allowMissing: true });
   const backupDigest = treeDigest(backupAbs);
+  removeTree(stagingAbs);
+  copyTree(backupAbs, stagingAbs);
+  const stagedDigest = treeDigest(stagingAbs);
+  if (stagedDigest !== backupDigest) {
+    removeTree(stagingAbs);
+    throw err('HASH_MISMATCH',
+      'rollback staging digest differs from backup state');
+  }
   removeTree(stateAbs);
-  copyTree(backupAbs, stateAbs);
+  fs.renameSync(stagingAbs, stateAbs);
   const restoredDigest = treeDigest(stateAbs);
+  let restoredPin = null;
+  if (lstatOrNull(path.join(stateAbs, 'pin.json'))) {
+    try {
+      restoredPin = readStatePin(stateAbs).active;
+    } catch {
+      restoredPin = null;
+    }
+  }
   return {
     mode: 'rollback',
     rolledBack: true,
     target: targetAbs,
     restoredDigest,
     backupDigest,
+    restoredPin,
     ok: restoredDigest === backupDigest,
   };
 }

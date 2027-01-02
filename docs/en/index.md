@@ -134,6 +134,9 @@ work and recovery when something is left halfway.
 - [ECC agents and skills personalization](../internal/en/ecc-personalize.md) - recorded
   decision per piece (adapted / verbatim-justified / excluded), neutral
   adaptation block for Scopegrain roles and rules, and catalog validation.
+- [ECC re-pin/sync policy and procedure](../internal/en/ecc-resync-policy.md) -
+  manual sync between two SHA pins, changed-only license/secret/supply-chain
+  audit, converter, pack bump with rollback, no remote auto-update.
 - [Agent and skill selection by action](../internal/en/action-selection.md) - closed
   action→agent/skills map (includes `plan` and `task-file`), deterministic
   inference, explicit CAS recording and `f5-selection` dogfood.

@@ -26,6 +26,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Agentes y skills de ECC importados](ecc-agents-skills.md) — inventario de la importación.
 - [Personalización ECC](ecc-personalize.md) — decisión registrada por pieza.
 - [Guías heredadas de ECC](ecc-guides.md) — guías adaptadas con procedencia fijada.
+- [Política y procedimiento de re-pin/sync de ECC](ecc-resync-policy.md) — sincronización manual entre pins, auditoría changed-only, converter, packs y rollback.
 - [Stack global instalado (ecosistema)](ecosystem.md) — componentes y versiones declaradas.
 
 ## Producto, método, verificación y mantenimiento

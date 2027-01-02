@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/ecc-agents-skills.md @ 2026-12-21 -->
+<!-- translated-from: docs/internal/ecc-agents-skills.md @ 2027-01-01 -->
 # ECC agents and skills imported into the catalog (f5-agents-skills)
 
 Neutral import of the agents and skills from the pinned ECC snapshot
@@ -90,6 +90,10 @@ Packaging reuses the existing machinery without code changes:
 - Portable pack/mount coverage lives in
   `tests/ecc-bundle-packs.test.mjs` and `tests/ecc-mount-catalog.test.mjs`
   (synthetic fixtures; they do not depend on the local ECC checkout).
+- Any later re-pin follows the
+  [ECC re-pin/sync policy and procedure](ecc-resync-policy.md): SHA-to-SHA
+  diff, changed-only audit, converter, pack bump with rollback and
+  CHANGELOG, with no remote auto-update.
 
 ## Declared limits
 

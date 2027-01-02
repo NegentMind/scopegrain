@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Offline ECC re-pin/sync rehearsal and planning tool. Never touches the
 // network, never auto-updates the pin, never executes snapshot content.
-//   node scripts/ecc-resync.mjs --rehearse [--json]
+//   node scripts/ecc-resync.mjs --rehearse [--keep] [--json]
 //   node scripts/ecc-resync.mjs --old-snapshot DIR --new-snapshot DIR \
-//     --old-pin SHA --new-pin SHA [--target DIR --apply] [--json]
+//     --old-pin SHA --new-pin SHA [--pack-version X.Y.Z \
+//     --previous-pack-version X.Y.Z] [--target DIR --apply] [--json]
 //   node scripts/ecc-resync.mjs --rollback --target DIR [--json]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,11 +13,14 @@ import {
   applyEccResync, planEccResync, rollbackEccResync,
 } from '../src/core/provenance-ecc-sync.mjs';
 
+const MAX_PRINTED_FINDINGS = 20;
+
 function parseArgs(argv) {
   const out = {
     mode: 'plan', json: false, rehearse: false, apply: false,
     rollback: false, target: null, oldSnapshot: null, newSnapshot: null,
     oldPin: null, newPin: null, keep: false,
+    packVersion: '0.1.0', previousPackVersion: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -39,9 +43,13 @@ function parseArgs(argv) {
     else if (arg === '--new-snapshot') out.newSnapshot = value();
     else if (arg === '--old-pin') out.oldPin = value();
     else if (arg === '--new-pin') out.newPin = value();
-    else if (arg === '--help' || arg === '-h') {
-      console.log('usage: ecc-resync --rehearse | --rollback --target DIR | '
+    else if (arg === '--pack-version') out.packVersion = value();
+    else if (arg === '--previous-pack-version') {
+      out.previousPackVersion = value();
+    } else if (arg === '--help' || arg === '-h') {
+      console.log('usage: ecc-resync --rehearse [--keep] | --rollback --target DIR | '
         + '--old-snapshot DIR --new-snapshot DIR --old-pin SHA --new-pin SHA '
+        + '[--pack-version X.Y.Z --previous-pack-version X.Y.Z] '
         + '[--target DIR --apply] [--json]');
       process.exit(0);
     } else {
@@ -65,7 +73,7 @@ const agentMd = (name, desc = `Agent ${name}.`) =>
 const skillMd = (name, desc = `Skill ${name}.`) =>
   `---\nname: ${name}\ndescription: ${desc}\n---\n\n# ${name}\n\nBody.\n`;
 
-function rehearse() {
+function rehearse({ keep = false } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'scopegrain-ecc-resync-'));
   const oldSnapshot = path.join(work, 'old');
   const newSnapshot = path.join(work, 'new');
@@ -83,33 +91,47 @@ function rehearse() {
   });
   const oldPin = 'a'.repeat(40);
   const newPin = 'b'.repeat(40);
+  const previousPackVersion = '0.1.0';
+  const packVersion = '0.1.1';
   try {
     const plan = planEccResync({
       oldSnapshot, newSnapshot, oldPin, newPin,
+      packVersion, previousPackVersion,
     });
     const applied = applyEccResync({
       oldSnapshot, newSnapshot, oldPin, newPin, targetDir: target,
+      packVersion, previousPackVersion,
     });
+    const stagedPacks = JSON.parse(fs.readFileSync(
+      path.join(target, 'state', 'packs.json'), 'utf8'));
     const rolled = rollbackEccResync({ targetDir: target });
     const statePin = JSON.parse(fs.readFileSync(
       path.join(target, 'state', 'pin.json'), 'utf8'));
+    const packsRestored = !fs.existsSync(
+      path.join(target, 'state', 'packs.json'));
     return {
       mode: 'rehearsal',
-      targetKept: false,
+      targetKept: keep,
+      workDir: keep ? work : null,
       plan: {
         ok: plan.ok, diff: plan.diff,
         audit: { ok: plan.audit.ok, findings: plan.audit.findings.length },
         entries: plan.entries.count,
         entryDiff: plan.entries.diff,
+        packs: plan.packs.diff,
       },
       applied: applied.applied,
+      stagedPackVersion: stagedPacks.version,
       rollback: rolled,
+      packsRestored,
       restoredPin: statePin.active,
       ok: plan.ok && applied.applied && rolled.ok
-        && statePin.active === oldPin,
+        && statePin.active === oldPin
+        && stagedPacks.version === packVersion
+        && packsRestored,
     };
   } finally {
-    fs.rmSync(work, { recursive: true, force: true });
+    if (!keep) fs.rmSync(work, { recursive: true, force: true });
   }
 }
 
@@ -127,11 +149,13 @@ function print(report, json) {
     console.log(`  entries=${report.plan.entries} `
       + `applied=${report.applied} rollback=${report.rollback.ok} `
       + `restoredPin=${report.restoredPin}`);
+    console.log(`  packVersion=${report.stagedPackVersion} `
+      + `packsRestored=${report.packsRestored}`);
     return;
   }
   if (report.mode === 'rollback') {
     console.log(`ecc-resync rollback: ${report.ok ? 'OK' : 'FAIL'} `
-      + `digest=${report.restoredDigest}`);
+      + `digest=${report.restoredDigest} pin=${report.restoredPin ?? 'none'}`);
     return;
   }
   if (report.mode === 'apply') {
@@ -141,22 +165,35 @@ function print(report, json) {
       console.log(`  diff: +${report.plan.diff.added} `
         + `~${report.plan.diff.changed} -${report.plan.diff.removed} `
         + `auditOk=${report.plan.audit.ok}`);
+      console.log(`  packs: +${report.plan.packs.diff.added.length} `
+        + `~${report.plan.packs.diff.changed.length} `
+        + `-${report.plan.packs.diff.removed.length} `
+        + `version=${report.plan.packs.diff.toVersion}`);
     }
     return;
   }
   console.log(`ecc-resync plan: ok=${report.ok} `
     + `diff: +${report.diff.added} ~${report.diff.changed} `
     + `-${report.diff.removed} entries=${report.entries.count}`);
-  for (const finding of report.audit.findings) {
+  console.log(`  packs: +${report.packs.diff.added.length} `
+    + `~${report.packs.diff.changed.length} `
+    + `-${report.packs.diff.removed.length} `
+    + `version=${report.packs.diff.toVersion}`);
+  const findings = report.audit.findings;
+  for (const finding of findings.slice(0, MAX_PRINTED_FINDINGS)) {
     console.log(`  ${finding.severity} ${finding.code} ${finding.path}: `
       + finding.message);
+  }
+  if (findings.length > MAX_PRINTED_FINDINGS) {
+    console.log(`  ... +${findings.length - MAX_PRINTED_FINDINGS} more `
+      + 'findings (use --json for the complete report)');
   }
 }
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.rehearse) {
-    const report = rehearse();
+    const report = rehearse({ keep: args.keep });
     print(report, args.json);
     return report.ok ? 0 : 1;
   }
@@ -176,6 +213,10 @@ function main() {
       return 2;
     }
   }
+  const packOptions = {
+    packVersion: args.packVersion,
+    previousPackVersion: args.previousPackVersion,
+  };
   if (args.apply) {
     if (!args.target) {
       console.error('ecc-resync: --apply requires --target DIR');
@@ -184,16 +225,23 @@ function main() {
     const report = applyEccResync({
       oldSnapshot: args.oldSnapshot, newSnapshot: args.newSnapshot,
       oldPin: args.oldPin, newPin: args.newPin, targetDir: args.target,
+      ...packOptions,
     });
     print(report, args.json);
     return report.applied ? 0 : 1;
   }
   const report = planEccResync({
     oldSnapshot: args.oldSnapshot, newSnapshot: args.newSnapshot,
-    oldPin: args.oldPin, newPin: args.newPin,
+    oldPin: args.oldPin, newPin: args.newPin, ...packOptions,
   });
   print(report, args.json);
   return report.ok ? 0 : 1;
 }
 
-process.exitCode = main();
+let exitCode = 1;
+try {
+  exitCode = main();
+} catch (e) {
+  console.error(`ecc-resync: ${e?.code ?? 'ERROR'}: ${e?.message ?? e}`);
+}
+process.exitCode = exitCode;

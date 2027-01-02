@@ -27,6 +27,7 @@ moved here without deleting content and with links updated.
 - [Imported ECC agents and skills](ecc-agents-skills.md) — import inventory.
 - [ECC personalization](ecc-personalize.md) — recorded decision per piece.
 - [Inherited ECC guides](ecc-guides.md) — adapted guides with pinned provenance.
+- [ECC re-pin/sync policy and procedure](ecc-resync-policy.md) — manual sync between pins, changed-only audit, converter, packs and rollback.
 - [Installed global stack (ecosystem)](ecosystem.md) — declared components and versions.
 
 ## Product, method, verification and maintenance
