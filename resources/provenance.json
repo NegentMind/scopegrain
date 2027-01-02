@@ -7,7 +7,8 @@
     "sources": [
       "provenance/evidence/2026-11-17-provenance-audit.md",
       "docs/provenance.md",
-      "docs/ecc-agents-skills-inventory.json"
+      "docs/ecc-agents-skills-inventory.json",
+      "docs/ecc-commands-rules-inventory.json"
     ]
   },
   "entries": [
@@ -1256,6 +1257,22 @@
     },
     {
       "kind": "command",
+      "id": "aside",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/aside.md",
+      "sha256": "81946c4d00da64a65c3650c14adebb0051c09fc12560e7b472616e3e64a0b933",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/aside.md",
+        "sha256": "828d2739fce0b0d1cce5b5c69b277c445f21c853547e23b317d7fb0cb63ed800"
+      }
+    },
+    {
+      "kind": "command",
       "id": "assess-release",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1263,6 +1280,22 @@
       "license": "Apache-2.0",
       "path": "resources/advanced/commands/assess-release.md",
       "sha256": "c13b9e33a4d41622c2eb699c5ace9fc58603eb5ee0f79ce2ca5ceca1e5082fa4"
+    },
+    {
+      "kind": "command",
+      "id": "astra-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/astra-review.md",
+      "sha256": "79e7e6d06ec8e26caaf6131e701030fea1a5c122bb40d11c8078ce1073fd8400",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/astra-review.md",
+        "sha256": "31b53ff6091e0204eabc78cba2a7bdbd17fdd3b1fc9ee535a33cb2c1b53612d1"
+      }
     },
     {
       "kind": "command",
@@ -1296,6 +1329,86 @@
     },
     {
       "kind": "command",
+      "id": "auto-update",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/auto-update.md",
+      "sha256": "d7e16e7d44c4a83a94fe7640aeb92918b6d1cc9ea4ff2118c27addf38bc48965",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/auto-update.md",
+        "sha256": "62d0ba8ffb66b721b2246420239a0932a7edc38ab143651d06a49c7e989fb443"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "build-fix",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/build-fix.md",
+      "sha256": "233a9626d06bb987cc61a5926197fc8cd083ea4bc3139116be032142a4aa91ab",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/build-fix.md",
+        "sha256": "2620e3b8733d227205b0d48c3ac0b68db026c6bb97a3049bf927917d7eb51189"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "checkpoint",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/checkpoint.md",
+      "sha256": "3431272c080b9a564c73889715494cf4833dd4aaafe36106b0424c8170ef0aab",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/checkpoint.md",
+        "sha256": "92926e49d18f18d52244f14d5f0962e69b2fc9c65dcf3b5775b1649a2aa494be"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "claw",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/claw.md",
+      "sha256": "bbbba75bdb149e36f3e6c8f2ab9a0d441e2f7d32224ce4d1fd2cbe76424a3966",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/claw.md",
+        "sha256": "d19e4c1b61bb256430b7eb333ee0a2d3542329e865dbe6a1303455bb3a708b26"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "code-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/code-review.md",
+      "sha256": "281665635ca1e7683f4b5ee210a7ffabd4da327805415e84ff77b045c9a610ae",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/code-review.md",
+        "sha256": "498f466567103f5466098a6e3b69b2794e380b76645440292667285801a70858"
+      }
+    },
+    {
+      "kind": "command",
       "id": "compare-options",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1316,6 +1429,790 @@
     },
     {
       "kind": "command",
+      "id": "cost-report",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/cost-report.md",
+      "sha256": "4daebd72f3f0a01d50a29167889557cb11c5e4b33d990efaa3cacd090f0e23f2",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/cost-report.md",
+        "sha256": "c882e0e11372c5ac67e0b72ffa573c64363125504db53bc4025728cc1bdcd912"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "cpp-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/cpp-build.md",
+      "sha256": "668edebae9000eb161ed63150bfec5d3686eee07f2e93f3337cf062331271cc4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/cpp-build.md",
+        "sha256": "0850ec6adad0e96d832ebf584c34788a8d98998a8e05743166c1c1e0057c23ef"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "cpp-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/cpp-review.md",
+      "sha256": "683eca4d8a2fd0abc0b12411e843a153905fc9d169317e67b8b6738446221f93",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/cpp-review.md",
+        "sha256": "58a0e058207bb8e96d6fe02f1a71db77157f30121dd5c7aec32c0f4a91523576"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "cpp-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/cpp-test.md",
+      "sha256": "f09da11d22878e2cda6d11fc7276aec1c5b4783d7bd762f6b1ad99cfb24f8811",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/cpp-test.md",
+        "sha256": "6bd5d550a008568a9227c942c9b71038c430ab63b32fcf96d0a9b5f416eacb9f"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "docs",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/docs.md",
+      "sha256": "98cc2bb608888a49b9605d1435983ea9c2c894e31bd91d1771cd9ad6410e1509",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/docs.md",
+        "sha256": "b15f9d6a9b3ad2fb046eb3a60aea21e06c51dd09521f8a989e5e55c6e2a0c7c8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "e2e",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/e2e.md",
+      "sha256": "3417c8fba90573387443522e67c5d47e639c680059f9d1f7a2c554ab8704e513",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/e2e.md",
+        "sha256": "97ef29c9355344bd25b4e963e519f3eaf5b0c6f43a9174f47c9c5d1b4dbb579e"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-agent-sort",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-agent-sort.md",
+      "sha256": "095b644d25b206c7e8515438d31c3f9048905f0f03d1fd5d94e0a809c3920e6f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/agent-sort.md",
+        "sha256": "3f1ba7db2fdf72c1086e0b476c21545c99703ed4c4b395624fda14b0fad4146a"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-context-budget",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-context-budget.md",
+      "sha256": "529ba5843141825affcf37e4deed57374142855c4092dd29694e676c14ef3857",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/context-budget.md",
+        "sha256": "a7dc1e43e60c5f7e8aaa3d3f2451dc6d01f71b11420bf8e4cde3a34df6c9f766"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-devfleet",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-devfleet.md",
+      "sha256": "e426b31f40171ba667f3dd8063e7c8c793d64c94e8104dba5a21794f03184317",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/devfleet.md",
+        "sha256": "f06c1f0fce5bd54b4a26f4c28a1cf9724d9cd76d40d3f92882b52b2affa98667"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-guide-command",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-guide-command.md",
+      "sha256": "8b7517c9b38d22fef51b22da72ed7d0b4d42398da8fe3c25236da589972fcb5c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/ecc-guide.md",
+        "sha256": "e96cf0365e21f2b54270de6564593c274867ded288b86cd8e8a708b44d12d83d"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-issue-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-issue-review.md",
+      "sha256": "ee2fbcc9803cc02d0ea121a98aae07974ba3b930a1d53359e3242ffa6f774ae5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/issue-review.md",
+        "sha256": "a58cbffadb3fad1948ff3e0845824c12ff9e3d16cb5ca868d32390262b22adb4"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-marketing-campaign",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-marketing-campaign.md",
+      "sha256": "a73274749bc44ec87a56e48ceb99a986e2eaab535bedbdd4ee4ff85e365b2ea8",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/marketing-campaign.md",
+        "sha256": "58b3eb75ebcc4ca1399dcf7b8e8e135cf0af4fcd476d1de6ce4c34f88c71eec9"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-add-feature",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-add-feature.md",
+      "sha256": "08d41810bf121a325cfc29582c0bb9314931fa50fb233a97b430fe7a1adc0021",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-add-feature.md",
+        "sha256": "e46c1d23fc4f269713c6743b0ba403f13916c0c617ca2e4e0526efc897c133ed"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-build-mvp",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-build-mvp.md",
+      "sha256": "15531f3549477a0aabff93d324cd0eecaf167197d4d6720240ff484b3cba4f64",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-build-mvp.md",
+        "sha256": "2180c00649cd6c73e2e1a204f0039b317c192e9ca4dbb69d1cfae88aa23543b5"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-change-feature",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-change-feature.md",
+      "sha256": "2a8a2db55f81e5dab2e5486180c08a0e03b090add130fc9bc584c44be0ced3f5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-change-feature.md",
+        "sha256": "9315a445ddeeb50410e5a3893f930a2db3a19ca14ec5121b3071fe4b834375e8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-fix-defect",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-fix-defect.md",
+      "sha256": "724643015f37b3ae8d6a386e096807051e97e779c4d222aff2f084f97b85b39f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-fix-defect.md",
+        "sha256": "9f1269a9103f49425fa24303b82846a170093e2ddf32d95b4dc12b14690652a0"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-refine-code",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-refine-code.md",
+      "sha256": "353d49e9f420c06285e791ffebbb060b61ebe87ccb59995f30a6c8154050743d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-refine-code.md",
+        "sha256": "2f282b49d84b15cfcd5a0c75c31d03f7f30a8ba4936bac1029ad246402d94af8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-orch-review.md",
+      "sha256": "4e84cad3ff88c89e6db46d2f1677862d2ac29982a63a4cba33f8427f02e98942",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/orch-review.md",
+        "sha256": "31b3f1bbd92fe47f093b9e87302c3aedffcf7fcb149a90f01b1ea585e9bdf990"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-plan-canvas",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-plan-canvas.md",
+      "sha256": "1dc3b245c76501b2eb142cbcac17febc30a2fe387589e8c1b3f9ba4e6d519d61",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/plan-canvas.md",
+        "sha256": "7c5869ed155e88a1bf78f760b983d958e913f2594752bd9c5f78134e32eaf1df"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-rules-distill",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-rules-distill.md",
+      "sha256": "6857b67c2f9fcd505f3844175f2b5cd07df15094a800bdc530a9dc012946fde8",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/rules-distill.md",
+        "sha256": "212256efe142c2a33f7cd77ce4de718ab9dad168e6d51bf96bad649c18362c37"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-security-scan",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-security-scan.md",
+      "sha256": "48ec1cdf49c7c00367306aac72a36a41ed6a7602cdead9c17d78591f7bdded15",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/security-scan.md",
+        "sha256": "7df73784c48da5b2f6eeae2aa104699fe0a0c7b207e7c6a2e0ba011fe1922d94"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-skill-host-compat",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-skill-host-compat.md",
+      "sha256": "3dfa3700f15e910326654407555f4916750a5a6b7e8e90d5eb83c7d429df555d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/skill-host-compat.md",
+        "sha256": "817b39d16d42840dc28ec5725aa01d88b37574d2cb2afdb4d0e28db78823fd37"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-token-card",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-token-card.md",
+      "sha256": "89e77f7c4457608326ce5928e40606816f22eeb9faa052017d45d96f531276cb",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/token-card.md",
+        "sha256": "cad2f65d77a286cf499a5102f2d573fd8cc24ef5c29e44a8e66f8ae2ce45e12c"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "ecc-ui-canvas",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/ecc-ui-canvas.md",
+      "sha256": "3dda009c716ea5d49efcbda02aa572bc2f20a11d9b9badc29cb25aa5306b384e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/ui-canvas.md",
+        "sha256": "5bd50f51900d1d78ea5ac51ef9821825263eda1aa5bef575f56d89f8f6103bcc"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-claim",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-claim.md",
+      "sha256": "33244863a02182507fd35cea8ed079fd91ee351fb0832769c30f78d5217a43a5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-claim.md",
+        "sha256": "fab151e31f5ed680cff1e171c65870ab18dbdd481fe5b94378dc57f98b0eb6ab"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-decompose",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-decompose.md",
+      "sha256": "79b21fda4e681a5d4769f8b1777eac47ec6d9dde2c7a323a0223adc7297d11ba",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-decompose.md",
+        "sha256": "cc5ddee38eb6f87bc995e686b474b8b57e04aaf35394cfaaa3fd1ae5a579d5b1"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-publish",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-publish.md",
+      "sha256": "f22c473d209c3bc06d4b11432294eb123eefdf79b66b2bcaffed860ebba016ed",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-publish.md",
+        "sha256": "d13da877f7e0a4a632a7bbc2acf5e9fb1e28ad1d6b554f2c7cd7dd3198ce4cd4"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-review.md",
+      "sha256": "30a5e91aa8206e41c7db41a314985eaf631b37b13ce07cae25cc52457935317b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-review.md",
+        "sha256": "4c9ce11bb8d7375f6d2128e0883071ccbf4162df8ed445e565706983f6c17b42"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-sync",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-sync.md",
+      "sha256": "2bf5f0a088302c108a4c8123fd0cdf85f6f2f20f8ba66ce96e59e7973e4b1207",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-sync.md",
+        "sha256": "b191bedc4bfafb8a03818042dbc87ed175930e27a042c112c219912626dceb79"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-unblock",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-unblock.md",
+      "sha256": "57dcddf4901a997d048592f92f33031b4b5f8e825364fd6396a234efd290636c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-unblock.md",
+        "sha256": "48c1868f03b6ceda7a923d98c76206a35eefa91774a61a0d9d4c18ea5713a4e7"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "epic-validate",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/epic-validate.md",
+      "sha256": "cb167dcd03ced38a783a4163d160149a29865a33216d9a5d8bf1d6451e5673f7",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/epic-validate.md",
+        "sha256": "894516dd4de62c6c28254c841f11a6ae461869cb8e78c4eff984fb108c2d92ad"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "eval",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/eval.md",
+      "sha256": "abc44d9d422ffb3c95fb892b749d364356ffe9220bb8305946ec8291bbb9640f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/eval.md",
+        "sha256": "34b2e2386e57aa329abcab225c6baa8fb4dfad0162741788656c74825fbf27c8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "evolve",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/evolve.md",
+      "sha256": "eb842cf1a91485a1f9b3c37722005a8a78b7caf159f077c7e8549f480fa2bd9b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/evolve.md",
+        "sha256": "c8f94e2d2517539fd3e3cf05edb5a7187a887d76f2c936798e93e546f8b30ebb"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "fastapi-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/fastapi-review.md",
+      "sha256": "a2549a3076b5046a0d28924fe1ee21eacf55d3ae9d4068c89cd04dd8fe8ed10d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/fastapi-review.md",
+        "sha256": "758f6c55befc3255e5b1c1dc6df41453b21543a93b6aa9df0fb1be9e334831a8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "feature-dev",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/feature-dev.md",
+      "sha256": "5d25ef49911b446c2ad7d99a565202f7fc8495131aaf6701cc8141f00a1a8704",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/feature-dev.md",
+        "sha256": "b446c316f680a1ab709f2eabff15d5e88b57396f4581ea8b0f9260d04bd4be34"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "flutter-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/flutter-build.md",
+      "sha256": "08b7c70a2eae208a8cf24b0b2aaeaee18f4903afb8d310680bf5a075ad59c8fa",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/flutter-build.md",
+        "sha256": "589c18404b15703bd306023d0210b8f974a395dc4b00c5bc70d41cb64a0da627"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "flutter-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/flutter-review.md",
+      "sha256": "08c2b637eeefabf3ee358ddd7c5ddd16b29998f31231661a98a8ee67387abe8f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/flutter-review.md",
+        "sha256": "631142330e5884cd0dae2d404d183b0dda4c5f6b1752a21e7d1e70b0be6d2e28"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "flutter-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/flutter-test.md",
+      "sha256": "3b30f327170fa7837be1d07875c4961693d0decf5448449b76a8720cebcc7033",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/flutter-test.md",
+        "sha256": "22d547f9a255ddbbcebdcc90ca48a6865896f8cf00d39ed5d3e49504d716c363"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "gan-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/gan-build.md",
+      "sha256": "9939feee56ff634b957b9121b6f080cba496f9237e47373f7900572423af815b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/gan-build.md",
+        "sha256": "b3c4b47a40cfcdf386b9bff327a7237ea405e97fdafdc8cd421075dfd35175ea"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "gan-design",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/gan-design.md",
+      "sha256": "63a4a60b14113784072a4d008d18969f2581f728b38581be723d848e3325befd",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/gan-design.md",
+        "sha256": "0f0d80a171d4637b1cd38998f5f260cdc445473b7b81a170f50b8491103f9723"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "go-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/go-build.md",
+      "sha256": "64ad26b86977626194cc9bcdc5012a616332d01b3b6788b49598199f4dde1a48",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/go-build.md",
+        "sha256": "916659397d2e01f9bf211fca43a8a2f79eb73d6382fccd516b240b5d0e5f37a0"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "go-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/go-review.md",
+      "sha256": "062cd769fdefa4871909779c158c20c60ad20dbdd44f4d794bac3b866ae6a54f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/go-review.md",
+        "sha256": "73a29ec62007e25490d0962ed52fe196eac3df31c6ccd774b10c9a8e07b63b39"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "go-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/go-test.md",
+      "sha256": "682795feb8e1f6354a8462e8a5b85c7892dc66a189c7beb07a24f59b7b63c77f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/go-test.md",
+        "sha256": "4e091753684305224b5b8f5f497cb66f14383530659a95b9d327f3c8b3b2c0e3"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "gradle-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/gradle-build.md",
+      "sha256": "ca9bcff853840ab2079729ab4aab77e7490e773d9488858ece67f7c39d2c9dd6",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/gradle-build.md",
+        "sha256": "c2aa086148316326ae10ee97229d040a0b7a9b743c016bfad4032ce96bb097a9"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "harness-audit",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/harness-audit.md",
+      "sha256": "c2a7bdd3115b4208b9f7db0b92c5fe1447c29fe085c298ff2a11209c66d88ab6",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/harness-audit.md",
+        "sha256": "dc420f85cdbfab6671338227b5673b4feed564c4294a12c304b6d79cf0346ec2"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "hookify",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/hookify.md",
+      "sha256": "161dac47175174b76431b61b65626214dec359129da60db10d8025b72c43a947",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/hookify.md",
+        "sha256": "1e2297e2b80d9473a9af1b4999b9a67366e2337b16ba5022b88bf17ab7ca5130"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "hookify-configure",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/hookify-configure.md",
+      "sha256": "2e66d3bec458dec87f7fa31e5a33d47ecb760fc1197e9924cb4597275e7b3559",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/hookify-configure.md",
+        "sha256": "a059c23f885d36e3597daa03b7bf77cbb79a2a87e5856ca4bede4eb3b816082a"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "hookify-help",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/hookify-help.md",
+      "sha256": "1c1a445b66d63a78d93148660eac708828583340343f6abd1702d3b028dcb34b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/hookify-help.md",
+        "sha256": "088f97d3ce97c43f47a1e02ab9c7fbe0f4ee1917c96d9f56d30be0a1813586d9"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "hookify-list",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/hookify-list.md",
+      "sha256": "bb015c6bcab3e7b25c0c61fddeab8de5f7be78d51d91d6e027066aa543545020",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/hookify-list.md",
+        "sha256": "b513140d7a93527d5d8beabd4cb1aacaa296c00ac96586bc946466014f31a3cc"
+      }
+    },
+    {
+      "kind": "command",
       "id": "implement-task",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1323,6 +2220,54 @@
       "license": "Apache-2.0",
       "path": "resources/core/commands/implement-task.md",
       "sha256": "f53dea716edafae114e1734d07437d61b50a4f21fecd10cd66f6669e263dc60a"
+    },
+    {
+      "kind": "command",
+      "id": "instinct-export",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/instinct-export.md",
+      "sha256": "993c672de92662ae97c7d2abeda27f2943d552c16c9dd78b687d2b71a6f5f482",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/instinct-export.md",
+        "sha256": "cd2052ae1b9c49f75ad81aae6e236be959cc6656d32e3b8f3e6e13d2d3bd2d3c"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "instinct-import",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/instinct-import.md",
+      "sha256": "78c227e6a8ee7d1f1c00cf67963b23174d2342cfa6d2e32e996164c347a2f2cd",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/instinct-import.md",
+        "sha256": "30514ada563953a1eafa46a09644831969aaae7672068777267e0b801814e7d9"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "instinct-status",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/instinct-status.md",
+      "sha256": "f478aba1b51159457c3f92c91944168f53badd56101b04db78d6d0c7f2a1cae7",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/instinct-status.md",
+        "sha256": "7a99d6cf83c7a31f473fdda8a9be84d21ceb97ac51ba8802a7c768c7a2213c11"
+      }
     },
     {
       "kind": "command",
@@ -1346,6 +2291,230 @@
     },
     {
       "kind": "command",
+      "id": "jira",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/jira.md",
+      "sha256": "e2540feaadd9609e11abcf4a6d1618144404662039fd346b6cc8964e5b51678c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/jira.md",
+        "sha256": "0503ced85e1144d03c1bb32f0f34003c9cc6c8f17d05a516ce6d5902a5f62c8b"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/kotlin-build.md",
+      "sha256": "187aebb6647a56ae31857d4da38efa149134b63eba2fbf9b5009a0b67887b2d4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/kotlin-build.md",
+        "sha256": "2a5ea5ae245b5ab54d22cd2c539890fee4695ad0bb93b38898f15d4452044564"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/kotlin-review.md",
+      "sha256": "8a7e02aeed6be0496815df17b93df4f9e31d189412c137e82276b74cf33ad320",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/kotlin-review.md",
+        "sha256": "3b18cb5e03a577a411d77c44bd47cfd1007666701d7aa3c0d850bbb73ab3e3c7"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/kotlin-test.md",
+      "sha256": "3057a558e405e089c515058c5d69c5a8390c53aea09d5b1fbe034969967ae105",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/kotlin-test.md",
+        "sha256": "4c6dd961714ecacddf8fc7c72e9930b323100a7a5eef8cc0f40e176f2ee2044c"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "learn",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/learn.md",
+      "sha256": "c06f16fb21e67f552ab5551dd20c7b29f4cf5b76c9739b40da29e4b616d2518e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/learn.md",
+        "sha256": "8fbb0ee1f344f47f4f1b8595231338a28bdc0c015daa4644af3b343194bae0d1"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "learn-eval",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/learn-eval.md",
+      "sha256": "c483be713feb88bb90b99de4a11ed772f078dfc6c8b74966e15aca5f5b5642e1",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/learn-eval.md",
+        "sha256": "130ca626905237a4f6c75314c304f26a49f291794fc4a5e8e8747d7850db9082"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "loop-start",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/loop-start.md",
+      "sha256": "55f5fb3ecc03ead4fc2901b9747c8e7d814a9c75d206a4facdc8424ea032e601",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/loop-start.md",
+        "sha256": "f12ce22d669072226a0df8a98f1421cc1318752e7a3e2d5eae0fe99cbb6f2f3c"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "loop-status",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/loop-status.md",
+      "sha256": "fde200abdb7598e320fa31c6447e28a8f4b5a7f5cd539f44458b2a6526f217fc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/loop-status.md",
+        "sha256": "74ca3ff7a7249f5d0bc7f87cdec882ef1f682ebc6567653eac5bb7ebaeae8b2e"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "model-route",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/model-route.md",
+      "sha256": "edff67165996c475f2714dd7bfec0577853965bb090054e7890093ea4ac67872",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/model-route.md",
+        "sha256": "2e9789cb610bfa1a382dbaa46480a03aa976445d23b9ff719e4358bafa7292eb"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "multi-backend",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/multi-backend.md",
+      "sha256": "ccf26e403c0a04f5cb0311a1123c54d5c4f1d139c7c5b7291b3b495988954fe3",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/multi-backend.md",
+        "sha256": "ab0408f26ec89a0856ce30212f5828baec2162eaf98bac82366023497b8e6ae8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "multi-execute",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/multi-execute.md",
+      "sha256": "9bf4f7152301164d6be96ac5fb65451eb444a81ff5d7497f498d3e22a798d8dc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/multi-execute.md",
+        "sha256": "26bd2791fea77376866199dfe61fab3014a23563a507ac41cbdaa0a5b3ab02b4"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "multi-frontend",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/multi-frontend.md",
+      "sha256": "b632d0c091ad36b0a97289190b49f97edb93adaebd3b6cad58e6663962b2788c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/multi-frontend.md",
+        "sha256": "6bd7aa24a69de287762f4b1b9bbb7e5b9267e5de565d4dd058979f9ff2bba068"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "multi-plan",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/multi-plan.md",
+      "sha256": "9432bc88340252e3a5ebfded3b939a331e7a6bc1f42caf19c1836457a252d131",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/multi-plan.md",
+        "sha256": "127dac50706cf2b04e8819811655b97ef108a514fd74c2db7199f9c67b740119"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "multi-workflow",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/multi-workflow.md",
+      "sha256": "a71d3afa757e2058bdff362b8bf244402c10c1d00c124923b427189347cbcd8c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/multi-workflow.md",
+        "sha256": "d2e3978fcd9f16ec9825ee02269ac0617d6fb1eb7962aecbaffd1c07108133bb"
+      }
+    },
+    {
+      "kind": "command",
       "id": "orch-review",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1353,6 +2522,54 @@
       "license": "Apache-2.0",
       "path": "resources/core/commands/orch-review.md",
       "sha256": "4515693d972f4af6b3a59b449c343e04bf48fe5b16d3a306fca0d1c9fbb1c9d9"
+    },
+    {
+      "kind": "command",
+      "id": "orchestrate",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/orchestrate.md",
+      "sha256": "8751af20bb3a3d29ac3bf5273c4efb8a5d3308f1e26ac54aa0e802c1db293014",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/orchestrate.md",
+        "sha256": "d1d95cf500e98fa89eec16971c39e4be54659d334b3e9d0abbe96e4fcf54616a"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "plan",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/plan.md",
+      "sha256": "7b5bcac67bdbd15bc5fed75db348fb9b2141b6db198da3f11f638e03a06b191a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/plan.md",
+        "sha256": "8d0caa8380eba2f2550937553c9c8c8f253c627cff662f0c333e6ad982706e3e"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "plan-prd",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/plan-prd.md",
+      "sha256": "9651ea998ff5ba5ba5d5e134c71c9510d51795f61d7240bd5cba60ff95c80cb9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/plan-prd.md",
+        "sha256": "eef91fc48d8725238e4a23625156efa046e8ba51fb03e97b4162a2aa7cfb66be"
+      }
     },
     {
       "kind": "command",
@@ -1376,6 +2593,294 @@
     },
     {
       "kind": "command",
+      "id": "pm2",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/pm2.md",
+      "sha256": "c06d5c5c6604a66db62138b6d5469d385337bebd3f2520d38f06f928282f0a8e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/pm2.md",
+        "sha256": "daef0378434ae10f9c329d67854eb9750732dfe52d83e0c28fba30fcbda2323e"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "pr",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/pr.md",
+      "sha256": "f43afdaedae211b0b283f1550429396b6c8bc08fcb12dc960d0f0991ee60c268",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/pr.md",
+        "sha256": "52405eef320c18004d2bbd3b803ffdf944a146fcec90cbc376c00397cfa27530"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "project-init",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/project-init.md",
+      "sha256": "3e290aeb4a70fcf7d0b5f75b2ccc67edc412bdecc34f26cfa7b6589d881824ff",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/project-init.md",
+        "sha256": "8e5638640704fedb6271a764036ab4f57bac11f5947a5241492e6b427092e674"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "projects",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/projects.md",
+      "sha256": "9efd4907147490cf12471821d0ef9dc62403df968a67e8aace91d66884aa5acd",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/projects.md",
+        "sha256": "dc939242028d24119b985e6ad4fee3d6c8185f6bd19c716535384149bc9876f3"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "promote",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/promote.md",
+      "sha256": "0dac8f5ff73b2bd615e19bf3ec28a6a030c9a2c50b4821885cbeafe628cb41d9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/promote.md",
+        "sha256": "8d2faf47b1322c24a1dfa221b2f5e85b9e766fcd1d460c157c472246a3b86846"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prompt-optimize",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prompt-optimize.md",
+      "sha256": "c50b9ad84bcb7af8b8c25562da8e9dad6a23a3dedf41fec3b4799fcc9c6e2d3f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/prompt-optimize.md",
+        "sha256": "fd1f31a9bc5d6f21e2c69bc9da6fc4d1cc57aed474bdd517e5493f701abc4f53"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prp-commit",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prp-commit.md",
+      "sha256": "615165c7176306f46d9fa860f83fea7f0593d9ce6039f7b18f79d2504c1fbe96",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prp-commit.md",
+        "sha256": "b0714d5d50c87b645a47d31192ce13c216a3717d9a0f95b6cce21f9157e5a0be"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prp-implement",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prp-implement.md",
+      "sha256": "0c62783c78d4239d564e041f70532d741120f654cfef1d32e27365386d43b122",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prp-implement.md",
+        "sha256": "c7b2715c7068a2457ad9d5da9bb9da51ad0a8f4ed2596806ff02825c5927590b"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prp-plan",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prp-plan.md",
+      "sha256": "8172e0bd77203cc7b539ffcdac2b8e7c62f3155b4b43917e36f27ba9ba8c8cf3",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prp-plan.md",
+        "sha256": "d7dfc27704dac9b98b8755e1324de141503565bbb39e236422307e8046af5acb"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prp-pr",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prp-pr.md",
+      "sha256": "0a1f0ee2e1f717373a3cd80fa89f37a0bebf7acc6ba4e24b22d75fc36739cc9f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prp-pr.md",
+        "sha256": "84dd61ed251511c4f2e83a3a5657698dd1f534edf388540ea07e79cd0a4170d4"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prp-prd",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prp-prd.md",
+      "sha256": "e6915346a603b2c2dac5783ee3f05e12fdea6ef3b6fac43b70f0567b14da0d94",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prp-prd.md",
+        "sha256": "ccd0082c4df1395a272d735765a593891736c48a0bcfbf2f296f84eca5b8509b"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "prune",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/prune.md",
+      "sha256": "2a9bf7870951d6608b514cf7f8875ee86cb4cc98d5ad403275f10f4a55dc0b11",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/prune.md",
+        "sha256": "19addecbc1b224deda7e3a55a16f7412a973958e4be9cdaeeb93449ee9d37598"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "python-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/python-review.md",
+      "sha256": "e6d587c8c6625dd79973e0877eff4dfa7d3b67bc690db5fc4653292bd3632283",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/python-review.md",
+        "sha256": "7982b50c59cad83941400a436c1d1001d73fe9bdba6cb84a3ac7c6d43f394c99"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "quality-gate",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/quality-gate.md",
+      "sha256": "84fb59df788a7bb244dccac6706118c3411d2bc50183cbc796738587cd588c85",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/quality-gate.md",
+        "sha256": "a3ed90f43a1cfc2cf9b85163ed22ddb6102c10f7ad4d02b76b4e2545e3330298"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "react-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/react-build.md",
+      "sha256": "07693edef1841b0db29b60bdfe4545b165f48fc02301a6f4d5f0fc5f282e3080",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/react-build.md",
+        "sha256": "940f084f8558e1f459f30e7144fce83e069efa180601650485869d329df8f607"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "react-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/react-review.md",
+      "sha256": "f82b3276a2767889b17402f3bfece5b8bf1622a41aee5e177f04a6bd1ab6718e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/react-review.md",
+        "sha256": "e2a41010af97104e3f6819b7a6ddc381b529c8b6a0cac46e8cfc13578dc51cde"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "react-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/react-test.md",
+      "sha256": "6dd20dd3427f80c1aa1af3daa79c690ab706878f9f143b37310bb390cc132120",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/react-test.md",
+        "sha256": "1c87ad417400006ad380bccc7c17b1f1fe71148f99f4a3015c0b6a7d5baf4edc"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "refactor-clean",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/refactor-clean.md",
+      "sha256": "e63aafa9eef51b7588355afbbe5ace8638fe35d4855cc22a6e572f906729da44",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/refactor-clean.md",
+        "sha256": "be911e404a89e79cc878e20ba28b0feeacc2350db8710624622d88a453bf13db"
+      }
+    },
+    {
+      "kind": "command",
       "id": "report-status",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1383,6 +2888,22 @@
       "license": "Apache-2.0",
       "path": "resources/core/commands/report-status.md",
       "sha256": "fbd49319cf04d4660bf05cdc8392f5baa1134b19176696bd6ebc78fd9fa1b877"
+    },
+    {
+      "kind": "command",
+      "id": "resume-session",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/resume-session.md",
+      "sha256": "17aee3cb9a5b39578fc2a8d8fcb0db59a92928e0eeba7f519c8f13de09441dd9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/resume-session.md",
+        "sha256": "b09bcb22feb10adbba50accd5dd97d09b60897aa94d05c6c12b6e579cb69cbac"
+      }
     },
     {
       "kind": "command",
@@ -1396,6 +2917,22 @@
     },
     {
       "kind": "command",
+      "id": "review-pr",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/review-pr.md",
+      "sha256": "68a76bfeddeeed9a49dd5a723f525bb494b7779596eaef16e1c0af1e1c232b82",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/review-pr.md",
+        "sha256": "48968023b079cd4952cd4f750a0d3ea537643871d17c441ec88a16a14fe81954"
+      }
+    },
+    {
+      "kind": "command",
       "id": "rollback-release",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1403,6 +2940,118 @@
       "license": "Apache-2.0",
       "path": "resources/advanced/commands/rollback-release.md",
       "sha256": "d429360d140c9b10df12aacce0dfca9c9db3f1249418b639242178d53e1b6edf"
+    },
+    {
+      "kind": "command",
+      "id": "rust-build",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/rust-build.md",
+      "sha256": "d436d5f9c5b70439e9613f19c92875477c9d83ad7dd00b4bf1529e298f16f76d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/rust-build.md",
+        "sha256": "94f2eba2a0ea2d4178583ba86808cf7117d7e0bcf76dd3729f840cebcda01560"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "rust-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/rust-review.md",
+      "sha256": "bcb77913c1324e1443e7c26c732ec30c15d6a0e84fb360ee396df83957fa15d9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/rust-review.md",
+        "sha256": "19e9eb0c5805e982f9d864202dde19c49b394e8d8e28030b3aeac33c157d812c"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "rust-test",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/rust-test.md",
+      "sha256": "da15e5aa1a5b5657ed9483d88eddc207cffc0f0230cf585a9ec2e3db1960058c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/rust-test.md",
+        "sha256": "1c73649d877a9b023e1c0b013f54fa9f7e733a14fbcbf2e49e7742d4e80bc86f"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "santa-loop",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/santa-loop.md",
+      "sha256": "e3b4358a6f852e91ad6d5082a3e7235004eceed0778d5d1da4f0141e8e1f03fa",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/santa-loop.md",
+        "sha256": "90bd29c26a822f2a1062664f7f4004997f3e6853322809a63d3be3b1c23c23db"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "save-session",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/save-session.md",
+      "sha256": "e2904194ad117eb2bf264d71daabd64e080ffd2d47b28795e1f78e937e8187d3",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/save-session.md",
+        "sha256": "a9488a8819d6c65fe4777f07ea72de6b0c4ee94f90c6bb33b3b8841916222db4"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "sessions",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/sessions.md",
+      "sha256": "e123efec97c2fa3d860af70c41eaec7403e3a9e3c4d5c31f663908b8075a9370",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/sessions.md",
+        "sha256": "c605840846665ee89ce7c8897f458eab546c526e3f0a0523d766deb0a014ac60"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "setup-pm",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/setup-pm.md",
+      "sha256": "369571e5996e8dbc27f836c6cc08500b0c2073159f76084bff92267c45b02214",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/setup-pm.md",
+        "sha256": "d3d3b884cb610ea23d163bada81ac0fe7186e09aa1f1ec299dea1cc709541848"
+      }
     },
     {
       "kind": "command",
@@ -1416,6 +3065,38 @@
     },
     {
       "kind": "command",
+      "id": "skill-create",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/skill-create.md",
+      "sha256": "3d4c0c006f10583e3f891b64665111048f3c5999cb0940c9c778d28bf5f9280b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/skill-create.md",
+        "sha256": "d90b882c5af825951a1b99e82b40c2ea9c611dab5d2aab26bc2da7a26aab1fc8"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "skill-health",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/skill-health.md",
+      "sha256": "19a901624410188cdf1a940dc8f21338b482d73b99ca72cc73c63a1a3b4128f1",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/skill-health.md",
+        "sha256": "e64f12b3e922df96ccad1c90fa24d6cc68f5bd7f08d49973d573d5f80dc6e825"
+      }
+    },
+    {
+      "kind": "command",
       "id": "specify-change",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1423,6 +3104,38 @@
       "license": "Apache-2.0",
       "path": "resources/core/commands/specify-change.md",
       "sha256": "375be133d3b2afaff80e2db7af0e97e813b00371f19543b70dbfa50dca530293"
+    },
+    {
+      "kind": "command",
+      "id": "tdd",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/tdd.md",
+      "sha256": "de895a5bd3c0165f43b766a00b1d067d5546fc210e205b2cb3f7987c1e702b94",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/tdd.md",
+        "sha256": "0239245569fbd46c7f0d2b40390d1c7c3e2bbdbbae580c2153234d8e2cee0acd"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "test-coverage",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/test-coverage.md",
+      "sha256": "13f2976e3e6d1e6fd22d46f20745a37d3d5d233bc3efad4babd001c7cd422b67",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/test-coverage.md",
+        "sha256": "f492c2dac27b98118cf965ae3071e044d7292ae9299e661bb01e2e6109d20711"
+      }
     },
     {
       "kind": "command",
@@ -1436,6 +3149,54 @@
     },
     {
       "kind": "command",
+      "id": "update-codemaps",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/update-codemaps.md",
+      "sha256": "9e1b6a4728c14590bef5624e1a17f7d934bf13fb95c2c4ba97083796b5558219",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/update-codemaps.md",
+        "sha256": "dee7709ae4044862fd947e17048f8af170145b70ac53dfe01caa672a903853ea"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "update-docs",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/update-docs.md",
+      "sha256": "490dc62319714b832edcbee5eec9410cb3697ab6aabc4e50a89e99fb4b4dd1a5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/update-docs.md",
+        "sha256": "f0f4645d697c7c5874b79c64218cd2057a291cc6301f6a044cb2bac5ccc14f4a"
+      }
+    },
+    {
+      "kind": "command",
+      "id": "verify",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/verify.md",
+      "sha256": "d80cb5e9d6c596a136940732a41112dd351fc541ac275097113273a4746abaef",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "legacy-command-shims/commands/verify.md",
+        "sha256": "4cd8df723451c33735b6dd6ab43c9161b388e32a0a7804f78d759123c9de15e8"
+      }
+    },
+    {
+      "kind": "command",
       "id": "verify-work",
       "bundle": "base",
       "origin": "scopegrain",
@@ -1443,6 +3204,22 @@
       "license": "Apache-2.0",
       "path": "resources/core/commands/verify-work.md",
       "sha256": "005d84e4b4a2c59f087e8e0ec399b9a54a971ab918aa97d7970da3bd9e674d3e"
+    },
+    {
+      "kind": "command",
+      "id": "vue-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/commands/vue-review.md",
+      "sha256": "22dcb12025ef0080310a3733575f5c68911121e88b2624d06b2251a5ac989b30",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "commands/vue-review.md",
+        "sha256": "bd9fe40b1fc015a8d39a7db5e955ccd54f57eafb6e9db367a195dcd037b3c67a"
+      }
     },
     {
       "kind": "mcp",
@@ -2076,6 +3853,70 @@
     },
     {
       "kind": "rule",
+      "id": "angular-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/angular-coding-style.md",
+      "sha256": "8e98fa4ae34dd7d27ce162b977f9c4687366e51f0b207aa5677cbdc87b425c2d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/angular/coding-style.md",
+        "sha256": "07ff77e554dad197c179c0fbd6b70dcbedbe4e038e95e60da0475134a5be856c"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "angular-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/angular-hooks.md",
+      "sha256": "398f036d01a398d4e9473b4c33d78c83d1818429411126d0709bcd90deae4f0a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/angular/hooks.md",
+        "sha256": "321620abd2771d766149f5d38edc6b0f6a70fc49cdf4467bf3d81985668fa088"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "angular-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/angular-patterns.md",
+      "sha256": "cbe7c3f3b7771eb66e03fc1590a8aa0635cf2ee3218fd867bb6b5c111707244c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/angular/patterns.md",
+        "sha256": "dfe588461b1d1b4d63826559c89a22dec3a61de606db5ce249b01c5cceb6b887"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "angular-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/angular-testing.md",
+      "sha256": "d4e986134a31cf59e95c912d6110a1bbb5396d0e9db37bdf59ae6e01a8b7468d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/angular/testing.md",
+        "sha256": "db8e50e1a0eadf989399c69923ff939b857a82f2b7deedc6cfeef21f182ed0cb"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "api-contract",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2086,6 +3927,86 @@
     },
     {
       "kind": "rule",
+      "id": "arkts-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/arkts-coding-style.md",
+      "sha256": "b10751ed051f6c8efd7d10f1dbb9010324f538913d21f071a6fcdad735304072",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/arkts/coding-style.md",
+        "sha256": "6b7bd08dc321bc5acba53467918fe2ea8c24d8347ee41c91a2ad89969b2a071b"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/arkts-hooks.md",
+      "sha256": "43d19bee59ea7647d2d54551878208f7d47240b7b2cd419f7fa813d960d02750",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/arkts/hooks.md",
+        "sha256": "58bc4133ecdf5bd81fd32fb228206a552445cddb0e868228d829fd390a807b2c"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/arkts-patterns.md",
+      "sha256": "1c8b769f893404e38ee360ac02fd62a1fe0f284a25a1dfdd5da152ebe416fb4b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/arkts/patterns.md",
+        "sha256": "0b475545842fcee0777c98dbace9bac552a71c581f9630648fe28e2d5d0e1394"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/arkts-security.md",
+      "sha256": "b3800a7a98733d72564f30aac1d5a6209359a4449f221fcd95376361eeafc20e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/arkts/security.md",
+        "sha256": "68c2c51e2741e9e25878e82bae0a6364c261c0d9d2ac0052c5580218355d7eee"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/arkts-testing.md",
+      "sha256": "e26299cdd7c51e1bedd8cbbc5f42b21454fae39388a8a2ccd401dd0306ad6d1e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/arkts/testing.md",
+        "sha256": "bbb059fbb062231bc992d890c3ad4d772d61b8a7cba37b113ca74bfb07e4b3b9"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "clean-code",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2093,6 +4014,166 @@
       "license": "Apache-2.0",
       "path": "resources/core/rules/clean-code.md",
       "sha256": "4f68c626f9a37ef9a1c877609b10d7980cfc4b9391f5333217e26e35090b383f"
+    },
+    {
+      "kind": "rule",
+      "id": "common-agents",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-agents.md",
+      "sha256": "d91b49706cf5f42d13fd635ebeb19989497a3fee700d53fad9ccb973e054d4ea",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/agents.md",
+        "sha256": "999178beefe41112856cc4949781558d9eb76177522e65ef0a69e777421e4418"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-code-review",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-code-review.md",
+      "sha256": "db61c222a4aa7534b4bfd5367694dd69222ca1347f280a39a3c831cd473f641c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/code-review.md",
+        "sha256": "d8ceca52fe6629105fb7ee090a1fbeda57b641825b98e7da0a317bda4ae175cf"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-coding-style.md",
+      "sha256": "5cb1e99b660c5f021a4dc2ae5ab980ab6f1249040bbed6c29870c7f43536f2a9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/coding-style.md",
+        "sha256": "20ac0f5858257aa06b3f3faed4e97189a7949a15f22acf2f0297fc4e17a5eb4d"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-development-workflow",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-development-workflow.md",
+      "sha256": "b5b58dc5a5c6684ccb03effa2722bff751f5c6d560314ce68eb84a3cf1c78981",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/development-workflow.md",
+        "sha256": "54beaad49cd4cdde7ae6b8c730c4f7acf599d16f4b11e1cb7602ff1f0867c85d"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-git-workflow",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-git-workflow.md",
+      "sha256": "d44337b5bf4418bc869c1e0afae23bd098665275f842fa48d2161179db6e1fda",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/git-workflow.md",
+        "sha256": "e9b98f7a651e09aa8226e62b0a326f3625c6afd8177d0ea64289f9f012a579da"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-hooks.md",
+      "sha256": "e0656f6e17ee9f6b436c5598d40655a5a9a392747310db22b1dffbfed57aa597",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/hooks.md",
+        "sha256": "915c6e9c05eae855ced408a3c1f7823135e84021639f8670929339834b92d59a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-patterns.md",
+      "sha256": "49cb27b32b899fbb87a8fca0c9da94a0d6e42222b24b585202ac379c6b7d27e5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/patterns.md",
+        "sha256": "8a32c0552c8b309e961ef3f68a56ae84b0b1d411c17f23675ec26b685dea5e9a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-performance",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-performance.md",
+      "sha256": "530de242c011c6a6a9d32dd33f41d7a75f0eee6e585eef9b8a3101b08ad5085f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/performance.md",
+        "sha256": "39fd4c549823b4e10aefc4d427242ae8ac9e045ecf37affb087dc77f5faeba49"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-security.md",
+      "sha256": "c5b741df3c84e4ab226eb28b1c6aea6040cfd4878702b0533741acc45507f89c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/security.md",
+        "sha256": "58f0acc56331b8d554dd036b8a1d5b2305a908e3960ff1e2d7e55223d5918bc3"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "common-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/common-testing.md",
+      "sha256": "7264ee721a45bc6db583df4e98359fcff232b5dfa870cc873c4f3badfc4c9ba2",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/common/testing.md",
+        "sha256": "09314a247342c12698deb308c2d0ffcf80b58341274bb8f9bba63fa03ce33323"
+      }
     },
     {
       "kind": "rule",
@@ -2126,6 +4207,198 @@
     },
     {
       "kind": "rule",
+      "id": "cpp-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/cpp-coding-style.md",
+      "sha256": "6a629f0fc0794e7f976782a7f5601efa068e55e99eeea56719cccd789349016a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/cpp/coding-style.md",
+        "sha256": "3d25db0df6aa37cd58117d927020102b4e991fb820b9a6ff193058f0652be611"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/cpp-hooks.md",
+      "sha256": "41209376ebf71a4785c3bae649bb5fcfa2f43369e339f86a45a4f46e09f0173c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/cpp/hooks.md",
+        "sha256": "51c511ea9706f53399649a52030484e14317b26f717488807a1faa2a2b9e0331"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/cpp-patterns.md",
+      "sha256": "859893048dd87a5d4272507770e3f926e80e272229fa8d4336b50a3cdf7170bf",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/cpp/patterns.md",
+        "sha256": "0d4ad5083495eb234e43f65ed6e097494c06cf6886774d870fa27e6f11ffb27c"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/cpp-security.md",
+      "sha256": "9074604ffcde3c9313e0a5b764fd5b8347f3a71ec9eea540073c919056b5c81b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/cpp/security.md",
+        "sha256": "16ca65265e3202d59046a70bd925d8f882d7f8494152e4839f1e5b89a6c5a2cd"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/cpp-testing.md",
+      "sha256": "0c8381cbc004b30833317532fce532b3fae97094a4b6aa7af1341e43bb7efcdc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/cpp/testing.md",
+        "sha256": "07f8098577dbcf2bdefb24721ec571badd7c646fbe760cc2a2293455515da5dd"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/csharp-coding-style.md",
+      "sha256": "1088c9ccbbf96a814c29e866fa6f5de0180f963beb6d71b1a6fde473071c0914",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/csharp/coding-style.md",
+        "sha256": "355de4ecd0690f7dbaa78e2fe24c9b82a153247c9f23adfa6de5a49a812ae3ce"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/csharp-hooks.md",
+      "sha256": "cda4493a789fc627550bb772eed4fafe53df5f5522ed8cca7dcaea6498ed7b49",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/csharp/hooks.md",
+        "sha256": "9975e503eedc5a9a02a8ba8cee8fbee804210632db0ec00b2185ef225e3dfa82"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/csharp-patterns.md",
+      "sha256": "596726ae063b16677703d8db2d9df4315a7e682a0615c52caf63daba2226195e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/csharp/patterns.md",
+        "sha256": "05ed05365fd93ac93245244878229106eefb88164db43555d14d8bbd4999023f"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "dart-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/dart-coding-style.md",
+      "sha256": "61f878aebcd0efba277e86ea8bad4148050fb028cea338c180d3781d782e2461",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/dart/coding-style.md",
+        "sha256": "acf278be79dae9fdc323cf81059ec05fff32751617eef9bb5be3a2bdc9175f6b"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "dart-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/dart-hooks.md",
+      "sha256": "3616eb65463616cb8de40c94354c6cb507a9d52a1d15e1b1d7c677e575b0ae23",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/dart/hooks.md",
+        "sha256": "8dbf2a2cbedb962fbfed379749baddcad9164779159411ae248a42c0ebc2e9fc"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "dart-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/dart-patterns.md",
+      "sha256": "fc02239d3149577900a4dae76ca4c0cc1b93f22f16f78c249f3230ea30a60082",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/dart/patterns.md",
+        "sha256": "6fc60f9f286b04f61462e2b9e469a12a715097e71e48c1194e222795fc29160e"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "dart-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/dart-testing.md",
+      "sha256": "54cfad7f7e95d25bbffad8ad67e7c6fecd0e690fced0adf7468c92611180589c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/dart/testing.md",
+        "sha256": "b2d645c8e6da1958d913c82cf408013ada2ea14962126e1575566cea55465cf2"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "deviation",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2143,6 +4416,230 @@
       "license": "Apache-2.0",
       "path": "resources/advanced/rules/durability.md",
       "sha256": "30cdda8967827edab9ca2b28317734d569bc34b381a73db5e7ace95f0b36a159"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-csharp-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-csharp-testing.md",
+      "sha256": "0eadace9fcc79c369a8db66a7f840dcfc5974fd05f886ac4e091196de02c1065",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/csharp/testing.md",
+        "sha256": "06a7a6d57766c365483b70fcf95925ae35d4e97d06884443602a3f5bf696de85"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-fsharp-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-fsharp-testing.md",
+      "sha256": "0e7c58bbc1d1cce1a369816d7c95529062779e73edcd751e895e0ac6a51f4d16",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/fsharp/testing.md",
+        "sha256": "254b49f908e575a6216d7eac2b7b6a3234bb7ab3c32a8d263dc22f8e109f6616"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-golang-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-golang-patterns.md",
+      "sha256": "239bb908db4faf1e2062e401d6e3dffe84d8184e4a2c081b2d5d1fd6ffbe983e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/golang/patterns.md",
+        "sha256": "aca279088c39a43e8b1371d61abbb5da15206c5f52cce52443252d47ad5c5ddb"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-golang-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-golang-testing.md",
+      "sha256": "b9b5baae98e8dcb42cd85fb7f80423589b30942816286a500427d4d5a29295b9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/golang/testing.md",
+        "sha256": "b0fcde8be4ce98e34fe872cc2ecca63cab8c8cd87d5faa1e1667ee82f3707d74"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-kotlin-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-kotlin-patterns.md",
+      "sha256": "f9b48c09b38a4274866ae12feea8d36770543620ebcc94224a236e2308cac385",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/kotlin/patterns.md",
+        "sha256": "1c043217f0a9b7a5f013ce6dbfe0ef065d56ee6afcb30010f99ccdaf22349805"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-perl-patterns.md",
+      "sha256": "1004fa718f17db7c6b28d34ec675da21f154e1f726214f2e189b1aaba613680d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/perl/patterns.md",
+        "sha256": "55a86b5bca376dc511bd9b4fa2d0b29985f4d7576aae715d68b760afe0628169"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-perl-security.md",
+      "sha256": "6421ef74136c92d580a1cf586fbbf43214fcbfb5ae7d56d8f7bff6b32a2bc63a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/perl/security.md",
+        "sha256": "c3d0311c2bd9b0fbe94d079e410561fa6a918180925f86c29dfadd06d32a00b5"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-perl-testing.md",
+      "sha256": "be0e5ee242458a608dc7128293dd78cd33f41f8ebee832bb31d2caacacd13c99",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/perl/testing.md",
+        "sha256": "4e8377928b5da585aebeaa278e3f293365d84df7819cb44d8efb1b5dc4631e68"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-python-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-python-patterns.md",
+      "sha256": "9371698f44adc7d837a1dcf5cb758631f0f773bf8c9147e32bb0952f3f7b4861",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/patterns.md",
+        "sha256": "d9cab9b536321ea7efc6180668fd48820deaf571400db732f0ca17bdda92b7d0"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-react-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-react-patterns.md",
+      "sha256": "5dd7cf6aee78892ecba8111ed40a796b63e31267ba192a8a2db2e3fcf3f47e0a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react/patterns.md",
+        "sha256": "36071a93eb6f4be12718f912eae4c31eb68006134a53cc1d76101944d582c2ea"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-react-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-react-testing.md",
+      "sha256": "c1517cf295ba9509b0e470b81af2ac25a8beefe2bcc4eb62fa5ba29a2d46dfef",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react/testing.md",
+        "sha256": "ae5d05b9e4f706f73f741c3591e880b873da49a7efd02253a381960245bf655f"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-rust-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-rust-patterns.md",
+      "sha256": "43a06fa147aaba543ed33e1e445e018e3f82700d82200b4d441854398b8d6a8f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/rust/patterns.md",
+        "sha256": "08a09f7cf61991f4bdb69e388a9df546ea490c5c822aebcdd066e227cb06e16b"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-rust-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-rust-testing.md",
+      "sha256": "7fccad6a727703ba34363739af7eed2b69719fd6319a739991a7f45c88e79bea",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/rust/testing.md",
+        "sha256": "54987d858918a433aea954c272c519d7ccb113834013fb79cc77ef7e6d571c8e"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-typescript-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ecc-typescript-patterns.md",
+      "sha256": "6d98625ddd9970239fbf65bf65479c467f19fae4feb615cc685dde389f7aee0e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/typescript/patterns.md",
+        "sha256": "20870f78aa32429fe13f35b415e9f6f8f7809e39c460cf8146d181b7306159fd"
+      }
     },
     {
       "kind": "rule",
@@ -2166,6 +4663,102 @@
     },
     {
       "kind": "rule",
+      "id": "fsharp-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/fsharp-coding-style.md",
+      "sha256": "48befb6f9311fa5847281b15f67cbdd0ed4f9fa8af3a1fd11628c41ee6504259",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/fsharp/coding-style.md",
+        "sha256": "d1088a64bc2c3a46e9c00b17c8a8df4d94aba2a199881c21af7b004380d005ef"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "fsharp-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/fsharp-hooks.md",
+      "sha256": "dffd1f9059ba0bccc1117aa7bed782087b6f3d7e626c329fe075d468eb3b7a50",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/fsharp/hooks.md",
+        "sha256": "c6b9cc1afef1f8556d13c6703a13662724b413b316bfbcc832be236a998596cf"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "fsharp-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/fsharp-patterns.md",
+      "sha256": "f1c95879c88c7010415fe14e309eaae5d7d3db087b3e848b0db878ab0cdb5589",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/fsharp/patterns.md",
+        "sha256": "a120871213cce220eb41ccf5699707ac1d711f387a8e3ccc6b1b7810701429b4"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "golang-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/golang-coding-style.md",
+      "sha256": "0a7ce3d16e2b55caa8d90c602734297e1f7a01e98a7a8f8074afc12b3eabfcff",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/golang/coding-style.md",
+        "sha256": "c32f6a2715297a1637b35567bb2e65054b4b28064b4d91fad26ad688f758243d"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "golang-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/golang-hooks.md",
+      "sha256": "0713b13841f2cf82e928195ce4b6276feaeae31993746daf4518c065d3271de4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/golang/hooks.md",
+        "sha256": "518fe31d4baa4a10e2f5ae341ececb7063bbc794ef44c4cdefd7dcf75ab50cc3"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "golang-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/golang-security.md",
+      "sha256": "465f3be3cf80d82e2d775b8f6f960247ffb7aaac0e66668758ac3c8ece12841c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/golang/security.md",
+        "sha256": "72ff9516083e017b718f76e7a6f6838611fa3c02b810b3572fef7d605b38d033"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "human-decisions",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2186,6 +4779,70 @@
     },
     {
       "kind": "rule",
+      "id": "java-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/java-coding-style.md",
+      "sha256": "216003b10fe6257016904e824c119376e3c4d4547b11f207b694dfc14eb39eb4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/java/coding-style.md",
+        "sha256": "4ce94d84b6d23615ae5843892bb434dcccd3173938cfffb2701a61c17d1e9a67"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "java-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/java-hooks.md",
+      "sha256": "dc9e66468eb466365bb3425f679aa6b30d89a3fc0c87910e1f897639e049b057",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/java/hooks.md",
+        "sha256": "b3c2e5aa683bb14a804dc9a5b59c255e5de763d35abc94daac17c859cdb6fad7"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "java-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/java-patterns.md",
+      "sha256": "97578519f9113156a9dcf4d86652302080a9ca0f638c341ba1d50bab7c792054",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/java/patterns.md",
+        "sha256": "11f26e27624feecf828ac91dcb53389e08fa88ae6755dce5cf7d6ba84d36f9e2"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "java-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/java-testing.md",
+      "sha256": "31f18f13a6a6e7213f2b67908bc473573a4c876c1193b0da463ffb28a7e2ea08",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/java/testing.md",
+        "sha256": "0af52504a7c8258dbfe9cbeeec9fd88d18e0fa5492e5ed2900ff5a97e9051497"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "js-ecosystem",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2193,6 +4850,54 @@
       "license": "Apache-2.0",
       "path": "resources/advanced/rules/js-ecosystem.md",
       "sha256": "3623aab1ac3309192d3340858f22460456ae198d5730dbae23839c044501ba7c"
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/kotlin-coding-style.md",
+      "sha256": "748445b8e4c33b9aabfb564e787da0d6a631a128da0e2c87bb9bb1700e8d7030",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/kotlin/coding-style.md",
+        "sha256": "63c86f8bb5366901f3233f2b71880c4e9c0bde794bf2276745f2d2f6706d99c2"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/kotlin-hooks.md",
+      "sha256": "9583c959a72d05f79171ecf8e6b8f2d022828fc89aaeab46170a7c01e60da729",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/kotlin/hooks.md",
+        "sha256": "f5f703d6395984d4bbbdef4df9ee7875879a77551d3cc75acdf8b1054d09142c"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/kotlin-testing.md",
+      "sha256": "71eac2d58149f5f1af3464c77c770b09e730f4775699885a983b65275567a954",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/kotlin/testing.md",
+        "sha256": "441d35861a1297cabd698b7f3886c5f0bdc59727cb99fde135f8ecb06025f6e7"
+      }
     },
     {
       "kind": "rule",
@@ -2236,6 +4941,198 @@
     },
     {
       "kind": "rule",
+      "id": "nuxt-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/nuxt-coding-style.md",
+      "sha256": "7da589566419a959c255965fddba24c1580a6104e7ad4fbb7c08f6a94cc2fae4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/nuxt/coding-style.md",
+        "sha256": "33dc74dddf4c7eddeb46c9c8c3ba2014cd432c5a82becbbf445caf999f272bb4"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/nuxt-hooks.md",
+      "sha256": "ede22d176025db278440c8df1b31553736d52ecf3c65d746008d8837b67124eb",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/nuxt/hooks.md",
+        "sha256": "ccfc501f38cc67d82d3aaf646f1aa97d7d09eee907e31679027c99abb3b18872"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/nuxt-patterns.md",
+      "sha256": "d0400653e0a605ed2014b003d9a9ac7ded74b9f2a4c46249a9d6a5dc17f0a516",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/nuxt/patterns.md",
+        "sha256": "752177f220353824ae7c7a6eb9ecaa9e2638bb20233fcb8cb37d1bad0bbc79d2"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/nuxt-security.md",
+      "sha256": "b792e64329d05491035a5e4b6a3d7513717b50135e60de59a1baf35356846713",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/nuxt/security.md",
+        "sha256": "a8ef6f1cf0f5e059a05b06d904be9bab49ee9736be3a85444e12d278c3786f78"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/nuxt-testing.md",
+      "sha256": "f06b7bc697069e3615e16587b9dbfc8037e3742953c2cfc3c79f7ef0b26ac097",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/nuxt/testing.md",
+        "sha256": "2c1c9fd0006083515eb8ace54007602f1091df0b0fa35ff5d231ba64109cecbc"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "perl-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/perl-coding-style.md",
+      "sha256": "8dd79ba8f1460277209f128d61b8d2583e69b5e11e1f1af810afc3e3fa1b4bd4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/perl/coding-style.md",
+        "sha256": "4f134e0da0e332280e6c6803c5dec6edb38088c42f4bb6270c27e81f579a853a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "perl-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/perl-hooks.md",
+      "sha256": "3772f2e9bd7d61049d9715c1b61833593d866786ed348493c1253e4120fbddfd",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/perl/hooks.md",
+        "sha256": "a71f48f8b6068436a5b47c4f32291208ebd5d6b311b2ad1d393c1a0ad96c764d"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "php-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/php-coding-style.md",
+      "sha256": "3a13b3fd57333de1f0974f56bf77e99b6b79b856bed4bf276dc25c81b43f6797",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/php/coding-style.md",
+        "sha256": "e6492b2e6f90a957a2f4664f2e01640fcc5ff77a81ab44c9cee42f3590be8b59"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "php-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/php-hooks.md",
+      "sha256": "c80d5b2f1f3fd0d53d7aa93d87e2f6b1506e6760e8ec9b7f1834b99bd1de1637",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/php/hooks.md",
+        "sha256": "624c6126b5c245aaf9af301f71f46a2b059baf94ef3de5c6bdb5dbf859ec0090"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "php-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/php-patterns.md",
+      "sha256": "ad6346fe9017d1e8b79575dd123b8de766035a776178a78f3bf10ffdf49384dc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/php/patterns.md",
+        "sha256": "f370b0af1e12d067fb4263ad829f62fedbc37e6e9aedf698d3939b6ee69cd1ea"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "php-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/php-security.md",
+      "sha256": "fd83ab766762d3921a5930fb9a6ebf1b659ff9114e6c53a2aa329cd8c16d2f26",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/php/security.md",
+        "sha256": "c3ab3949fab80c9bde6d0f6925984dbd094e66b6a790c4cba29f6d74dd07d2b2"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "php-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/php-testing.md",
+      "sha256": "9310538b75dcd3d21ff544d053f5f9cda62ee531f9d7b82de17923a8396c663d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/php/testing.md",
+        "sha256": "027a2fb6619fd671060a6d8283ee6cae2898eee20f26557f75626fc2d18ffdf9"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "python-bindings",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2246,6 +5143,86 @@
     },
     {
       "kind": "rule",
+      "id": "python-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/python-coding-style.md",
+      "sha256": "d6079ce5c1bd99608a807ddbb525a9ca2e50a5e7767462ab961783c87d3fd114",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/coding-style.md",
+        "sha256": "f9d6d7a39c5f5ea809579fecac591f390fa9264c088c7e209d464d5244747003"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "python-fastapi",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/python-fastapi.md",
+      "sha256": "974959ac2bb7d331a9128e04dede39538fc3dda3dce1fac16f556b75d419278d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/fastapi.md",
+        "sha256": "e796ecbe93c4d50de6ab34ab1d8fc35db5e6bac03144cbaef09939ae5c3b6e2a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "python-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/python-hooks.md",
+      "sha256": "65529c0678a925dd406acb3dc7bf8694be52e92daa1922f1ad91e48e2f6f3dc7",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/hooks.md",
+        "sha256": "7ebd12233f6917905d5653a63afe2361450ed732fd965de55055ed5ffd3c14a7"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "python-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/python-security.md",
+      "sha256": "03a3f621cccb89724437c40573077ea9af2d3738f1c08be4ab310f5b56e9b9bc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/security.md",
+        "sha256": "6bbbb6c800cdfef23c3f9a5055ce31096a7724b51f0d528935f6c32970639453"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "python-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/python-testing.md",
+      "sha256": "ab10122cb715775f4ad53085a0d0a37a82382f788640a390753d73052c2303a4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/python/testing.md",
+        "sha256": "92655aa5047ee456501ad6605c428680bac6433965f89ce531fe79627004e8c6"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "query-dsl",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2253,6 +5230,166 @@
       "license": "Apache-2.0",
       "path": "resources/advanced/rules/query-dsl.md",
       "sha256": "8cefbda3fbd50aac325c4f624750d8d89f0b3672a2bc65d0a19fe89e2d547266"
+    },
+    {
+      "kind": "rule",
+      "id": "react-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-coding-style.md",
+      "sha256": "7d38fd658904c43e168d8cbe67718d7595093da310ea92d5a9ce67ccc3dad8aa",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react/coding-style.md",
+        "sha256": "f799684887ae82e5ebd615a59fb9aff6207328513d13052f00e97e11ac8bb008"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-hooks.md",
+      "sha256": "e7746447c1c4aa7f1ff95a0a8d128e96ebc2300a0b899fc6924d44180d3b363d",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react/hooks.md",
+        "sha256": "64154bbbc881d4b6660376581babae009351ef38f7602ca2d26a640ed253d774"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-accessibility",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-accessibility.md",
+      "sha256": "4086f7a1d7434fc59674e575f7f8ed6f576d4b807bbc564d5dbd6323b79ab676",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/accessibility.md",
+        "sha256": "7cd8adb29406c0f07e6628334bf417e8df3d71a2781c2f830b5b74177b2b8222"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-coding-style.md",
+      "sha256": "cbacd82257ec30947edb04fdb860c2cba0308c7460ab2e0237d799a5c69e3024",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/coding-style.md",
+        "sha256": "121c3c1d837828d2a648bcab8f0134fcc711f2fabdfffbdf5a095d60fdeb650f"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-hooks.md",
+      "sha256": "913f8165ca53d5d8b66d39ee016386c832d2a4e69b16710c1ba027f2ad33e046",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/hooks.md",
+        "sha256": "b9b2d1a70bb621b4e6899f76c23b7573ce89d27cc16773b2e5ca03edc8fdc00a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-patterns.md",
+      "sha256": "644ff784cba26fd73e94df7c2c95ebc2daf4ad33ccb6a1cf217ef0473af0a29f",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/patterns.md",
+        "sha256": "61ecf0979f22ba323cf03ad29fd98e67671a848127add4b12e3727f3ef76ae9f"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-performance",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-performance.md",
+      "sha256": "a4e3abb3a2f6bf947e1f1eee8566a89a416daaef93685e3412edc1aea206af2a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/performance.md",
+        "sha256": "66b87fce7da71f511b1382e52fd5becf3b4edaf6b4dd7a26a68de20b9e451f5d"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-production-readiness",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-production-readiness.md",
+      "sha256": "a8fab5c10460139bc71852082bb5be7012b7849eb984a88ead8d3b60526e023c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/production-readiness.md",
+        "sha256": "e4afb1ec82bf7fa541c07c40a71602f76f3a0cb76cc47731c98d5570f2019886"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-security.md",
+      "sha256": "dba6886b88d916d06ba8949e72655b2777a0611e625a4181437eddd66bfa72d4",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/security.md",
+        "sha256": "92819918373143837edd33da97af6873562d632d3970b66bfa4d3f4f5cbe5dbd"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/react-native-testing.md",
+      "sha256": "0c817cd1befd9dafdbfa46bd5ec8569acb4770c91a3e1b780086ecdf67e8787c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/react-native/testing.md",
+        "sha256": "989d2103a46e512dc7c20a7452c8c23b0301b55b0998fb92733f21721dba9382"
+      }
     },
     {
       "kind": "rule",
@@ -2296,6 +5433,134 @@
     },
     {
       "kind": "rule",
+      "id": "ruby-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ruby-coding-style.md",
+      "sha256": "035c810709652a5f1cccc87b6d74ed8f16679a742e4c6b74800406c16ac1fca8",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/ruby/coding-style.md",
+        "sha256": "8dfa64f79717a61637f94a8c1f29cbf03cb87b5c3cb4511f96a3f3ad3ca77ce1"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ruby-hooks.md",
+      "sha256": "1abe94d20167067ce8b45f4e65d9b841f40a9497da4915a885807a805af7fece",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/ruby/hooks.md",
+        "sha256": "70d673bc40b8b1dc04d1b1a0530486506dce22712684561e3c750347a84f6b24"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ruby-patterns.md",
+      "sha256": "2be7d69a2d99d1f05209fb8d0781d2d1616dd2af1e5c51a4158b323dfdc33fac",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/ruby/patterns.md",
+        "sha256": "93060ad41a3f84daeceb05333e35fb84cf5982f39251f9f6d17fedb090988721"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ruby-security.md",
+      "sha256": "8d426c3abc70957b5c164face12ac7c7dfcb979b704aaa20be0f802923b9c59e",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/ruby/security.md",
+        "sha256": "7a4d379fb643fddbf66d698cbb0a8accea867c3083b893179f2af83805fd9dd9"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/ruby-testing.md",
+      "sha256": "ed375a8b9282c36b48031a10ecfd9e1198549616af63e1a1ea04e817960df958",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/ruby/testing.md",
+        "sha256": "1719ae4872c19937c723b4f09b886536fef759dd9c58eab166f04b63a1c97573"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "rust-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/rust-coding-style.md",
+      "sha256": "82d12dd4592c453d0532644f53dc91c550f9ebabc017ab3a849213bc3c45968a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/rust/coding-style.md",
+        "sha256": "01c056bef1bf3b7ca7cfc516986c1d05bcd341c620d2a09ce75acdc2ed539f5f"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "rust-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/rust-hooks.md",
+      "sha256": "19a0844a3669b787c84d43f4f532b3e9e1b5e5e7b2e5ee61ad7eb472c72b651c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/rust/hooks.md",
+        "sha256": "a7494896f1c8838f31cd72846f435e6388f91bf94e0d91eb226dd9b5b684ca55"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "rust-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/rust-security.md",
+      "sha256": "d240d2eba2c5149cfe36772d6bc1da2c16e9b3e81eb44bd1ffbe3663f74fdead",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/rust/security.md",
+        "sha256": "09c5225869c09fc605f8495ae2c3728093e3b652dcc0ab55a9186946f5c67995"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "safety",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2316,6 +5581,70 @@
     },
     {
       "kind": "rule",
+      "id": "swift-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/swift-coding-style.md",
+      "sha256": "0fe05740680895141163793bc850e7604af3ca14d8bf0681e430a6826748b4b9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/swift/coding-style.md",
+        "sha256": "187d44050ed492076640f504a3fe7eb132ddabad262099d698a5b703b89d2659"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "swift-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/swift-hooks.md",
+      "sha256": "ab44183ecb30be5d232c6b38e4a8d8f48cbc9897022939042e1c2c5e5330d1f8",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/swift/hooks.md",
+        "sha256": "654da388192df405927c5e4cea2f588d01cd349ba7ba30a813a4aa7c3d3a4661"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "swift-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/swift-patterns.md",
+      "sha256": "cec4fba5daa9dcd839833ba94be6b897fdea893ee3f1195f2f16034e519bfd94",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/swift/patterns.md",
+        "sha256": "4381cb9fa1c1ec01a600a96d80e320385148728748fb702822f9ac1c3c079860"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "swift-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/swift-testing.md",
+      "sha256": "5b17f5e711bbd2678dc998553f8992f5d8fd2e786cb8351d9a78b9cc4bfdf4c2",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/swift/testing.md",
+        "sha256": "9a44133b6a8afd496a79bd4e8211985f44cb4a24f83c45b64160d26411e434e9"
+      }
+    },
+    {
+      "kind": "rule",
       "id": "touchset-scope",
       "bundle": "base",
       "origin": "scopegrain",
@@ -2323,6 +5652,246 @@
       "license": "Apache-2.0",
       "path": "resources/core/rules/touchset-scope.md",
       "sha256": "1fea9decb8b65e88b12dde428535d0da199f7e471d1a6f01408cd7c9491ea899"
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/typescript-coding-style.md",
+      "sha256": "b3ac12a69167f5b163798f355307941461b8b3b3817080daf391afe1ad190e55",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/typescript/coding-style.md",
+        "sha256": "cb6fbe555d700a65d466fc27377fbb66d6da0e2bcf4411656918f6a45402af1a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/typescript-hooks.md",
+      "sha256": "2fb1eb37cbdd9b0c7c0c88f9512fd7cce9e0cd4667a15186bbf4783e6e06b79b",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/typescript/hooks.md",
+        "sha256": "930bbe5d5a66e0022a55c87d5a17765d1633669620f9a3be6815f3ab4ddcd6b4"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/typescript-testing.md",
+      "sha256": "1675e4566704f455a099cc5b2d562d28890a810ec13ba619d82bead1d12a81cc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/typescript/testing.md",
+        "sha256": "92e3d02b4fff30899bc1a2af043d74941adbf3b2c0e972d2fcd2c68c9c2ea70b"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "vue-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/vue-coding-style.md",
+      "sha256": "28273d85eebca3c961524f016889989012c12a93562ea003bd30a833d9bdf831",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/vue/coding-style.md",
+        "sha256": "c5b8b3068e8c758bc7d3ccd0172fdc3cb510da412b873f025541b3d7499b3737"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "vue-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/vue-hooks.md",
+      "sha256": "de262b2d82f263fff247fbb1696d54723da721bba868be3849282642d1c59ba3",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/vue/hooks.md",
+        "sha256": "f73294ea23030ded563f2907996f5bb53d9b297eb152d3e866be25ba00adaef8"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "vue-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/vue-patterns.md",
+      "sha256": "ca464e4c38fa3efb1e445ce349a4e9be61284d960a365dbefc7dc36746bb01e5",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/vue/patterns.md",
+        "sha256": "57ab797198376c01323c775674e5a5a25a50a254ff6724730bb733187a5ff1f5"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "vue-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/vue-security.md",
+      "sha256": "6865c353ca9d7eefe51c0c1248a5410d5edcdaad44729adac213e8f09f42628a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/vue/security.md",
+        "sha256": "4f2abdce6ac21dfd3afb9b4e847ac4496a7896c169cf42083bfdd7c360601ca6"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "vue-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/vue-testing.md",
+      "sha256": "89d3ec9c8be1fcf24eb376944a681300d36e6f4f96eafaa163ad036acb690a3c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/vue/testing.md",
+        "sha256": "b02edf47b4088db53f96fd49c4e92aea14e4b27051f80bb5a4b49cb4060037ff"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-coding-style",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-coding-style.md",
+      "sha256": "c8a9cc9f25784513322f9ac6261cb040ee146a5b6b23bc349f8ecefc3cd09c04",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/coding-style.md",
+        "sha256": "a1ff88858d73c943ebd2145b7aff40b1adabbc3a083529eeae888acb7aa79863"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-design-quality",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-design-quality.md",
+      "sha256": "b9b6edafa54f19290175c9a3a4ffbb306fa4fc1016394b75af4ba2a13298625c",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/design-quality.md",
+        "sha256": "ca0654b7fe31136031df8bb0a67e441949af6760ae6fda9656e4db7f171e512a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-hooks",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-hooks.md",
+      "sha256": "ef85acb178ca9cb0b84d5783b083a9ac7a07166d8d11639fde4546151a6f95a9",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/hooks.md",
+        "sha256": "fc6bc015d5c3206f357ac5f8e9ed781b17f518070c749a6b4294f7b6d1eaa2ed"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-patterns",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-patterns.md",
+      "sha256": "d87815d1cb94c1eb8618c8341496cc700e08387cfe5c7adb6f8225f94479dedc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/patterns.md",
+        "sha256": "334fa10d5a31ebda261e0a6bcfe58310fced2cfd371fd18ce8955496e256c15a"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-performance",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-performance.md",
+      "sha256": "9e32e86b3a5c6372d4ed0aea5ceaf371ecb825986fcaab2dd2bb8f5ecc79a54a",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/performance.md",
+        "sha256": "73df4d1664cc5942eaf8d33bfe75a2c9de933e6cd6035fe2d42fec0635866297"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-security",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-security.md",
+      "sha256": "560c0296b81c829509d35ce3056d746bdfcae727861b03035be5dccc776e2adc",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/security.md",
+        "sha256": "565851f9df7029baeb220cdc195bd89e5c81eb58ba3de74df9ab48f7c8ba5ff5"
+      }
+    },
+    {
+      "kind": "rule",
+      "id": "web-testing",
+      "bundle": "ecc-integration",
+      "origin": "ecc",
+      "owner": "Affaan Mustafa / ECC contributors",
+      "license": "MIT-ECC-AFFAAN",
+      "path": "resources/advanced/rules/web-testing.md",
+      "sha256": "58a42f6f11d6259ae18c0649df222da325d161015ea598fbe8838d9a8bb41bb8",
+      "source": {
+        "repository": "affaan-m/ECC",
+        "pinnedSha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "path": "rules/web/testing.md",
+        "sha256": "1ce7194c30b5cd668d9e2ced138bd2c3807e6ad546c07f8f876522a77a2eae9a"
+      }
     },
     {
       "kind": "rule",

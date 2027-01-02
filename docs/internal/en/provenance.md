@@ -367,6 +367,11 @@ as supplementary traceability.
   conditioned-NOTICE 558, 1 excluded-license 558). Full inventory in
   `docs/ecc-agents-skills-inventory.json`; details in
   [ecc-agents-skills.md](ecc-agents-skills.md).
+- **ECC commands and rules (4f5a6e13 / 3640160f):** 99 commands + 12 legacy
+  shims + 121 rules across 22 directories = 232 source pieces; 223 imported
+  (111 commands + 112 rules) in `resources/advanced/` and 9 rules excluded by
+  `secret-gate` (616). Inventory in `docs/ecc-commands-rules-inventory.json`;
+  details in [ecc-commands-rules.md](ecc-commands-rules.md).
 - **Boundary:** declarative resources only (560(a)); no executable payload;
   ids resolved against the live catalog (565; `architect` -> `ecc-architect`);
   bytes verified by sha256; 130 declarative support files stay under their

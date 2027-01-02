@@ -28,7 +28,7 @@ explicit selection.
 | `integration` | `integration-engineer` | `api-connector-builder` (ECC adapted), `api-and-interface-design`, `source-driven-development` | integration, integracion, connector, webhook, api client |
 | `ops` | `resilience-tester` | `kubernetes-patterns`, `agent-runtime-gateway-smoke-test` (ECC adapted), `shipping-and-launch` | ops, operations, kubernetes, docker, infra, gateway |
 
-Every map target exists in the current canonical catalog (508 entries);
+Every map target exists in the current canonical catalog (731 entries);
 `tests/action-selection.test.mjs` pins it. Skills marked ECC adapted come
 from `f5-agents-skills`/`f5-personalize` and are selected with their declared
 `advanced` tier.

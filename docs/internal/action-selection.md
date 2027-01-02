@@ -27,7 +27,7 @@ recursos en un packet sin seleccion explicita.
 | `integration` | `integration-engineer` | `api-connector-builder` (ECC adaptada), `api-and-interface-design`, `source-driven-development` | integration, integracion, connector, webhook, api client |
 | `ops` | `resilience-tester` | `kubernetes-patterns`, `agent-runtime-gateway-smoke-test` (ECC adaptadas), `shipping-and-launch` | ops, operations, kubernetes, docker, infra, gateway |
 
-Todas las entradas del mapa existen en el catalogo canonico vigente (508
+Todas las entradas del mapa existen en el catalogo canonico vigente (731
 entradas); el test `tests/action-selection.test.mjs` lo fija. Las skills
 marcadas como ECC adaptadas provienen de `f5-agents-skills`/`f5-personalize`
 y se seleccionan con su tier `advanced` declarado.

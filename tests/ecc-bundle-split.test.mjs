@@ -23,11 +23,11 @@ test('real catalog: base-only is dependency closed and ECC bundle is optional', 
   const full = loadCatalog({});
   const base = loadCatalog({ bundles: [] });
   const withEcc = loadCatalog({ bundles: ['ecc-integration'] });
-  assert.equal(full.entries.length, 508);
+  assert.equal(full.entries.length, 731);
   assert.equal(base.entries.length, 169);
-  assert.equal(withEcc.entries.length, 508);
+  assert.equal(withEcc.entries.length, 731);
   assert.equal(full.bundles.size, 1);
-  assert.equal(base.entries.length + 339, full.entries.length);
+  assert.equal(base.entries.length + 562, full.entries.length);
   assert.equal(base.selectedBundles.length, 0);
   assert.deepEqual(withEcc.selectedBundles, ['ecc-integration']);
 
@@ -36,7 +36,7 @@ test('real catalog: base-only is dependency closed and ECC bundle is optional', 
     const key = `${e.kind}/${e.id}`.toLowerCase();
     if (full.bundleByKey.get(key) === 'ecc-integration') eccKeys.add(key);
   }
-  assert.equal(eccKeys.size, 339);
+  assert.equal(eccKeys.size, 562);
   for (const e of base.entries) {
     const key = `${e.kind}/${e.id}`.toLowerCase();
     assert.ok(!eccKeys.has(key), `base must not include ECC ${key}`);
@@ -77,7 +77,7 @@ test('per-entry provenance covers every manifest entry with owner/license/sha', 
   assert.equal(doc.error, null);
   const byKey = new Map(doc.doc.entries.map(
     (e) => [`${e.kind}/${e.id}`, e]));
-  assert.equal(byKey.size, 508);
+  assert.equal(byKey.size, 731);
   for (const e of manifest.entries) {
     const entry = byKey.get(`${e.kind}/${e.id}`);
     assert.ok(entry, `missing provenance for ${e.kind}/${e.id}`);
@@ -107,8 +107,8 @@ test('bundle manifest declares source pin, license and pinned entries', () => {
   assert.equal(bundle.source.repository, 'affaan-m/ECC');
   assert.equal(bundle.source.pinnedSha,
     '4adeee6732a12d1540f49a4d50a38ce8c97f9a53');
-  assert.equal(bundle.entries.length, 339);
-  assert.equal(bundle.counts.entries, 339);
+  assert.equal(bundle.entries.length, 562);
+  assert.equal(bundle.counts.entries, 562);
   assert.equal(bundle.counts.supportFiles, 130);
   for (const entry of bundle.entries) {
     assert.ok(entry.path.startsWith('resources/advanced/'));
@@ -122,7 +122,7 @@ test('catalogFiles honors bundles filter for base-only projection', () => {
   const files = catalogFiles({ installRoot: ROOT, bundles: [] });
   assert.equal(files.length, 170, '169 base entries + catalog.json');
   const full = catalogFiles({ installRoot: ROOT });
-  assert.equal(full.length, 509);
+  assert.equal(full.length, 732);
   const catalogFile = files.find((f) => f.rel === 'catalog.json');
   const projected = JSON.parse(catalogFile.content);
   assert.equal(projected.entries.length, 169);

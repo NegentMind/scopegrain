@@ -2,7 +2,7 @@
 
 <!-- GENERATED:reference-state -->
 Catálogo detallado de superficies, subsistemas, comandos y garantías del harness. Estado de
-referencia: rama `develop`, `scopegrain@0.3.2`, catálogo `508` entradas (`manifest.json`
+referencia: rama `develop`, `scopegrain@0.3.2`, catálogo `731` entradas (`manifest.json`
 v`0.2.8`, organizado físicamente por tiers `core`, `advanced` y `experimental`); la cifra
 vigente de la suite de tests se registra en [verification](internal/verification.md) (cambia
 con cada ejecución).
@@ -23,7 +23,7 @@ con cada ejecución).
 | MCP `src/mcp/server.mjs` | 79 tools `scopegrain_*`: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawn del binario VantaDB enrolado) + 30 de escritura (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | Hosts MCP (stdio por defecto; mcp --http loopback opt-in) |
 | API local `src/api/server.mjs` | 46 rutas `/api/*` servidas por GET | Loopback-only; solo lectura por defecto — 4 endpoints admiten PUT solo con el opt-in `--allow-write`, `--allow-config-write`, `--allow-data-write` o `--allow-global-config-write` |
 | Visor `viewer/` (`scopegrain view`) | 18 vistas React 19 + TS + Vite + Tailwind | Solo lectura por defecto; editores opt-in de config (proyecto/global) y datos, humano |
-| Catálogo `resources/manifest.json` | 508 entradas + 37 aliases | Proyectable al proyecto |
+| Catálogo `resources/manifest.json` | 731 entradas + 37 aliases | Proyectable al proyecto |
 <!-- /GENERATED:entry-surface-rows -->
 
 ---
@@ -109,7 +109,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | `memory add/list --log lessons\|outcomes\|progress` | Worklogs JSONL; rotación best-effort a `memory/archive/` por tamaño, ventana máxima de líneas o TTL de inactividad en logs episódicos; lectura por ventana de cola acotada con continuación archive-aware donde el consumidor lo pide |
 | `goal create/list/show/transition/update` | Goals vinculados a tareas, progreso agregado y actualizacion CAS de metricas de medicion |
 | `metrics` | Agregados de store + tasas de outcome por skill derivadas del log activo y archivado, con cobertura explícita |
-| `outcome create/show --owned` | Informe canónico: report V2 ligado a tarea formal o a tarea light bajo `closeContract.outcome: "required"` (campos formales en `null`) |
+| `outcome create/show --owned` | Informe canónico: report V2 ligado a tarea formal |
 | `report save/list` | Alias legado deprecado: snapshots del doctor (canónico: `outcome create`) |
 | `activity record` | Actividad que enlaza tarea + progreso |
 
@@ -371,14 +371,14 @@ más `RESEARCH`, `STALL`, `ABANDON` (terminal). Reglas:
 
 <!-- GENERATED:canonical-resources -->
 Las entradas canónicas del manifest se organizan físicamente por tiers: `core/` = 109,
-`advanced/` = 394 y `experimental/` = 5 recursos de catálogo; `resources/i18n/` contiene
-traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 26 rules · 21 commands ·
-82 agents · 43 references · 14 prompts · 5 profiles · 1 mcp = **508 entradas** + 37 aliases.
-`manifest.json` v`0.2.8` es el catálogo con snapshots SHA (`catalog check` verifica drift;
-byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado opt-in
-por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`; `mcps` es
-opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`, que
-suplementa todo packet).
+`advanced/` = 617 y `experimental/` = 5 recursos de catálogo; `resources/i18n/` contiene
+traducciones fuera de ese conteo. Inventario por tipo: 316 skills · 138 rules · 132 commands
+· 82 agents · 43 references · 14 prompts · 5 profiles · 1 mcp = **731 entradas** + 37
+aliases. `manifest.json` v`0.2.8` es el catálogo con snapshots SHA (`catalog check` verifica
+drift; byte-determinista, sin `generatedAt`); instalación via `init`/`update`, versionado
+opt-in por categoría. Las claves de perfil requeridas son `skills`/`rules`/`references`;
+`mcps` es opcional (gating de descriptores MCP por perfil — `core` declara `mcp/scopegrain`,
+que suplementa todo packet).
 <!-- /GENERATED:canonical-resources -->
 
 El comando avanzado `rollback-release` completa el ciclo `assess-release` →

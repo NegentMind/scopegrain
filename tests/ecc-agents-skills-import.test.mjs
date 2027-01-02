@@ -99,12 +99,12 @@ test('manifest carries the imported entries with a semver bump and no excluded i
   const manifest = readJson('resources/manifest.json');
   const [major, minor] = manifest.version.split('.').map(Number);
   // The import bumped 0.1.33 -> 0.2.0; later content tasks (f5-personalize
-  // -> 0.2.1, opencode-console-interop -> 0.2.8) may raise it further while
-  // keeping the 508-entry contract.
+  // -> 0.2.1, opencode-console-interop + commands/rules -> 0.2.8) may raise
+  // it further while keeping the 731-entry contract (730 ECC + console).
   assert.ok(major > 0 || minor >= 2,
     `manifest version must keep the import semver bump, got ${manifest.version}`);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-  assert.ok(manifest.entries.length === 508);
+  assert.ok(manifest.entries.length === 731);
   const byKey = new Map(manifest.entries.map(
     (e) => [`${e.kind}/${e.id}`.toLowerCase(), e]));
   const excludedKeys = new Set(excludedRows().map(
@@ -213,14 +213,14 @@ test('imported catalog is neutral: default core selection omits it, full selecti
         `${sel.profile} must not mount imported ${e.kind}/${e.id}`);
     }
   }
-  assert.equal(full.counts.total, 508);
+  assert.equal(full.counts.total, 731);
   const fullKeys = new Set(full.entries.map(
     (e) => `${e.kind}/${e.id}`.toLowerCase()));
   for (const key of importedKeys) {
     assert.ok(fullKeys.has(key), `full selection misses imported ${key}`);
   }
   const files = catalogFiles({ catalog, selection: full });
-  assert.equal(files.length, 509, '508 entries plus catalog.json');
+  assert.equal(files.length, 732, '731 entries plus catalog.json');
   const rels = new Set(files.map((f) => f.rel));
   for (const row of importedRows()) {
     const entry = catalog.byKey.get(`${row.kind}/${row.finalId}`.toLowerCase());

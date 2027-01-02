@@ -16,7 +16,12 @@ const MANIFEST = JSON.parse(fs.readFileSync(
   path.join(ROOT, 'resources', 'manifest.json'), 'utf8'));
 const INVENTORY = JSON.parse(fs.readFileSync(
   path.join(ROOT, 'docs', 'ecc-agents-skills-inventory.json'), 'utf8'));
-const importedKeys = new Set(INVENTORY.entries
+const CMD_RULE_INVENTORY = JSON.parse(fs.readFileSync(
+  path.join(ROOT, 'docs', 'ecc-commands-rules-inventory.json'), 'utf8'));
+const importedKeys = new Set([
+  ...INVENTORY.entries,
+  ...CMD_RULE_INVENTORY.entries,
+]
   .filter((e) => e.status === 'imported' && e.finalId)
   .map((e) => `${e.kind}:${e.finalId}`));
 const curated = MANIFEST.entries.filter(

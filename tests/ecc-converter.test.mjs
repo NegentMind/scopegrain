@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadCatalog } from '../src/core/catalog.mjs';
+import { loadCatalog, loadWorkspaceCatalog } from '../src/core/catalog.mjs';
+import { renderPlaceholders } from '../src/core/placeholders.mjs';
+import { parseRuleMeta, ruleMatchesStack } from '../src/core/rule-meta.mjs';
+import { opencodeEccAdapter } from '../src/hosts/opencode-ecc.mjs';
 import {
   ECC_CONDITIONED_PATHS, ECC_EXCLUDED_PATHS, ECC_NON_CONVERTIBLE_CATEGORIES,
   ECC_PARAM_DEFAULTS, ECC_TARGET_KINDS, catalogIdSets, classifyEccNature,
@@ -102,7 +105,7 @@ test('converts commands and legacy shims, and reports id-bearing READMEs', () =>
   ]);
 });
 
-test('converts rules with the composite id and keeps them frontmatter-free', () => {
+test('converts rules with the composite id and rule-meta frontmatter', () => {
   const root = eckTreeRules();
   const plan = convert(root);
   assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), [
@@ -112,7 +115,10 @@ test('converts rules with the composite id and keeps them frontmatter-free', () 
     assert.doesNotMatch(file.content, /^---\nname:/);
   }
   const hooks = plan.files.find((f) => f.rel.endsWith('react-hooks.md'));
-  assert.equal(hooks.content, '# React Hooks\n\nUse hooks well.\n');
+  assert.equal(
+    hooks.content,
+    '---\nstatus: active\norigin.source: imported\ncategory: other\nactivation.stacks: react\n---\n# React Hooks\n\nUse hooks well.\n',
+  );
 });
 
 function eckTreeRules() {
@@ -130,7 +136,7 @@ test('maps a rule paths frontmatter onto rule-meta activation.globs', () => {
   const plan = convert(root);
   assert.equal(plan.entries[0].id, 'common-scoped');
   assert.match(plan.files[0].content,
-    /^---\nactivation\.globs: \*\*\/\*\.ts, src\/\*\*\n---\n/);
+    /^---\nstatus: active\norigin\.source: imported\ncategory: other\nactivation\.globs: \*\*\/\*\.ts, src\/\*\*\n---\n/);
 });
 
 test('converts contexts as prompts and JSON contexts as validated profiles', () => {
@@ -848,4 +854,140 @@ test('resource ecc-convert refuses an --out directory swapped for a junction aft
       fs.renameSync(parked, configDir);
     }
   }
+});
+
+// ---- 4f5a6e13 & 3640160f: commands, placeholders, rules, stacks, overlay -
+
+test('4f5a6e13: findEccPlaceholder ignores {{ inside fenced code and inline code spans', () => {
+  assert.equal(findEccPlaceholder('Use `{{ value }}` in Vue templates.\n'), null);
+  assert.equal(
+    findEccPlaceholder('Example:\n```tsx\n<div dangerouslySetInnerHTML={{ __html: safe }} />\n```\n'),
+    null,
+  );
+  assert.equal(
+    findEccPlaceholder('````text\n```tsx\n<div x={{ a: 1 }} />\n```\n````\n'),
+    null,
+  );
+  const hit = findEccPlaceholder('Prose {{ unresolved }} here.\n');
+  assert.ok(hit !== null && hit.snippet.includes('{{ unresolved }}'));
+});
+
+test('4f5a6e13: commands fail closed on {SCRIPT} without script: and resolve $ARGUMENTS and handoffs', () => {
+  const root = eccTree({
+    'commands/bad-script.md': '---\ndescription: Needs script.\n---\nRun {SCRIPT}\n',
+    'commands/good-script.md': '---\ndescription: Has script.\nscript: scripts/run.sh\n---\nRun {SCRIPT} with $ARGUMENTS and __X_COMMAND_PLAN__\n',
+  });
+  const plan = convert(root);
+  assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), ['command/good-script']);
+  assert.deepEqual(plan.entries[0].modes, ['default']);
+  const bad = plan.rows.find((r) => r.raw === 'bad-script');
+  assert.equal(bad.reason, 'placeholder');
+  assert.equal(bad.error.code, 'ECC_PLACEHOLDER_UNRESOLVED');
+  const rendered = renderPlaceholders(plan.files[0].content, {
+    arguments: '--dry-run',
+    handoffMap: { plan: '/plan-work' },
+  });
+  assert.match(rendered, /Run scripts\/run\.sh with --dry-run and \/plan-work/);
+});
+
+test('4f5a6e13: command collisions with native aliases and cross-kind ecc-* ids never duplicate', () => {
+  const cat = catalog(
+    [{ kind: 'skill', id: 'ecc-guide', path: 'resources/advanced/skills/ecc-guide/SKILL.md', description: 'g', tier: 'advanced' }],
+    [{ kind: 'command', id: 'pipeline', mode: 'plan', default: true, target: 'plan-work', targetMode: 'default' }],
+  );
+  const root = eccTree({
+    'commands/pipeline.md': commandMd('ECC pipeline.'),
+    'commands/ecc-guide.md': commandMd('ECC guide command.'),
+    'commands/plan.md': commandMd('ECC plan.'),
+  });
+  const plan = convert(root, { catalog: cat });
+  assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), [
+    'command/ecc-guide-command',
+    'command/ecc-pipeline',
+    'command/plan',
+  ]);
+});
+
+test('3640160f: rule lifecycle headers, stack/language activation and local overlay with collisions', () => {
+  const cat = catalog([
+    { kind: 'skill', id: 'react-patterns', path: 'resources/advanced/skills/react-patterns/SKILL.md', description: 'rp', tier: 'advanced' },
+  ]);
+  const root = eccTree({
+    'rules/common/coding-style.md': '> **Status:** Draft\n\n# Common Coding Style\n\nBe clean.\n',
+    'rules/rust/security.md': '> **Status:** Deprecated - replaced by common-security\n\n# Rust Security\n\nCheck.\n',
+    'rules/react/patterns.md': '---\npaths:\n  - "src/**/*.tsx"\n---\n> **Status:** In review\n\n# React Patterns\n\nUse hooks.\n',
+  });
+  const plan = convert(root, { catalog: cat });
+  assert.deepEqual(plan.entries.map((e) => `${e.kind}/${e.id}`), [
+    'rule/common-coding-style',
+    'rule/ecc-react-patterns',
+    'rule/rust-security',
+  ]);
+  const commonMeta = parseRuleMeta(plan.files.find((f) => f.rel.endsWith('common-coding-style.md')).content, 'common');
+  const rustMeta = parseRuleMeta(plan.files.find((f) => f.rel.endsWith('rust-security.md')).content, 'rust');
+  const reactMeta = parseRuleMeta(plan.files.find((f) => f.rel.endsWith('ecc-react-patterns.md')).content, 'react');
+
+  assert.equal(commonMeta.status, 'proposed');
+  assert.equal(commonMeta.category, 'code-style');
+  assert.equal(commonMeta.origin.source, 'imported');
+  assert.equal(rustMeta.status, 'archived');
+  assert.equal(rustMeta.category, 'security');
+  assert.deepEqual(rustMeta.activation.languages, ['rust']);
+  assert.equal(reactMeta.status, 'proposed');
+  assert.equal(reactMeta.category, 'architecture');
+  assert.deepEqual(reactMeta.activation.stacks, ['react']);
+  assert.deepEqual(reactMeta.activation.globs, ['src/**/*.tsx']);
+
+  // Opt-in stack/language filtering: transversal matches always; scoped fails closed on empty.
+  assert.equal(ruleMatchesStack(commonMeta, {}), true);
+  assert.equal(ruleMatchesStack(rustMeta, {}), false);
+  assert.equal(ruleMatchesStack(rustMeta, { languages: ['rust'] }), true);
+  assert.equal(ruleMatchesStack(rustMeta, { languages: ['python'] }), false);
+  assert.equal(ruleMatchesStack(reactMeta, { stacks: ['react'] }), true);
+
+  // Local overlay rules/local loads alongside imported rules without copying rules to opencode plugin.
+  const project = makeTempDir('ecc-rule-overlay');
+  dirs.push(project);
+  writeFile(project, '.scopegrain/config.json', `${JSON.stringify({
+    schemaVersion: 1, methodology: 'organic-sdd', locale: 'en', hosts: ['opencode'],
+  }, null, 2)}\n`);
+  const snapEntries = plan.entries.map((e) => ({
+    ...e,
+    path: `resources/rules/${e.id}.md`,
+  }));
+  writeFile(project, '.scopegrain/catalog.json', `${JSON.stringify({
+    schemaVersion: 2, entries: snapEntries, aliases: [],
+  }, null, 2)}\n`);
+  for (const f of plan.files) {
+    const id = path.posix.basename(f.rel);
+    writeFile(project, `.scopegrain/resources/rules/${id}`, f.content);
+  }
+  writeFile(project, '.scopegrain/rules/local/project-local.md',
+    '---\nstatus: active\nactivation.stacks: react\n---\n# Local\n\nLocal rule.\n');
+
+  const loaded = loadWorkspaceCatalog(
+    { projectRoot: project, configDir: '.scopegrain' },
+    { verifyResources: true },
+  );
+  assert.ok(loaded.entries.some((e) => e.id === 'project-local' && e.overlay === 'local'));
+  assert.ok(loaded.entries.some((e) => e.id === 'ecc-react-patterns'));
+
+  // Local rule colliding with an imported rule fails closed.
+  writeFile(project, '.scopegrain/rules/local/rust-security.md',
+    '---\nstatus: active\n---\n# Collide\n');
+  assert.throws(
+    () => loadWorkspaceCatalog(
+      { projectRoot: project, configDir: '.scopegrain' },
+      { verifyResources: true },
+    ),
+    (e) => e.code === 'CATALOG_DUPLICATE',
+  );
+
+  // OpenCode ECC adapter keeps rules in notProjected (never copied to plugin/host).
+  const adapter = opencodeEccAdapter(
+    plan.entries.map((e) => ({ kind: e.kind, id: e.id, destination: null })),
+  );
+  assert.equal(adapter.projected.length, 0);
+  assert.equal(adapter.notProjected.length, 3);
+  assert.ok(adapter.notProjected.every((n) => n.kind === 'rule' && n.projected === false));
 });

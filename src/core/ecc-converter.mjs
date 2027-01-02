@@ -26,6 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { err } from './errors.mjs';
 import { ID_RE, validateProfile } from './catalog.mjs';
+import { findPlaceholders, scriptFromFrontmatter } from './placeholders.mjs';
 import {
   decodeUtf8Strict, lstatOrNull, readDirBounded, readFileLimited,
 } from './fsx.mjs';
@@ -362,13 +363,65 @@ export function parseEccFrontmatter(text, label = 'resource',
 }
 
 // Placeholders are unresolved template markers: converted content must not
-// carry them (record acceptance). Detection is deliberately conservative
-// (`{{` anywhere, closed or not) and runs on frontmatter and body.
+// carry them (record acceptance). Detection ignores `{{` inside CommonMark
+// fenced code blocks and inline code spans (so JSX/Vue code examples are not
+// misclassified), while still catching any `{{` in YAML frontmatter or prose.
 export const ECC_PLACEHOLDER_RE = /\{\{/;
+
+function maskInlineCode(line) {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === '`') {
+      let n = 0;
+      while (i + n < line.length && line[i + n] === '`') n += 1;
+      const run = '`'.repeat(n);
+      const close = line.indexOf(run, i + n);
+      if (close >= 0) {
+        out += ' '.repeat(close + n - i);
+        i = close + n;
+        continue;
+      }
+      out += line.slice(i, i + n);
+      i += n;
+      continue;
+    }
+    out += line[i];
+    i += 1;
+  }
+  return out;
+}
+
+function maskMarkdownCode(text) {
+  const lines = String(text ?? '').split(/(\r?\n)/);
+  let fence = null;
+  let out = '';
+  for (let i = 0; i < lines.length; i += 2) {
+    const line = lines[i];
+    const eol = lines[i + 1] ?? '';
+    if (fence === null) {
+      const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (m && !(m[1][0] === '`' && m[2].includes('`'))) {
+        fence = { ch: m[1][0], len: m[1].length };
+        out += ' '.repeat(line.length) + eol;
+      } else {
+        out += maskInlineCode(line) + eol;
+      }
+    } else {
+      const c = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (c && c[1][0] === fence.ch && c[1].length >= fence.len) {
+        fence = null;
+      }
+      out += ' '.repeat(line.length) + eol;
+    }
+  }
+  return out;
+}
 
 export function findEccPlaceholder(text) {
   const t = String(text ?? '');
-  const at = t.search(ECC_PLACEHOLDER_RE);
+  const masked = maskMarkdownCode(t);
+  const at = masked.search(ECC_PLACEHOLDER_RE);
   if (at < 0) return null;
   const snippet = t.slice(at, at + 80).split(/\r?\n/)[0];
   return { index: at, snippet };
@@ -1283,6 +1336,19 @@ function convertOne({
       },
     };
   }
+  if (kind === 'command') {
+    const cmdPlaceholders = findPlaceholders(parsed.body);
+    if (cmdPlaceholders.script && !scriptFromFrontmatter(text)) {
+      return {
+        ...base,
+        reason: 'placeholder',
+        error: {
+          code: 'ECC_PLACEHOLDER_UNRESOLVED',
+          message: `${winner.rel}: unresolved '{SCRIPT}' without declared script`,
+        },
+      };
+    }
+  }
 
   // A JSON context is a declarative composition: it must already be an
   // authored profile document, converted by rewriting its id (validated by
@@ -1414,6 +1480,7 @@ function convertOne({
   try {
     rendered = renderConverted({
       kind, finalId, description, body: bodyText, fm, tier, profileDoc,
+      sourcePath: winner.rel,
     });
   } catch (e) {
     return {
@@ -1428,6 +1495,7 @@ function convertOne({
   }
   const entry = {
     kind, id: finalId, path: rendered.rel, description, tier,
+    ...(kind === 'command' ? { modes: ['default'] } : {}),
     sha256: sha256(Buffer.from(rendered.content, 'utf8')),
   };
   return {
@@ -1553,7 +1621,12 @@ function resolveFinalId(raw, kind, p, sets, base) {
     };
     return String(raw);
   }
-  const finalId = prefix ? eccNamespaceId(raw) : String(raw);
+  let finalId = prefix ? eccNamespaceId(raw) : String(raw);
+  if (prefix && finalId.toLowerCase() === rawLower
+      && (cls === 'EXACT-CANONICAL'
+        || (cls === 'CROSS-KIND' && p.P2_NAMESPACE_SCOPE === 'SOLO_COLISION_CUALQUIER_KIND'))) {
+    finalId = `${finalId}-${kind}`;
+  }
   if (!ID_RE.test(finalId)) {
     base.error = {
       code: 'ECC_ID_INVALID',
@@ -1576,11 +1649,56 @@ function resolveFinalId(raw, kind, p, sets, base) {
   return finalId;
 }
 
+const ECC_RULE_LANGUAGES = new Set([
+  'arkts', 'cpp', 'csharp', 'dart', 'fsharp', 'golang', 'java', 'kotlin',
+  'perl', 'php', 'python', 'ruby', 'rust', 'swift', 'typescript',
+]);
+const ECC_RULE_STACKS = new Set([
+  'angular', 'nuxt', 'react', 'react-native', 'vue', 'web',
+]);
+const ECC_RULE_STATUS_MAP = new Map([
+  ['active', 'active'],
+  ['proposed', 'proposed'],
+  ['in review', 'proposed'],
+  ['draft', 'proposed'],
+  ['archived', 'archived'],
+  ['deprecated', 'archived'],
+]);
+
+function inferEccRuleStatus(fm, body) {
+  const raw = typeof fm?.status === 'string' && fm.status.trim() !== ''
+    ? fm.status.trim().toLowerCase()
+    : (/\*\*Status:\*\*\s*([A-Za-z][A-Za-z -]{0,29})/.exec(String(body ?? ''))?.[1] ?? '')
+      .trim().toLowerCase();
+  if (raw !== '') {
+    for (const [key, val] of ECC_RULE_STATUS_MAP) {
+      if (raw === key || raw.startsWith(`${key} `) || raw.startsWith(`${key}-`)) {
+        return val;
+      }
+    }
+  }
+  return 'active';
+}
+
+function inferEccRuleCategory(topic) {
+  switch (topic) {
+    case 'coding-style': return 'code-style';
+    case 'testing': return 'testing';
+    case 'security': return 'security';
+    case 'git-workflow': return 'git-workflow';
+    case 'patterns':
+    case 'architecture': return 'architecture';
+    case 'communication': return 'communication';
+    default: return 'other';
+  }
+}
+
 // Render one converted resource following the existing per-kind convention:
 // prompts/agents/skills/commands carry `name`+`description` frontmatter;
-// rules and references stay plain markdown (rule meta only accepts its own
-// keys); profiles are JSON validated by catalog.validateProfile.
-function renderConverted({ kind, finalId, description, body, fm, tier, profileDoc }) {
+// rules emit rule-meta frontmatter (`status`, `origin.source`, `category`,
+// `activation.languages|stacks|globs`); references stay plain markdown;
+// profiles are JSON validated by catalog.validateProfile.
+function renderConverted({ kind, finalId, description, body, fm, tier, profileDoc, sourcePath }) {
   const dir = KIND_DIR[kind];
   if (kind === 'profile') {
     const profile = {
@@ -1600,28 +1718,45 @@ function renderConverted({ kind, finalId, description, body, fm, tier, profileDo
     };
   }
   if (kind === 'rule') {
-    // ECC rule `paths` globs map onto the existing rule-meta activation key;
-    // no other ECC frontmatter key is promoted.
+    const segs = posix(String(sourcePath ?? '')).split('/');
+    const ruleDir = segs[0] === 'rules' && segs.length >= 3 ? segs[1].toLowerCase() : '';
+    const topic = path.posix.basename(segs.at(-1) || finalId, '.md').toLowerCase();
+    const status = inferEccRuleStatus(fm, body);
+    const category = inferEccRuleCategory(topic);
     const paths = Array.isArray(fm.paths) ? fm.paths
       : (typeof fm.paths === 'string' && fm.paths !== '' ? [fm.paths] : []);
-    const meta = paths.length > 0
-      ? `---\nactivation.globs: ${paths.join(', ')}\n---\n` : '';
+    const metaLines = [
+      `status: ${status}`,
+      'origin.source: imported',
+      `category: ${category}`,
+    ];
+    if (ECC_RULE_LANGUAGES.has(ruleDir)) {
+      metaLines.push(`activation.languages: ${ruleDir}`);
+    } else if (ECC_RULE_STACKS.has(ruleDir)) {
+      metaLines.push(`activation.stacks: ${ruleDir}`);
+    }
+    if (paths.length > 0) {
+      metaLines.push(`activation.globs: ${paths.join(', ')}`);
+    }
+    const meta = `---\n${metaLines.join('\n')}\n---\n`;
     return { rel: `resources/${tier}/${dir}/${finalId}.md`, content: `${meta}${body}` };
   }
   if (kind === 'reference') {
     return { rel: `resources/${tier}/${dir}/${finalId}.md`, content: body };
   }
+  const extra = kind === 'command' && typeof fm?.script === 'string' && fm.script.trim() !== ''
+    ? `script: ${normDescription(fm.script)}\n` : '';
   return {
     rel: `resources/${tier}/${dir}/${finalId}.md`,
-    content: withFrontmatter(finalId, description, body),
+    content: withFrontmatter(finalId, description, body, extra),
   };
 }
 
-function withFrontmatter(name, description, body) {
+function withFrontmatter(name, description, body, extra = '') {
   const desc = normDescription(description);
   const prose = String(body ?? '');
   const sep = prose === '' || prose.startsWith('\n') ? '' : '\n';
-  return `---\nname: ${name}\ndescription: ${desc}\n---\n${sep}${prose}`;
+  return `---\nname: ${name}\ndescription: ${desc}\n${extra}---\n${sep}${prose}`;
 }
 
 // Convenience summary for a caller that wants the plan's shape without

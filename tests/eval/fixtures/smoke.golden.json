@@ -2252,12 +2252,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "508 catalog entries validated"
+            "detail": "731 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (508 entries)"
+            "detail": "snapshot integrity hash-verified (731 entries)"
           },
           {
             "name": "rule-overlay",

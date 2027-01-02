@@ -4255,6 +4255,1900 @@
       "path": "resources/advanced/skills/yoruba-localization-testing/SKILL.md",
       "description": "Test Yoruba (yo) and English bilingual interfaces for tone marks, underdots, Unicode normalization, translation fallback, and accessibility.",
       "tier": "advanced"
+    },
+    {
+      "kind": "command",
+      "id": "aside",
+      "path": "resources/advanced/commands/aside.md",
+      "description": "Answer a quick side question without interrupting or losing context from the current task. Resume work automatically after answering.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "astra-review",
+      "path": "resources/advanced/commands/astra-review.md",
+      "description": "Send Claude-written code to GPT-6-Astra (ChatGPT, via Codex CLI) for an independent cross-provider review, then fix what it finds.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "auto-update",
+      "path": "resources/advanced/commands/auto-update.md",
+      "description": "Pull the latest ECC repo changes and reinstall the current managed targets.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "build-fix",
+      "path": "resources/advanced/commands/build-fix.md",
+      "description": "Detect the project build system and incrementally fix build/type errors with minimal safe changes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "checkpoint",
+      "path": "resources/advanced/commands/checkpoint.md",
+      "description": "Create, verify, or list workflow checkpoints after running verification checks.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "claw",
+      "path": "resources/advanced/commands/claw.md",
+      "description": "Legacy slash-entry shim for the nanoclaw-repl skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "code-review",
+      "path": "resources/advanced/commands/code-review.md",
+      "description": "Code review — local uncommitted changes or GitHub PR (pass PR number/URL for PR mode). Use for a step-by-step PRP-style checklist review; for a multi-agent pass use /review-pr, and for the adversarially-verified Workflow pass use /orch-review.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "cost-report",
+      "path": "resources/advanced/commands/cost-report.md",
+      "description": "Generate a local Claude Code cost report from the ECC cost-tracker metrics log. Use for a terminal summary or CSV export of tracked spend; the cost-tracking skill covers the same metrics log for on-demand cost/budget questions asked in conversation.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "cpp-build",
+      "path": "resources/advanced/commands/cpp-build.md",
+      "description": "Fix C++ build errors, CMake issues, and linker problems incrementally. Invokes the cpp-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "cpp-review",
+      "path": "resources/advanced/commands/cpp-review.md",
+      "description": "Comprehensive C++ code review for memory safety, modern C++ idioms, concurrency, and security. Invokes the cpp-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "cpp-test",
+      "path": "resources/advanced/commands/cpp-test.md",
+      "description": "Enforce TDD workflow for C++. Write GoogleTest tests first, then implement. Verify coverage with gcov/lcov.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "docs",
+      "path": "resources/advanced/commands/docs.md",
+      "description": "Legacy slash-entry shim for the documentation-lookup skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "e2e",
+      "path": "resources/advanced/commands/e2e.md",
+      "description": "Legacy slash-entry shim for the e2e-testing skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-agent-sort",
+      "path": "resources/advanced/commands/ecc-agent-sort.md",
+      "description": "Legacy slash-entry shim for the agent-sort skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-context-budget",
+      "path": "resources/advanced/commands/ecc-context-budget.md",
+      "description": "Legacy slash-entry shim for the context-budget skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-devfleet",
+      "path": "resources/advanced/commands/ecc-devfleet.md",
+      "description": "Legacy slash-entry shim for the devfleet skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-guide-command",
+      "path": "resources/advanced/commands/ecc-guide-command.md",
+      "description": "Navigate ECC's current agents, skills, commands, hooks, install profiles, and docs from the live repository surface. This is the slash-command entrypoint for that navigation; the ecc-guide skill covers the same map for on-demand use in conversation.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-issue-review",
+      "path": "resources/advanced/commands/ecc-issue-review.md",
+      "description": "Review a GitHub issue the way /code-review reviews a PR — verify the report against the codebase, find duplicates and prior fixes, score completeness, assign severity, and draft a reply. Posting is opt-in. Pass an issue number, URL, or owner/repo#N.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-marketing-campaign",
+      "path": "resources/advanced/commands/ecc-marketing-campaign.md",
+      "description": "Plan and execute a full marketing campaign. Accepts a product brief and returns positioning, landing page copy, email sequence, social posts, ad variants, video scripts, and a content calendar. Can also review existing copy for conversion quality. This is the slash-command entrypoint that delegates…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-add-feature",
+      "path": "resources/advanced/commands/ecc-orch-add-feature.md",
+      "description": "Orchestrate building a brand-new feature end to end — research, plan, TDD, review, gated commit. Wrapper that kicks off the orch-add-feature skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-build-mvp",
+      "path": "resources/advanced/commands/ecc-orch-build-mvp.md",
+      "description": "Orchestrate bootstrapping a working MVP from a design/spec doc — ingest, slice, scaffold, TDD, review, gated commit (reuses the GAN harness). Wrapper for the orch-build-mvp skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-change-feature",
+      "path": "resources/advanced/commands/ecc-orch-change-feature.md",
+      "description": "Orchestrate altering an existing, working feature to new desired behavior — update tests to the new spec, change impl, review, gated commit. Wrapper for the orch-change-feature skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-fix-defect",
+      "path": "resources/advanced/commands/ecc-orch-fix-defect.md",
+      "description": "Orchestrate fixing a bug — reproduce it as a failing regression test, fix to green, review, gated commit. Wrapper for the orch-fix-defect skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-refine-code",
+      "path": "resources/advanced/commands/ecc-orch-refine-code.md",
+      "description": "Orchestrate a behavior-preserving refactor — confirm tests green, restructure without changing behavior, keep green, review, gated commit. Wrapper for the orch-refine-code skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-orch-review",
+      "path": "resources/advanced/commands/ecc-orch-review.md",
+      "description": "Run the orch-review native Workflow over a diff (local changes or a GitHub PR) and report blocking vs advisory findings. Surface for the orch-review workflow. Use for a native-Workflow, adversarially-verified multi-dimension review with fan-out and dedup; for the step-by-step checklist pass use /co…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-plan-canvas",
+      "path": "resources/advanced/commands/ecc-plan-canvas.md",
+      "description": "Open a plan or HTML artifact in the browser Plan Canvas for annotate-and-approve review. This is a thin slash-command entrypoint over the plan-canvas skill, which covers the full workflow and rules.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-rules-distill",
+      "path": "resources/advanced/commands/ecc-rules-distill.md",
+      "description": "Legacy slash-entry shim for the rules-distill skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-security-scan",
+      "path": "resources/advanced/commands/ecc-security-scan.md",
+      "description": "Run AgentShield against agent, hook, MCP, permission, and secret surfaces. This is the slash-command entrypoint for that audit; prefer the security-scan skill for the same AgentShield audit in conversation.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-skill-host-compat",
+      "path": "resources/advanced/commands/ecc-skill-host-compat.md",
+      "description": "Lint ECC skills for Codex/Cursor-safe frontmatter and Claude-only substitutions before a skill PR.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-token-card",
+      "path": "resources/advanced/commands/ecc-token-card.md",
+      "description": "Render a token-usage stat card from local agent session logs and commit it to the repo. Invokes the token-card skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "ecc-ui-canvas",
+      "path": "resources/advanced/commands/ecc-ui-canvas.md",
+      "description": "Preview a UI component mockup in the browser UI Canvas where the user hand-edits it (move, resize, text, delete, restyle), tests it across viewports, chats with you, and clicks Save and Finish; you then build the exported design for real. Thin entrypoint over the ui-canvas skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-claim",
+      "path": "resources/advanced/commands/epic-claim.md",
+      "description": "Claim an epic issue, stamp coordination state, and sync local ownership.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-decompose",
+      "path": "resources/advanced/commands/epic-decompose.md",
+      "description": "Break an epic into task children without creating task branches.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-publish",
+      "path": "resources/advanced/commands/epic-publish.md",
+      "description": "Publish a validated epic update back to the issue and local cache.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-review",
+      "path": "resources/advanced/commands/epic-review.md",
+      "description": "Mark epic review requested, approved, or changes requested.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-sync",
+      "path": "resources/advanced/commands/epic-sync.md",
+      "description": "Sync epic issue bodies, labels, and local coordination snapshots from GitHub.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-unblock",
+      "path": "resources/advanced/commands/epic-unblock.md",
+      "description": "Sweep blocked epic issues and reopen anything whose dependencies are closed.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "epic-validate",
+      "path": "resources/advanced/commands/epic-validate.md",
+      "description": "Validate epic readiness, dependencies, and coordination policy.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "eval",
+      "path": "resources/advanced/commands/eval.md",
+      "description": "Legacy slash-entry shim for the eval-harness skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "evolve",
+      "path": "resources/advanced/commands/evolve.md",
+      "description": "Analyze instincts and suggest or generate evolved structures",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "fastapi-review",
+      "path": "resources/advanced/commands/fastapi-review.md",
+      "description": "Review a FastAPI application for architecture, async correctness, dependency injection, Pydantic schemas, security, performance, and testability.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "feature-dev",
+      "path": "resources/advanced/commands/feature-dev.md",
+      "description": "Guided feature development with codebase understanding and architecture focus",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "flutter-build",
+      "path": "resources/advanced/commands/flutter-build.md",
+      "description": "Fix Dart analyzer errors and Flutter build failures incrementally. Invokes the dart-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "flutter-review",
+      "path": "resources/advanced/commands/flutter-review.md",
+      "description": "Review Flutter/Dart code for idiomatic patterns, widget best practices, state management, performance, accessibility, and security. Invokes the flutter-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "flutter-test",
+      "path": "resources/advanced/commands/flutter-test.md",
+      "description": "Run Flutter/Dart tests, report failures, and incrementally fix test issues. Covers unit, widget, golden, and integration tests.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "gan-build",
+      "path": "resources/advanced/commands/gan-build.md",
+      "description": "Run a generator/evaluator build loop for implementation tasks with bounded iterations and scoring.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "gan-design",
+      "path": "resources/advanced/commands/gan-design.md",
+      "description": "Run a generator/evaluator design loop for frontend or visual work with bounded iterations and scoring.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "go-build",
+      "path": "resources/advanced/commands/go-build.md",
+      "description": "Fix Go build errors, go vet warnings, and linter issues incrementally. Invokes the go-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "go-review",
+      "path": "resources/advanced/commands/go-review.md",
+      "description": "Comprehensive Go code review for idiomatic patterns, concurrency safety, error handling, and security. Invokes the go-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "go-test",
+      "path": "resources/advanced/commands/go-test.md",
+      "description": "Enforce TDD workflow for Go. Write table-driven tests first, then implement. Verify 80%+ coverage with go test -cover.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "gradle-build",
+      "path": "resources/advanced/commands/gradle-build.md",
+      "description": "Fix Gradle build errors for Android and KMP projects",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "harness-audit",
+      "path": "resources/advanced/commands/harness-audit.md",
+      "description": "Run a deterministic repository harness audit and return a prioritized scorecard. Use for a deterministic overall repo-readiness scorecard; for a security-specific audit use the security-scan command.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "hookify",
+      "path": "resources/advanced/commands/hookify.md",
+      "description": "Create hooks to prevent unwanted behaviors from conversation analysis or explicit instructions. Use to generate a new hook rule file from conversation analysis or a described behavior; the hookify-rules skill covers hookify rule syntax and patterns for authoring or editing rules directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "hookify-configure",
+      "path": "resources/advanced/commands/hookify-configure.md",
+      "description": "Enable or disable hookify rules interactively",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "hookify-help",
+      "path": "resources/advanced/commands/hookify-help.md",
+      "description": "Get help with the hookify system",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "hookify-list",
+      "path": "resources/advanced/commands/hookify-list.md",
+      "description": "List all configured hookify rules",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "instinct-export",
+      "path": "resources/advanced/commands/instinct-export.md",
+      "description": "Export instincts from project/global scope to a file",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "instinct-import",
+      "path": "resources/advanced/commands/instinct-import.md",
+      "description": "Import instincts from file or URL into project/global scope",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "instinct-status",
+      "path": "resources/advanced/commands/instinct-status.md",
+      "description": "Show learned instincts (project + global) with confidence",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "jira",
+      "path": "resources/advanced/commands/jira.md",
+      "description": "Retrieve a Jira ticket, analyze requirements, update status, or add comments. Uses the jira-integration skill and MCP or REST API.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-build",
+      "path": "resources/advanced/commands/kotlin-build.md",
+      "description": "Fix Kotlin/Gradle build errors, compiler warnings, and dependency issues incrementally. Invokes the kotlin-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-review",
+      "path": "resources/advanced/commands/kotlin-review.md",
+      "description": "Comprehensive Kotlin code review for idiomatic patterns, null safety, coroutine safety, and security. Invokes the kotlin-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "kotlin-test",
+      "path": "resources/advanced/commands/kotlin-test.md",
+      "description": "Enforce TDD workflow for Kotlin. Write Kotest tests first, then implement. Verify 80%+ coverage with Kover.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "learn",
+      "path": "resources/advanced/commands/learn.md",
+      "description": "Extract reusable patterns from the current session and save them as candidate skills or guidance. Use to review a session on demand and persist an approved skill file; continuous-learning-v2 is a separate, configurable Stop/PreToolUse/PostToolUse hook-observation and instinct-evolution system (back…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "learn-eval",
+      "path": "resources/advanced/commands/learn-eval.md",
+      "description": "Extract reusable patterns from the session, self-evaluate quality before saving, and determine the right save location (Global vs Project).",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "loop-start",
+      "path": "resources/advanced/commands/loop-start.md",
+      "description": "Prepare a managed autonomous loop pattern with safety defaults and explicit stop conditions, then print the commands to launch and monitor it. Use to set up sequential, continuous-pr, rfc-dag, or infinite loop patterns with safety gates before starting one; the continuous-agent-loop skill covers th…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "loop-status",
+      "path": "resources/advanced/commands/loop-status.md",
+      "description": "Inspect active loop state, progress, failure signals, and recommended intervention.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "model-route",
+      "path": "resources/advanced/commands/model-route.md",
+      "description": "Recommend the best model tier for the current task based on complexity, risk, and budget.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "multi-backend",
+      "path": "resources/advanced/commands/multi-backend.md",
+      "description": "Run a backend-focused multi-model workflow for APIs, algorithms, data, and business logic.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "multi-execute",
+      "path": "resources/advanced/commands/multi-execute.md",
+      "description": "Execute a multi-model implementation plan while preserving Claude as the only filesystem writer.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "multi-frontend",
+      "path": "resources/advanced/commands/multi-frontend.md",
+      "description": "Run a frontend-focused multi-model workflow for components, layouts, animation, and UI polish.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "multi-plan",
+      "path": "resources/advanced/commands/multi-plan.md",
+      "description": "Create a multi-model (Codex + Antigravity) implementation plan without modifying production code. Requires the external ccg-workflow runtime, not part of the base ECC install (see Prerequisite below). Use when the user explicitly wants dual-model plan drafts; for a single-model plan with no extra r…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "multi-workflow",
+      "path": "resources/advanced/commands/multi-workflow.md",
+      "description": "Run a full multi-model development workflow with research, planning, execution, optimization, and review.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "orchestrate",
+      "path": "resources/advanced/commands/orchestrate.md",
+      "description": "Legacy slash-entry shim for dmux-workflows and autonomous-agent-harness. Prefer the skills directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "plan",
+      "path": "resources/advanced/commands/plan.md",
+      "description": "Restate requirements, assess risks, and create step-by-step implementation plan. WAIT for user CONFIRM before touching any code. Use for a single-model inline or PRD-driven implementation plan; for a dual-model (Codex/Antigravity) plan use /multi-plan, and for visual annotate-and-approve review of…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "plan-prd",
+      "path": "resources/advanced/commands/plan-prd.md",
+      "description": "Generate a lean, problem-first PRD and hand off to /plan for implementation planning.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "pm2",
+      "path": "resources/advanced/commands/pm2.md",
+      "description": "Analyze a project and generate PM2 service commands for detected frontend, backend, or database services.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "pr",
+      "path": "resources/advanced/commands/pr.md",
+      "description": "Create a GitHub PR from current branch with unpushed commits — discovers templates, analyzes changes, pushes",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "project-init",
+      "path": "resources/advanced/commands/project-init.md",
+      "description": "Detect a project's stack and produce a dry-run ECC onboarding plan using the repository's install manifests and stack mappings. Use to onboard ECC into a target project via a reviewable dry-run plan; for general feature discovery and navigation use the ecc-guide skill or /ecc-guide command instead.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "projects",
+      "path": "resources/advanced/commands/projects.md",
+      "description": "List known projects and their instinct statistics",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "promote",
+      "path": "resources/advanced/commands/promote.md",
+      "description": "Promote project-scoped instincts to global scope",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prompt-optimize",
+      "path": "resources/advanced/commands/prompt-optimize.md",
+      "description": "Legacy slash-entry shim for the prompt-optimizer skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prp-commit",
+      "path": "resources/advanced/commands/prp-commit.md",
+      "description": "Quick commit with natural language file targeting — describe what to commit in plain English",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prp-implement",
+      "path": "resources/advanced/commands/prp-implement.md",
+      "description": "Execute an implementation plan with rigorous validation loops",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prp-plan",
+      "path": "resources/advanced/commands/prp-plan.md",
+      "description": "Create comprehensive feature implementation plan with codebase analysis and pattern extraction",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prp-pr",
+      "path": "resources/advanced/commands/prp-pr.md",
+      "description": "Alias of /pr for the PRP workflow series. Use when creating a pull request mid-PRP workflow; otherwise use /pr.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prp-prd",
+      "path": "resources/advanced/commands/prp-prd.md",
+      "description": "Interactive PRD generator - problem-first, hypothesis-driven product spec with back-and-forth questioning",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "prune",
+      "path": "resources/advanced/commands/prune.md",
+      "description": "Delete pending instincts older than 30 days that were never promoted. Thin CLI wrapper for continuous-learning-v2's instinct-cli.py prune command; use to clean up stale pending instincts that were never reviewed or promoted.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "python-review",
+      "path": "resources/advanced/commands/python-review.md",
+      "description": "Comprehensive Python code review for PEP 8 compliance, type hints, security, and Pythonic idioms. Invokes the python-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "quality-gate",
+      "path": "resources/advanced/commands/quality-gate.md",
+      "description": "Run the ECC formatter quality gate for a single file and report remediation steps.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "react-build",
+      "path": "resources/advanced/commands/react-build.md",
+      "description": "Fix React build failures (Vite, webpack, Next.js, CRA, Parcel, esbuild, Bun) incrementally — JSX/TSX compile errors, hydration mismatches, server/client component boundary failures, missing types. Invokes the react-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "react-review",
+      "path": "resources/advanced/commands/react-review.md",
+      "description": "Comprehensive React/JSX code review for hook correctness, render performance, server/client component boundaries, accessibility, and React-specific security. Invokes the react-reviewer agent (and typescript-reviewer alongside on TSX/JSX changes).",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "react-test",
+      "path": "resources/advanced/commands/react-test.md",
+      "description": "Enforce TDD workflow for React. Write React Testing Library tests first (behavior-focused, accessibility-first), then implement components. Detects Vitest or Jest and verifies coverage targets.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "refactor-clean",
+      "path": "resources/advanced/commands/refactor-clean.md",
+      "description": "Safely identify and remove dead code with verification after each change.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "resume-session",
+      "path": "resources/advanced/commands/resume-session.md",
+      "description": "Load the most recent session file from ~/.claude/session-data/ and resume work with full context from where the last session ended.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "review-pr",
+      "path": "resources/advanced/commands/review-pr.md",
+      "description": "Comprehensive PR review using specialized agents (code-reviewer, comment-analyzer, pr-test-analyzer, silent-failure-hunter, type-design-analyzer, code-simplifier). Use for a multi-agent PR review pass; for the adversarially-verified Workflow pass use /orch-review, and for the standalone step-by-ste…",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "rust-build",
+      "path": "resources/advanced/commands/rust-build.md",
+      "description": "Fix Rust build errors, borrow checker issues, and dependency problems incrementally. Invokes the rust-build-resolver agent for minimal, surgical fixes.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "rust-review",
+      "path": "resources/advanced/commands/rust-review.md",
+      "description": "Comprehensive Rust code review for ownership, lifetimes, error handling, unsafe usage, and idiomatic patterns. Invokes the rust-reviewer agent.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "rust-test",
+      "path": "resources/advanced/commands/rust-test.md",
+      "description": "Enforce TDD workflow for Rust. Write tests first, then implement. Verify 80%+ coverage with cargo-llvm-cov.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "santa-loop",
+      "path": "resources/advanced/commands/santa-loop.md",
+      "description": "Adversarial dual-review convergence loop — two independent model reviewers must both approve before code ships. Use for the CLI-driven version of this loop; wraps the santa-method skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "save-session",
+      "path": "resources/advanced/commands/save-session.md",
+      "description": "Save current session state to a dated file in ~/.claude/session-data/ so work can be resumed in a future session with full context.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "sessions",
+      "path": "resources/advanced/commands/sessions.md",
+      "description": "Manage Claude Code session history, aliases, and session metadata.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "setup-pm",
+      "path": "resources/advanced/commands/setup-pm.md",
+      "description": "Configure your preferred package manager (npm/pnpm/yarn/bun)",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "skill-create",
+      "path": "resources/advanced/commands/skill-create.md",
+      "description": "Analyze local git history to extract coding patterns and generate SKILL.md files. Local version of the Skill Creator GitHub App. Use to generate new skills from local git history on demand; check the skill-scout skill first to avoid duplicating an existing local, marketplace, or GitHub skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "skill-health",
+      "path": "resources/advanced/commands/skill-health.md",
+      "description": "Show skill portfolio health dashboard with charts and analytics. Use for the quantitative usage/success-rate dashboard; for a qualitative compliance or quality audit use the skill-stocktake skill.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "tdd",
+      "path": "resources/advanced/commands/tdd.md",
+      "description": "Legacy slash-entry shim for the tdd-workflow skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "test-coverage",
+      "path": "resources/advanced/commands/test-coverage.md",
+      "description": "Analyze coverage, identify gaps, and generate missing tests toward the target threshold.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "update-codemaps",
+      "path": "resources/advanced/commands/update-codemaps.md",
+      "description": "Scan project structure and generate token-lean architecture codemaps.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "update-docs",
+      "path": "resources/advanced/commands/update-docs.md",
+      "description": "Sync documentation from source-of-truth files such as scripts, schemas, routes, and exports.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "verify",
+      "path": "resources/advanced/commands/verify.md",
+      "description": "Legacy slash-entry shim for the verification-loop skill. Prefer the skill directly.",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "command",
+      "id": "vue-review",
+      "path": "resources/advanced/commands/vue-review.md",
+      "description": "Comprehensive Vue.js code review for Composition API correctness, reactivity, composable patterns, template security, accessibility, and Vue-specific performance. Invokes the vue-reviewer agent (and typescript-reviewer alongside on .vue/.ts changes).",
+      "tier": "advanced",
+      "modes": [
+        "default"
+      ]
+    },
+    {
+      "kind": "rule",
+      "id": "angular-coding-style",
+      "path": "resources/advanced/rules/angular-coding-style.md",
+      "description": "Angular Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "angular-hooks",
+      "path": "resources/advanced/rules/angular-hooks.md",
+      "description": "Angular Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "angular-patterns",
+      "path": "resources/advanced/rules/angular-patterns.md",
+      "description": "Angular Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "angular-testing",
+      "path": "resources/advanced/rules/angular-testing.md",
+      "description": "Angular Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-coding-style",
+      "path": "resources/advanced/rules/arkts-coding-style.md",
+      "description": "HarmonyOS / ArkTS Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-hooks",
+      "path": "resources/advanced/rules/arkts-hooks.md",
+      "description": "HarmonyOS / ArkTS Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-patterns",
+      "path": "resources/advanced/rules/arkts-patterns.md",
+      "description": "HarmonyOS / ArkTS Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-security",
+      "path": "resources/advanced/rules/arkts-security.md",
+      "description": "HarmonyOS / ArkTS Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "arkts-testing",
+      "path": "resources/advanced/rules/arkts-testing.md",
+      "description": "HarmonyOS / ArkTS Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-agents",
+      "path": "resources/advanced/rules/common-agents.md",
+      "description": "Agent Orchestration",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-code-review",
+      "path": "resources/advanced/rules/common-code-review.md",
+      "description": "Code Review Standards",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-coding-style",
+      "path": "resources/advanced/rules/common-coding-style.md",
+      "description": "Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-development-workflow",
+      "path": "resources/advanced/rules/common-development-workflow.md",
+      "description": "Development Workflow",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-git-workflow",
+      "path": "resources/advanced/rules/common-git-workflow.md",
+      "description": "Git Workflow",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-hooks",
+      "path": "resources/advanced/rules/common-hooks.md",
+      "description": "Hooks System",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-patterns",
+      "path": "resources/advanced/rules/common-patterns.md",
+      "description": "Common Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-performance",
+      "path": "resources/advanced/rules/common-performance.md",
+      "description": "Performance Optimization",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-security",
+      "path": "resources/advanced/rules/common-security.md",
+      "description": "Security Guidelines",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "common-testing",
+      "path": "resources/advanced/rules/common-testing.md",
+      "description": "Testing Requirements",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-coding-style",
+      "path": "resources/advanced/rules/cpp-coding-style.md",
+      "description": "C++ Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-hooks",
+      "path": "resources/advanced/rules/cpp-hooks.md",
+      "description": "C++ Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-patterns",
+      "path": "resources/advanced/rules/cpp-patterns.md",
+      "description": "C++ Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-security",
+      "path": "resources/advanced/rules/cpp-security.md",
+      "description": "C++ Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "cpp-testing",
+      "path": "resources/advanced/rules/cpp-testing.md",
+      "description": "C++ Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-coding-style",
+      "path": "resources/advanced/rules/csharp-coding-style.md",
+      "description": "C# Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-hooks",
+      "path": "resources/advanced/rules/csharp-hooks.md",
+      "description": "C# Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "csharp-patterns",
+      "path": "resources/advanced/rules/csharp-patterns.md",
+      "description": "C# Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "dart-coding-style",
+      "path": "resources/advanced/rules/dart-coding-style.md",
+      "description": "Dart/Flutter Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "dart-hooks",
+      "path": "resources/advanced/rules/dart-hooks.md",
+      "description": "Dart/Flutter Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "dart-patterns",
+      "path": "resources/advanced/rules/dart-patterns.md",
+      "description": "Dart/Flutter Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "dart-testing",
+      "path": "resources/advanced/rules/dart-testing.md",
+      "description": "Dart/Flutter Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-csharp-testing",
+      "path": "resources/advanced/rules/ecc-csharp-testing.md",
+      "description": "C# Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-fsharp-testing",
+      "path": "resources/advanced/rules/ecc-fsharp-testing.md",
+      "description": "F# Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-golang-patterns",
+      "path": "resources/advanced/rules/ecc-golang-patterns.md",
+      "description": "Go Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-golang-testing",
+      "path": "resources/advanced/rules/ecc-golang-testing.md",
+      "description": "Go Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-kotlin-patterns",
+      "path": "resources/advanced/rules/ecc-kotlin-patterns.md",
+      "description": "Kotlin Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-patterns",
+      "path": "resources/advanced/rules/ecc-perl-patterns.md",
+      "description": "Perl Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-security",
+      "path": "resources/advanced/rules/ecc-perl-security.md",
+      "description": "Perl Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-perl-testing",
+      "path": "resources/advanced/rules/ecc-perl-testing.md",
+      "description": "Perl Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-python-patterns",
+      "path": "resources/advanced/rules/ecc-python-patterns.md",
+      "description": "Python Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-react-patterns",
+      "path": "resources/advanced/rules/ecc-react-patterns.md",
+      "description": "React Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-react-testing",
+      "path": "resources/advanced/rules/ecc-react-testing.md",
+      "description": "React Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-rust-patterns",
+      "path": "resources/advanced/rules/ecc-rust-patterns.md",
+      "description": "Rust Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-rust-testing",
+      "path": "resources/advanced/rules/ecc-rust-testing.md",
+      "description": "Rust Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ecc-typescript-patterns",
+      "path": "resources/advanced/rules/ecc-typescript-patterns.md",
+      "description": "TypeScript/JavaScript Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "fsharp-coding-style",
+      "path": "resources/advanced/rules/fsharp-coding-style.md",
+      "description": "F# Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "fsharp-hooks",
+      "path": "resources/advanced/rules/fsharp-hooks.md",
+      "description": "F# Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "fsharp-patterns",
+      "path": "resources/advanced/rules/fsharp-patterns.md",
+      "description": "F# Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "golang-coding-style",
+      "path": "resources/advanced/rules/golang-coding-style.md",
+      "description": "Go Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "golang-hooks",
+      "path": "resources/advanced/rules/golang-hooks.md",
+      "description": "Go Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "golang-security",
+      "path": "resources/advanced/rules/golang-security.md",
+      "description": "Go Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "java-coding-style",
+      "path": "resources/advanced/rules/java-coding-style.md",
+      "description": "Java Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "java-hooks",
+      "path": "resources/advanced/rules/java-hooks.md",
+      "description": "Java Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "java-patterns",
+      "path": "resources/advanced/rules/java-patterns.md",
+      "description": "Java Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "java-testing",
+      "path": "resources/advanced/rules/java-testing.md",
+      "description": "Java Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-coding-style",
+      "path": "resources/advanced/rules/kotlin-coding-style.md",
+      "description": "Kotlin Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-hooks",
+      "path": "resources/advanced/rules/kotlin-hooks.md",
+      "description": "Kotlin Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "kotlin-testing",
+      "path": "resources/advanced/rules/kotlin-testing.md",
+      "description": "Kotlin Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-coding-style",
+      "path": "resources/advanced/rules/nuxt-coding-style.md",
+      "description": "Nuxt Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-hooks",
+      "path": "resources/advanced/rules/nuxt-hooks.md",
+      "description": "Nuxt Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-patterns",
+      "path": "resources/advanced/rules/nuxt-patterns.md",
+      "description": "Nuxt Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-security",
+      "path": "resources/advanced/rules/nuxt-security.md",
+      "description": "Nuxt Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "nuxt-testing",
+      "path": "resources/advanced/rules/nuxt-testing.md",
+      "description": "Nuxt Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "perl-coding-style",
+      "path": "resources/advanced/rules/perl-coding-style.md",
+      "description": "Perl Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "perl-hooks",
+      "path": "resources/advanced/rules/perl-hooks.md",
+      "description": "Perl Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "php-coding-style",
+      "path": "resources/advanced/rules/php-coding-style.md",
+      "description": "PHP Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "php-hooks",
+      "path": "resources/advanced/rules/php-hooks.md",
+      "description": "PHP Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "php-patterns",
+      "path": "resources/advanced/rules/php-patterns.md",
+      "description": "PHP Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "php-security",
+      "path": "resources/advanced/rules/php-security.md",
+      "description": "PHP Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "php-testing",
+      "path": "resources/advanced/rules/php-testing.md",
+      "description": "PHP Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "python-coding-style",
+      "path": "resources/advanced/rules/python-coding-style.md",
+      "description": "Python Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "python-fastapi",
+      "path": "resources/advanced/rules/python-fastapi.md",
+      "description": "FastAPI Rules",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "python-hooks",
+      "path": "resources/advanced/rules/python-hooks.md",
+      "description": "Python Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "python-security",
+      "path": "resources/advanced/rules/python-security.md",
+      "description": "Python Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "python-testing",
+      "path": "resources/advanced/rules/python-testing.md",
+      "description": "Python Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-coding-style",
+      "path": "resources/advanced/rules/react-coding-style.md",
+      "description": "React Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-hooks",
+      "path": "resources/advanced/rules/react-hooks.md",
+      "description": "React Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-accessibility",
+      "path": "resources/advanced/rules/react-native-accessibility.md",
+      "description": "React Native / Expo Accessibility",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-coding-style",
+      "path": "resources/advanced/rules/react-native-coding-style.md",
+      "description": "React Native / Expo Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-hooks",
+      "path": "resources/advanced/rules/react-native-hooks.md",
+      "description": "React Native / Expo Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-patterns",
+      "path": "resources/advanced/rules/react-native-patterns.md",
+      "description": "React Native / Expo Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-performance",
+      "path": "resources/advanced/rules/react-native-performance.md",
+      "description": "React Native / Expo Performance",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-production-readiness",
+      "path": "resources/advanced/rules/react-native-production-readiness.md",
+      "description": "React Native / Expo Production Readiness",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-security",
+      "path": "resources/advanced/rules/react-native-security.md",
+      "description": "React Native / Expo Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "react-native-testing",
+      "path": "resources/advanced/rules/react-native-testing.md",
+      "description": "React Native / Expo Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-coding-style",
+      "path": "resources/advanced/rules/ruby-coding-style.md",
+      "description": "Ruby Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-hooks",
+      "path": "resources/advanced/rules/ruby-hooks.md",
+      "description": "Ruby Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-patterns",
+      "path": "resources/advanced/rules/ruby-patterns.md",
+      "description": "Ruby Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-security",
+      "path": "resources/advanced/rules/ruby-security.md",
+      "description": "Ruby Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "ruby-testing",
+      "path": "resources/advanced/rules/ruby-testing.md",
+      "description": "Ruby Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "rust-coding-style",
+      "path": "resources/advanced/rules/rust-coding-style.md",
+      "description": "Rust Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "rust-hooks",
+      "path": "resources/advanced/rules/rust-hooks.md",
+      "description": "Rust Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "rust-security",
+      "path": "resources/advanced/rules/rust-security.md",
+      "description": "Rust Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "swift-coding-style",
+      "path": "resources/advanced/rules/swift-coding-style.md",
+      "description": "Swift Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "swift-hooks",
+      "path": "resources/advanced/rules/swift-hooks.md",
+      "description": "Swift Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "swift-patterns",
+      "path": "resources/advanced/rules/swift-patterns.md",
+      "description": "Swift Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "swift-testing",
+      "path": "resources/advanced/rules/swift-testing.md",
+      "description": "Swift Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-coding-style",
+      "path": "resources/advanced/rules/typescript-coding-style.md",
+      "description": "TypeScript/JavaScript Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-hooks",
+      "path": "resources/advanced/rules/typescript-hooks.md",
+      "description": "TypeScript/JavaScript Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "typescript-testing",
+      "path": "resources/advanced/rules/typescript-testing.md",
+      "description": "TypeScript/JavaScript Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "vue-coding-style",
+      "path": "resources/advanced/rules/vue-coding-style.md",
+      "description": "Vue Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "vue-hooks",
+      "path": "resources/advanced/rules/vue-hooks.md",
+      "description": "Vue Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "vue-patterns",
+      "path": "resources/advanced/rules/vue-patterns.md",
+      "description": "Vue Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "vue-security",
+      "path": "resources/advanced/rules/vue-security.md",
+      "description": "Vue Security",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "vue-testing",
+      "path": "resources/advanced/rules/vue-testing.md",
+      "description": "Vue Testing",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-coding-style",
+      "path": "resources/advanced/rules/web-coding-style.md",
+      "description": "Web Coding Style",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-design-quality",
+      "path": "resources/advanced/rules/web-design-quality.md",
+      "description": "Web Design Quality Standards",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-hooks",
+      "path": "resources/advanced/rules/web-hooks.md",
+      "description": "Web Hooks",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-patterns",
+      "path": "resources/advanced/rules/web-patterns.md",
+      "description": "Web Patterns",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-performance",
+      "path": "resources/advanced/rules/web-performance.md",
+      "description": "Web Performance Rules",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-security",
+      "path": "resources/advanced/rules/web-security.md",
+      "description": "Web Security Rules",
+      "tier": "advanced"
+    },
+    {
+      "kind": "rule",
+      "id": "web-testing",
+      "path": "resources/advanced/rules/web-testing.md",
+      "description": "Web Testing Rules",
+      "tier": "advanced"
     }
   ],
   "aliases": [

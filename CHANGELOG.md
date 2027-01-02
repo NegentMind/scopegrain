@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **ECC commands and rules conversion (tasks 4f5a6e13 / 3640160f)** - converted all 99 maintained ECC commands (+ 12 legacy shims) and 112/121 ECC rules across 22 directories from the pinned `affaan-m/ECC` snapshot into `resources/advanced/` (`resources/manifest.json` `0.2.8`, `730` entries; `ecc-integration` bundle `562` entries), with code-aware placeholder detection, fail-closed `{SCRIPT}` validation, `rule-meta` lifecycle/stack/language frontmatter, `ruleMatchesStack` opt-in filtering, and `docs/ecc-commands-rules-inventory.json`.
+
 ## [0.3.2] - 2027-01-01
 
 ### Fixed

@@ -75,17 +75,17 @@ otra maquina de estados.
 
 <!-- GENERATED:catalog-inventory -->
 El inventario del manifest activo (`resources/manifest.json` v`0.2.8`)
-contiene **508 entradas**:
+contiene **731 entradas**:
 
 | Tipo | Cantidad |
 | --- | ---: |
 | `agent` | 82 |
-| `command` | 21 |
+| `command` | 132 |
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 14 |
 | `reference` | 43 |
-| `rule` | 26 |
+| `rule` | 138 |
 | `skill` | 316 |
 
 Hay **37 aliases** declarados en el manifest. El conteo de entradas y el de
@@ -97,7 +97,7 @@ snapshots no constituyen autorizacion para activar herramientas.
 
 ### Procedimientos
 
-Los <!-- GENERATED:catalog-command-count -->21<!-- /GENERATED:catalog-command-count --> comandos del catalogo se agrupan por responsabilidad:
+Los <!-- GENERATED:catalog-command-count -->132<!-- /GENERATED:catalog-command-count --> comandos del catalogo se agrupan por responsabilidad:
 
 - Planificacion y ejecucion: `plan-work`, `implement-task`,
   `coordinate-plan`, `specify-change`, `triage-work`.

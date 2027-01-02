@@ -1,9 +1,9 @@
-<!-- translated-from: docs/capability-map.md @ 2027-01-01 -->
+<!-- translated-from: docs/capability-map.md @ 2026-12-29 -->
 # Scopegrain — Complete capability map
 
 <!-- GENERATED:reference-state -->
 Detailed catalog of surfaces, subsystems, commands and guarantees of the harness. Reference
-state: `develop` branch, `scopegrain@0.3.2`, catalog `508` entries (`manifest.json`
+state: `develop` branch, `scopegrain@0.3.2`, catalog `731` entries (`manifest.json`
 v`0.2.8`, physically organized into the `core`, `advanced` and `experimental` tiers); the
 current test-suite figure is recorded in [verification](../internal/en/verification.md) (it
 changes with every run).
@@ -28,7 +28,7 @@ changes with every run).
 | MCP `src/mcp/server.mjs` | 79 `scopegrain_*` tools: 43 `READ_ONLY` + 6 `READ_BACKEND` (`openWorldHint`, spawns the enrolled VantaDB binary) + 30 writers (28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`) | MCP hosts (stdio by default; opt-in loopback mcp --http) |
 | Local API `src/api/server.mjs` | 46 routes `/api/*` served over GET | Loopback-only; read-only by default — 4 endpoints admit PUT only with the `--allow-write`, `--allow-config-write`, `--allow-data-write` or `--allow-global-config-write` opt-in |
 | Viewer `viewer/` (`scopegrain view`) | 18 views, React 19 + TS + Vite + Tailwind | Read-only by default; opt-in config (project/global) and data editors, human |
-| Catalog `resources/manifest.json` | 508 entries + 37 aliases | Projectable into the project |
+| Catalog `resources/manifest.json` | 731 entries + 37 aliases | Projectable into the project |
 <!-- /GENERATED:entry-surface-rows -->
 
 ---
@@ -110,7 +110,7 @@ Each kind is a hash chain: genesis + chained updates, scope binding
 | `memory add/list --log lessons\|outcomes\|progress` | JSONL worklogs; best-effort rotation to `memory/archive/` by size, maximum line window or episodic-log inactivity TTL; bounded tail-window reads with archive-aware continuation where the consumer opts in |
 | `goal create/list/show/transition/update` | Goals linked to tasks, aggregate progress and CAS updates of measurement metrics |
 | `metrics` | Store aggregates + per-skill outcome rates derived from active and archived logs, with explicit coverage |
-| `outcome create/show --owned` | Canonical report: V2 report bound to a formal task or to a light task under `closeContract.outcome: "required"` (formal fields `null`) |
+| `outcome create/show --owned` | Canonical report: V2 report bound to a formal task |
 | `report save/list` | Deprecated legacy alias: doctor snapshots (canonical: `outcome create`) |
 | `activity record` | Activity linking task + progress |
 
@@ -376,9 +376,9 @@ plus `RESEARCH`, `STALL`, `ABANDON` (terminal). Rules:
 
 <!-- GENERATED:canonical-resources -->
 The manifest's canonical entries are physically organized by tier: `core/` = 109,
-`advanced/` = 394 and `experimental/` = 5 catalog resources; `resources/i18n/` holds
-translations outside that count. Inventory by kind: 316 skills · 26 rules · 21 commands · 82
-agents · 43 references · 14 prompts · 5 profiles · 1 mcp = **508 entries** + 37 aliases.
+`advanced/` = 617 and `experimental/` = 5 catalog resources; `resources/i18n/` holds
+translations outside that count. Inventory by kind: 316 skills · 138 rules · 132 commands ·
+82 agents · 43 references · 14 prompts · 5 profiles · 1 mcp = **731 entries** + 37 aliases.
 `manifest.json` v`0.2.8` is the catalog with SHA snapshots (`catalog check` verifies drift;
 byte-deterministic, no `generatedAt`); installation via `init`/`update`, opt-in versioning
 per category. Required profile keys are `skills`/`rules`/`references`; `mcps` is optional
