@@ -838,6 +838,34 @@ Other aliases declared in the catalog (`spec` -> `specify-change`,
 command `amend-spec` amends a locked spec via a recorded impact
 analysis; it is not a CLI verb.
 
+### Imported ECC commands
+
+The ECC conversion added catalog commands from `commands/` and the legacy
+shims (reconciled inventory in the ECC conversion: every entry keeps its
+pinned provenance). All declare only the `default` mode, without colliding
+with native aliases, and dispatch as single-token aliases through the same
+path as this section:
+
+`aside` · `astra-review` · `auto-update` · `build-fix` · `checkpoint` · `claw` · `code-review`
+`cost-report` · `cpp-build` · `cpp-review` · `cpp-test` · `docs` · `e2e` · `ecc-agent-sort`
+`ecc-context-budget` · `ecc-devfleet` · `ecc-guide-command` · `ecc-issue-review`
+`ecc-marketing-campaign` · `ecc-orch-add-feature` · `ecc-orch-build-mvp` · `ecc-orch-change-feature`
+`ecc-orch-fix-defect` · `ecc-orch-refine-code` · `ecc-orch-review` · `ecc-plan-canvas`
+`ecc-rules-distill` · `ecc-security-scan` · `ecc-skill-host-compat` · `ecc-token-card`
+`ecc-ui-canvas` · `epic-claim` · `epic-decompose` · `epic-publish` · `epic-review` · `epic-sync`
+`epic-unblock` · `epic-validate` · `eval` · `evolve` · `fastapi-review` · `feature-dev`
+`flutter-build` · `flutter-review` · `flutter-test` · `gan-build` · `gan-design` · `go-build`
+`go-review` · `go-test` · `gradle-build` · `harness-audit` · `hookify` · `hookify-configure`
+`hookify-help` · `hookify-list` · `instinct-export` · `instinct-import` · `instinct-status` · `jira`
+`kotlin-build` · `kotlin-review` · `kotlin-test` · `learn` · `learn-eval` · `loop-start`
+`loop-status` · `model-route` · `multi-backend` · `multi-execute` · `multi-frontend` · `multi-plan`
+`multi-workflow` · `orchestrate` · `plan` · `plan-prd` · `pm2` · `pr` · `project-init` · `projects`
+`promote` · `prompt-optimize` · `prp-commit` · `prp-implement` · `prp-plan` · `prp-pr` · `prp-prd`
+`prune` · `python-review` · `quality-gate` · `react-build` · `react-review` · `react-test`
+`refactor-clean` · `resume-session` · `review-pr` · `rust-build` · `rust-review` · `rust-test`
+`santa-loop` · `save-session` · `sessions` · `setup-pm` · `skill-create` · `skill-health` · `tdd`
+`test-coverage` · `update-codemaps` · `update-docs` · `verify` · `vue-review`
+
 ## Structural discovery
 
 ### investigate --diff
