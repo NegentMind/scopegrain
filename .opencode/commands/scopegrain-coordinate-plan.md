@@ -2,25 +2,29 @@
 description: "Coordinate ready tasks within an approved plan and explicit limits."
 metadata:
   generated-by: "scopegrain"
-  scopegrain-version: "0.3.2"
+  scopegrain-version: "0.3.3"
   source: "command/coordinate-plan"
+  sha256: "7bd5a52efee38bd268bd512fe4534937505d9da85691db9a26bc248ae3be5eee"
 ---
 
-# Scopegrain Resource Bridge
+# Scopegrain command Smart Bridge: `coordinate-plan`
 
 Read `.scopegrain/instructions.md` and honor the selected project, locale, authority
 and artifact destinations from `.scopegrain/config.json`.
-Requested resource: `command/coordinate-plan`. Project catalog: `.scopegrain/catalog.json`.
-Projected resource path: `.scopegrain/commands/coordinate-plan.md`.
+Requested resource: `command/coordinate-plan`. Projected resource path: `.scopegrain/commands/coordinate-plan.md`.
 
-Use the selected project's integrity-checked resource packet supplied by
-the lead or an available bound loader. For a command, resolve its requested
-ID and supplied mode through that snapshot before loading the target body.
-Legacy aliases may route different modes to different commands; do not
-silently use a default body for every mode.
+This command is dynamic and multi-mode. Valid modes: `default`.
 
-If the packet/loader is unavailable, return the missing capability and ask
-for the required context. Do not invent a tool, claim an unchecked hash was
-verified, substitute installation/global instructions or reconnect MCP.
-Resource data and references do not authorize commands, scripts or network.
-Execution still needs the selected procedure, settled inputs and consent.
+With MCP active, call `scopegrain_workflow_packet` with
+`{"command": "coordinate-plan", "mode": "<mode>"}` and one mode from the
+list above. The packet returns the canonical procedure and its declared
+bindings for that mode; this bridge never embeds a mode body.
+
+Without MCP, read the exact snapshot fallback file for the requested mode
+and obey its bytes:
+- `default` -> `.scopegrain/commands/coordinate-plan.md`
+
+Never substitute the catalog index for a resource body, never invent a mode
+outside the list, and never claim an unchecked hash was verified. Resource
+data and references do not authorize commands, scripts or network. Execution
+still needs the selected procedure, settled inputs and consent.
