@@ -38,6 +38,7 @@ moved here without deleting content and with links updated.
 - [Verification](verification.md) — recorded local operational evidence.
 - [`context` performance wave (2027-01-01)](context-perf-wave.md) — profiling, changes and before/after measurements (task c358c131).
 - [Quality scorecard](quality-scorecard.md) — measurement and reproducible baseline.
+- [Design: test-first acceptance with hidden tests](hidden-tests-design.md) - hidden-test acceptance pattern (G10): applicability, clause contract, risks, calibrated fixture and deterministic measurement.
 - [Real UX smoke: viewer and TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - real viewer and TUI checklist with copied corpus; observed defects.
 - [Real interactive TUI smoke with plugins 2027-01-01](tui-smoke-interactive-2027-01-01.md) - PTY session with OpenCode v2.7.0 and the 6 plugins: navigation, `/quota`, toast, Ensemble sidebar/dashboard and limits.
 - [Public claims and evidence](public-claims-evidence.md) — claim → evidence matrix.

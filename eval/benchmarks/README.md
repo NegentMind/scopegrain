@@ -42,6 +42,7 @@ tests that never call a model. Shared statistics live in
 | Context | What does each profile cost in context? | [B5 context measurement](context/README.md) | Built; measured against declared ceilings |
 | Portability | Does the same task flow on two hosts? | B6 | Blocked: needs >= 2 installed and piloted hosts |
 | Perceived value | Does anyone adopt or pay? | Field pilots (`docs/pilots/`) | Kit ready; needs people |
+| Acceptance validity | Does a public-only acceptance overstate the solve rate against a hidden suite? | [Hidden-test acceptance](hidden-tests/README.md) | Built; deterministic fixture measurement (simulated profiles, `model: null`); real A/B blocked behind spend |
 
 ## The paired benchmarks (v1 and v2)
 
@@ -78,6 +79,18 @@ loop; the executor identity is attested by the environment, not embedded.
 deterministic **simulated** reference executor (`model: null`). It measures
 the harness plumbing and literal per-arm figures (attempts/rework, available
 bytes with the `utf8-bytes/4` estimate, durations) - not any model's quality.
+
+## Hidden-test acceptance (G10)
+
+[hidden-tests](hidden-tests/README.md) is the calibrated fixture for the
+test-first acceptance pattern (recommendation G10, task 81c7c725): six tasks
+ship public tests in the workspace and a hidden suite that the runner injects
+only after the executor returns. Two deterministic **simulated** profiles
+(`reference`, `public-overfit`; `model: null`) run under two acceptance arms
+(`public-only`, `public-and-hidden`): the public-only arm scores both
+profiles 6/6, the public-and-hidden arm scores `reference` 6/6 and
+`public-overfit` 0/6. That measures the instrument - not any model. Design,
+risks and the blocked A/B protocol: `docs/internal/hidden-tests-design.md`.
 
 ## B2 - continuity across sessions
 
