@@ -244,6 +244,9 @@ before adopting it or drawing conclusions from it.
   measurement of doctor/context/help/task list/outbox/coverage, gap against
   targets and concrete gap-closing tasks; raw data lives in
   `quality-scorecard.baseline.json`.
+- [Design: test-first acceptance with hidden tests (G10)](../internal/en/hidden-tests-design.md) -
+  hidden-test acceptance pattern: applicability, clause contract, risks,
+  calibrated fixture and deterministic measurement (no `src/**` changes).
 - [Real UX smoke: viewer and TUI 2026-12-31](../internal/en/ux-smoke-viewer-tui-2026-12-31.md) -
   real checklist of the 18 viewer views and TUI startup/render with copied
   corpus; archived-plan, CSP, Graph and latency defects.

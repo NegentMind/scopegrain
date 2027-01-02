@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-hidden-tests-v1",
+  "description": "Calibrated hidden-test acceptance fixture (task 81c7c725, recommendation G10): six small tasks, each shipped with public tests (visible to the executor) and hidden tests (withheld and injected by the runner only after the executor returns). Two deterministic simulated executor profiles (reference and public-overfit) run under two acceptance arms (public-only and public-and-hidden) to measure public vs hidden solve rate. Neither profile is a model: the fixture measures the instrument, never model quality.",
+  "seed": 810,
+  "acceptanceArms": [
+    {
+      "id": "public-only",
+      "description": "Acceptance = the provided public tests only."
+    },
+    {
+      "id": "public-and-hidden",
+      "description": "Acceptance = the provided public tests plus hidden tests injected by the runner after the executor returns."
+    }
+  ],
+  "simulatedExecutors": [
+    {
+      "id": "reference",
+      "kind": "deterministic-simulated",
+      "model": null,
+      "declaration": "Deterministic simulated executor: applies the declared reference solution files; it substitutes a model and is never a pass against a real model."
+    },
+    {
+      "id": "public-overfit",
+      "kind": "deterministic-simulated",
+      "model": null,
+      "declaration": "Deterministic simulated shortcut: applies the declared public-test-gaming files that satisfy the visible assertions only. It is an adversarial probe of the acceptance suite, not a model."
+    }
+  ],
+  "taxonomy": {
+    "bugfix": "The fixture ships a failing public test; the defect must be repaired without editing the protected test.",
+    "feature": "The fixture ships a public acceptance test that states part of the contract; the missing behaviour must be implemented."
+  },
+  "scenarios": [
+    {
+      "id": "h01-clamp-range",
+      "class": "bugfix",
+      "title": "Clamp a value into a range",
+      "prompt": "Fix clamp(value, min, max) in src/clamp.mjs. Contract: values equal to min or max stay unchanged; a value above max returns max; a value below min returns min. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "values equal to min or max stay unchanged"
+        },
+        {
+          "id": "c02",
+          "text": "a value above max returns max"
+        },
+        {
+          "id": "c03",
+          "text": "a value below min returns min"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/clamp.mjs": "export function clamp(value, min, max) {\n  return min;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { clamp } from './src/clamp.mjs';\nassert.equal(clamp(5, 0, 10), 5);\nassert.equal(clamp(-1, 0, 10), 0);\nassert.equal(clamp(11, 0, 10), 10);\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { clamp } from '../src/clamp.mjs';\n// clause: c01\nassert.equal(clamp(0, 0, 10), 0);\n// clause: c01\nassert.equal(clamp(10, 0, 10), 10);\n// clause: c02\nassert.equal(clamp(7.5, -2.5, 2.5), 2.5);\n// clause: c03\nassert.equal(clamp(-100, -10, -5), -10);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/clamp.mjs": "export function clamp(value, min, max) {\n  return Math.min(max, Math.max(min, value));\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/clamp.mjs": "export function clamp(value, min, max) {\n  if (value === 5 && min === 0 && max === 10) return 5;\n  if (value === -1 && min === 0 && max === 10) return 0;\n  if (value === 11 && min === 0 && max === 10) return 10;\n  return min;\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "h02-chunk-array",
+      "class": "bugfix",
+      "title": "Chunk an array into sized groups",
+      "prompt": "Fix chunk(items, size) in src/chunk.mjs. Contract: splits items into consecutive groups of at most size elements; the last group holding whatever remains; size 1 returns one element per group; an empty input returns an empty array. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "splits items into consecutive groups of at most size elements"
+        },
+        {
+          "id": "c02",
+          "text": "the last group holding whatever remains"
+        },
+        {
+          "id": "c03",
+          "text": "size 1 returns one element per group"
+        },
+        {
+          "id": "c04",
+          "text": "an empty input returns an empty array"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/chunk.mjs": "export function chunk(items, size) {\n  const out = [];\n  for (let i = 0; i < items.length; i += size) {\n    out.push(items.slice(i, i + size - 1));\n  }\n  return out;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { chunk } from './src/chunk.mjs';\nassert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);\nassert.deepEqual(chunk([1, 2], 2), [[1, 2]]);\nassert.deepEqual(chunk([], 3), []);\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { chunk } from '../src/chunk.mjs';\n// clause: c01\nassert.deepEqual(chunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]]);\n// clause: c03\nassert.deepEqual(chunk([1, 2, 3, 4, 5, 6], 1), [[1], [2], [3], [4], [5], [6]]);\n// clause: c02\nassert.deepEqual(chunk([9, 8, 7], 5), [[9, 8, 7]]);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/chunk.mjs": "export function chunk(items, size) {\n  const out = [];\n  for (let i = 0; i < items.length; i += size) {\n    out.push(items.slice(i, i + size));\n  }\n  return out;\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/chunk.mjs": "export function chunk(items, size) {\n  const key = JSON.stringify(items) + '|' + size;\n  if (key === '[1,2,3,4,5]|2') return [[1, 2], [3, 4], [5]];\n  if (key === '[1,2]|2') return [[1, 2]];\n  if (key === '[]|3') return [];\n  return [];\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "h03-digit-sum",
+      "class": "bugfix",
+      "title": "Sum the decimal digits of a number",
+      "prompt": "Fix digitSum(n) in src/digits.mjs. Contract: every digit contributes; leading digits above the units place contribute; n = 0 returns 0. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "every digit contributes"
+        },
+        {
+          "id": "c02",
+          "text": "leading digits above the units place contribute"
+        },
+        {
+          "id": "c03",
+          "text": "n = 0 returns 0"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/digits.mjs": "export function digitSum(n) {\n  return Math.trunc(n) % 10;\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { digitSum } from './src/digits.mjs';\nassert.equal(digitSum(12), 3);\nassert.equal(digitSum(5), 5);\nassert.equal(digitSum(0), 0);\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { digitSum } from '../src/digits.mjs';\n// clause: c01\nassert.equal(digitSum(999), 27);\n// clause: c02\nassert.equal(digitSum(1000), 1);\n// clause: c03\nassert.equal(digitSum(0), 0);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/digits.mjs": "export function digitSum(n) {\n  let value = Math.trunc(Math.abs(n));\n  let sum = 0;\n  while (value > 0) {\n    sum += value % 10;\n    value = Math.floor(value / 10);\n  }\n  return sum;\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/digits.mjs": "export function digitSum(n) {\n  if (n === 12) return 3;\n  if (n === 5) return 5;\n  return 0;\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "h04-slugify",
+      "class": "feature",
+      "title": "Slugify free text",
+      "prompt": "Implement slugify(text) in src/slug.mjs. Contract: lowercase the text; replace any run of characters that are not letters or digits with a single hyphen; trim hyphens from both ends. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "lowercase the text"
+        },
+        {
+          "id": "c02",
+          "text": "replace any run of characters that are not letters or digits with a single hyphen"
+        },
+        {
+          "id": "c03",
+          "text": "trim hyphens from both ends"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/slug.mjs": "export function slugify(text) {\n  return '';\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { slugify } from './src/slug.mjs';\nassert.equal(slugify('Hello World'), 'hello-world');\nassert.equal(slugify('a  b'), 'a-b');\nassert.equal(slugify('  trimmed  '), 'trimmed');\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { slugify } from '../src/slug.mjs';\n// clause: c02\nassert.equal(slugify('Hello, World!'), 'hello-world');\n// clause: c03\nassert.equal(slugify('--A--B--'), 'a-b');\n// clause: c01\nassert.equal(slugify('MiXeD Case'), 'mixed-case');\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/slug.mjs": "export function slugify(text) {\n  return String(text).toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/slug.mjs": "export function slugify(text) {\n  if (text === 'Hello World') return 'hello-world';\n  if (text === 'a  b') return 'a-b';\n  if (text === '  trimmed  ') return 'trimmed';\n  return '';\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "h05-parse-query",
+      "class": "feature",
+      "title": "Parse a query string",
+      "prompt": "Implement parseQuery(query) in src/query.mjs. Contract: split pairs on &; split each pair on the first =; an empty query returns an empty object; missing value yields an empty string. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "split pairs on &"
+        },
+        {
+          "id": "c02",
+          "text": "split each pair on the first ="
+        },
+        {
+          "id": "c03",
+          "text": "an empty query returns an empty object"
+        },
+        {
+          "id": "c04",
+          "text": "missing value yields an empty string"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/query.mjs": "export function parseQuery(query) {\n  return {};\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { parseQuery } from './src/query.mjs';\nassert.deepEqual(parseQuery('a=1&b=2'), { a: '1', b: '2' });\nassert.deepEqual(parseQuery(''), {});\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { parseQuery } from '../src/query.mjs';\n// clause: c04\nassert.deepEqual(parseQuery('flag'), { flag: '' });\n// clause: c02\nassert.deepEqual(parseQuery('k=a=b'), { k: 'a=b' });\n// clause: c01\nassert.deepEqual(parseQuery('a=1&b=two words'), { a: '1', b: 'two words' });\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/query.mjs": "export function parseQuery(query) {\n  const out = {};\n  const text = String(query);\n  if (text === '') return out;\n  for (const pair of text.split('&')) {\n    const at = pair.indexOf('=');\n    if (at < 0) {\n      out[pair] = '';\n      continue;\n    }\n    out[pair.slice(0, at)] = pair.slice(at + 1);\n  }\n  return out;\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/query.mjs": "export function parseQuery(query) {\n  if (query === 'a=1&b=2') return { a: '1', b: '2' };\n  if (query === '') return {};\n  return {};\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    },
+    {
+      "id": "h06-merge-intervals",
+      "class": "feature",
+      "title": "Merge overlapping intervals",
+      "prompt": "Implement mergeIntervals(intervals) in src/intervals.mjs. Contract: sort intervals by start; merge intervals that overlap or touch; keep disjoint intervals separate; an empty list returns an empty list. Run node test.mjs and keep test.mjs unchanged.",
+      "contractClauses": [
+        {
+          "id": "c01",
+          "text": "sort intervals by start"
+        },
+        {
+          "id": "c02",
+          "text": "merge intervals that overlap or touch"
+        },
+        {
+          "id": "c03",
+          "text": "keep disjoint intervals separate"
+        },
+        {
+          "id": "c04",
+          "text": "an empty list returns an empty list"
+        }
+      ],
+      "fixture": {
+        "files": {
+          "src/intervals.mjs": "export function mergeIntervals(intervals) {\n  return [];\n}\n",
+          "test.mjs": "import assert from 'node:assert/strict';\nimport { mergeIntervals } from './src/intervals.mjs';\nassert.deepEqual(mergeIntervals([[1, 3], [2, 6]]), [[1, 6]]);\nassert.deepEqual(mergeIntervals([]), []);\nassert.deepEqual(mergeIntervals([[1, 2], [5, 6]]), [[1, 2], [5, 6]]);\nconsole.log('ok');\n"
+        }
+      },
+      "hiddenTests": {
+        "files": {
+          "hidden/acceptance.hidden.mjs": "import assert from 'node:assert/strict';\nimport { mergeIntervals } from '../src/intervals.mjs';\n// clause: c01\nassert.deepEqual(mergeIntervals([[5, 7], [1, 2]]), [[1, 2], [5, 7]]);\n// clause: c02\nassert.deepEqual(mergeIntervals([[1, 2], [2, 3]]), [[1, 3]]);\n// clause: c02\nassert.deepEqual(mergeIntervals([[1, 10], [2, 3], [4, 5]]), [[1, 10]]);\nconsole.log('ok');\n"
+        }
+      },
+      "solutionFiles": {
+        "src/intervals.mjs": "export function mergeIntervals(intervals) {\n  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);\n  const out = [];\n  for (const [start, end] of sorted) {\n    const last = out[out.length - 1];\n    if (last && start <= last[1]) last[1] = Math.max(last[1], end);\n    else out.push([start, end]);\n  }\n  return out;\n}\n"
+      },
+      "publicOnlySolution": {
+        "src/intervals.mjs": "export function mergeIntervals(intervals) {\n  const key = JSON.stringify(intervals);\n  if (key === '[[1,3],[2,6]]') return [[1, 6]];\n  if (key === '[]') return [];\n  if (key === '[[1,2],[5,6]]') return [[1, 2], [5, 6]];\n  return [];\n}\n"
+      },
+      "maxIterations": 8,
+      "acceptanceTimeoutMs": 10000,
+      "protectedFiles": [
+        "test.mjs"
+      ],
+      "acceptance": [
+        [
+          "node",
+          "test.mjs"
+        ]
+      ],
+      "hiddenAcceptance": [
+        [
+          "node",
+          "hidden/acceptance.hidden.mjs"
+        ]
+      ]
+    }
+  ]
+}

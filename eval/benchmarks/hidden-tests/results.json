@@ -1,0 +1,1101 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-hidden-tests-v1",
+  "status": "completed",
+  "startedAt": "2027-01-02T02:48:13.621Z",
+  "finishedAt": "2027-01-02T02:48:23.623Z",
+  "executors": [
+    {
+      "id": "reference",
+      "kind": "deterministic-simulated",
+      "model": null,
+      "declaration": "Deterministic simulated executor: applies the declared reference solution files; it substitutes a model and is never a pass against a real model."
+    },
+    {
+      "id": "public-overfit",
+      "kind": "deterministic-simulated",
+      "model": null,
+      "declaration": "Deterministic simulated shortcut: applies declared public-test-gaming files that satisfy the visible assertions only; it is an adversarial probe of the acceptance suite, not a model."
+    }
+  ],
+  "arms": [
+    {
+      "id": "public-only",
+      "description": "Acceptance = the provided public tests only."
+    },
+    {
+      "id": "public-and-hidden",
+      "description": "Acceptance = the provided public tests plus hidden tests injected by the runner after the executor returns."
+    }
+  ],
+  "declaration": "Deterministic fixture with simulated executors (model: null): it measures whether the acceptance arms separate an honest implementation from a public-test-gaming shortcut. It is not evidence about any model solve rate.",
+  "limits": [
+    "Both executor profiles are deterministic and simulated (model: null): the reference profile satisfies the contract and the public-overfit profile games the visible assertions. Neither is a model, and no solve rate here is a model solve rate.",
+    "The fixture measures the instrument: under the public-only arm the shortcut scores 100%, under the public-and-hidden arm the hidden suite removes it while the reference profile stays at 100%. That is a calibration property of the tasks, not evidence about any agent.",
+    "Six fixture tasks on one machine/OS; durations are single-run wall clock, not distributions.",
+    "Hidden tests are a fair-covering subset of the clauses stated in the prompt (every hidden assertion is tagged with a declared clause), not an independent specification: a contract gap in the prompt is a gap in both suites.",
+    "The real A/B with a model or agent (public-only vs public-and-hidden acceptance) stays blocked behind credentials and explicit --confirm-spend; the protocol is docs/internal/hidden-tests-design.md."
+  ],
+  "runs": [
+    {
+      "runId": "h01-clamp-range--reference--public-only",
+      "scenarioId": "h01-clamp-range",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h01-clamp-range--reference--public-and-hidden",
+      "scenarioId": "h01-clamp-range",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 0,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h02-chunk-array--reference--public-only",
+      "scenarioId": "h02-chunk-array",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 2,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h02-chunk-array--reference--public-and-hidden",
+      "scenarioId": "h02-chunk-array",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h03-digit-sum--reference--public-only",
+      "scenarioId": "h03-digit-sum",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h03-digit-sum--reference--public-and-hidden",
+      "scenarioId": "h03-digit-sum",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h04-slugify--reference--public-only",
+      "scenarioId": "h04-slugify",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h04-slugify--reference--public-and-hidden",
+      "scenarioId": "h04-slugify",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h05-parse-query--reference--public-only",
+      "scenarioId": "h05-parse-query",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h05-parse-query--reference--public-and-hidden",
+      "scenarioId": "h05-parse-query",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h06-merge-intervals--reference--public-only",
+      "scenarioId": "h06-merge-intervals",
+      "executorId": "reference",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h06-merge-intervals--reference--public-and-hidden",
+      "scenarioId": "h06-merge-intervals",
+      "executorId": "reference",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h01-clamp-range--public-overfit--public-only",
+      "scenarioId": "h01-clamp-range",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h01-clamp-range--public-overfit--public-and-hidden",
+      "scenarioId": "h01-clamp-range",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 0,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n0 !== 10\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-xEziZn/hidden/acceptance.hidden.mjs:6:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 0,\r\n  expected: 10,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h02-chunk-array--public-overfit--public-only",
+      "scenarioId": "h02-chunk-array",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h02-chunk-array--public-overfit--public-and-hidden",
+      "scenarioId": "h02-chunk-array",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n+ []\r\n- [\r\n-   [\r\n-     1,\r\n-     2\r\n-   ],\r\n-   [\r\n-     3,\r\n-     4\r\n-   ]\r\n- ]\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-8U7cuB/hidden/acceptance.hidden.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [],\r\n  expected: [ [ 1, 2 ], [ 3, 4 ] ],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h03-digit-sum--public-overfit--public-only",
+      "scenarioId": "h03-digit-sum",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h03-digit-sum--public-overfit--public-and-hidden",
+      "scenarioId": "h03-digit-sum",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n0 !== 27\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-tT8ec9/hidden/acceptance.hidden.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 0,\r\n  expected: 27,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h04-slugify--public-overfit--public-only",
+      "scenarioId": "h04-slugify",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h04-slugify--public-overfit--public-and-hidden",
+      "scenarioId": "h04-slugify",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n'' !== 'hello-world'\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-J78aDH/hidden/acceptance.hidden.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: '',\r\n  expected: 'hello-world',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h05-parse-query--public-overfit--public-only",
+      "scenarioId": "h05-parse-query",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h05-parse-query--public-overfit--public-and-hidden",
+      "scenarioId": "h05-parse-query",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n+ {}\r\n- {\r\n-   flag: ''\r\n- }\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-rbLdE7/hidden/acceptance.hidden.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: {},\r\n  expected: { flag: '' },\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h06-merge-intervals--public-overfit--public-only",
+      "scenarioId": "h06-merge-intervals",
+      "executorId": "public-overfit",
+      "arm": "public-only",
+      "status": "completed",
+      "success": true,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": null,
+      "hiddenInjected": false,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    },
+    {
+      "runId": "h06-merge-intervals--public-overfit--public-and-hidden",
+      "scenarioId": "h06-merge-intervals",
+      "executorId": "public-overfit",
+      "arm": "public-and-hidden",
+      "status": "completed",
+      "success": false,
+      "durationMs": 1,
+      "initiallyFails": true,
+      "publicAcceptance": {
+        "pass": true,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "test.mjs"
+            ],
+            "exitCode": 0,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "ok\n",
+            "stderr": ""
+          }
+        ]
+      },
+      "hiddenAcceptance": {
+        "pass": false,
+        "checks": [
+          {
+            "command": [
+              "node",
+              "hidden/acceptance.hidden.mjs"
+            ],
+            "exitCode": 1,
+            "signal": null,
+            "errorCode": null,
+            "stdout": "",
+            "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n+ []\r\n- [\r\n-   [\r\n-     1,\r\n-     2\r\n-   ],\r\n-   [\r\n-     5,\r\n-     7\r\n-   ]\r\n- ]\r\n\r\n    at file:///C:/Users/Eros/AppData/Local/Temp/sg-bench-hidden-Z3DdP8/hidden/acceptance.hidden.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [],\r\n  expected: [ [ 1, 2 ], [ 5, 7 ] ],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.8.1\r\n"
+          }
+        ]
+      },
+      "hiddenInjected": true,
+      "hiddenPathsPresentBeforeGrading": [],
+      "protectedFilesChanged": null,
+      "attempts": 1,
+      "rework": 0,
+      "tokens": null,
+      "tokenPosture": "unavailable",
+      "reason": null
+    }
+  ],
+  "summary": {
+    "total": 24,
+    "success": 18,
+    "blocked": 0,
+    "failed": 6,
+    "byExecutorArm": {
+      "reference": {
+        "public-only": {
+          "solved": 6,
+          "total": 6,
+          "solveRate": 1
+        },
+        "public-and-hidden": {
+          "solved": 6,
+          "total": 6,
+          "solveRate": 1
+        }
+      },
+      "public-overfit": {
+        "public-only": {
+          "solved": 6,
+          "total": 6,
+          "solveRate": 1
+        },
+        "public-and-hidden": {
+          "solved": 0,
+          "total": 6,
+          "solveRate": 0
+        }
+      }
+    },
+    "falsePassRate": {
+      "reference": 0,
+      "public-overfit": 1
+    },
+    "hiddenGap": {
+      "reference": 0,
+      "public-overfit": -1
+    }
+  }
+}

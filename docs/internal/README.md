@@ -38,6 +38,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Verificación](verification.md) — evidencia operativa local registrada.
 - [Ola de rendimiento de `context` (2027-01-01)](context-perf-wave.md) — perfilado, cambios y mediciones antes/después (tarea c358c131).
 - [Scorecard de calidad](quality-scorecard.md) — medición y línea base reproducible.
+- [Diseño: aceptación test-first con tests ocultos](hidden-tests-design.md) - patrón de aceptación con tests ocultos (G10): aplicabilidad, contrato por cláusulas, riesgos, fixture calibrado y medición determinista.
 - [Smoke UX real: viewer y TUI 2026-12-31](ux-smoke-viewer-tui-2026-12-31.md) - checklist real de visor y TUI con corpus copiado; defectos observados.
 - [Smoke interactivo real de la TUI con plugins 2027-01-01](tui-smoke-interactive-2027-01-01.md) - sesion PTY con OpenCode v2.7.0 y los 6 plugins: navegacion, `/quota`, toast, sidebar/dashboard de Ensemble y limites.
 - [Afirmaciones públicas y evidencia](public-claims-evidence.md) — matriz claim → evidencia.
