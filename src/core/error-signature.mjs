@@ -62,6 +62,14 @@ export function failureSignatures(entries) {
   const map = new Map();
   for (const e of entries ?? []) {
     if (e === null || typeof e !== 'object') continue;
+    // Closed/approved progress entries frequently mention words like "error",
+    // "fail-closed" or "blocked" while describing a completed fix; without an
+    // explicit error payload they are not failures.
+    const hasErrorField = typeof e.error === 'string' && e.error.trim() !== '';
+    if (!hasErrorField && (e.outcome === 'ok'
+      || (e.result === 'approve' && e.outcome !== 'fail'))) {
+      continue;
+    }
     const text = TEXT_KEYS
       .map((k) => e[k])
       .filter((v) => typeof v === 'string' && v.trim() !== '')

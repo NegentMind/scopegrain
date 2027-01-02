@@ -35,6 +35,30 @@ test('failureSignatures counts only failure-looking text', () => {
   assert.equal([...map.values()][0].count, 2);
 });
 
+test('failureSignatures skips approved/ok progress entries mentioning failure words', () => {
+  const map = failureSignatures([
+    {
+      result: 'approve',
+      outcome: 'ok',
+      title: 'Fix hook error',
+      summary: '\n# FIND-718: pre-commit failed before fix; fail-closed now',
+    },
+    {
+      result: 'approve',
+      title: 'Blocked path hardened',
+      summary: '\n# Another resolved issue',
+    },
+    {
+      outcome: 'ok',
+      error: 'explicit runtime error persisted',
+      summary: 'explicit error still counts',
+    },
+  ]);
+  assert.equal(map.size, 1);
+  assert.equal([...map.values()][0].count, 1);
+  assert.match([...map.keys()][0], /explicit error still counts/);
+});
+
 const FAIL_A = (at) => ({
   at, summary: 'verify failed on alpha.ts: check suite exited 2',
 });
