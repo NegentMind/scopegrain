@@ -76,6 +76,7 @@ src/core/methodology-data.mjs Clasificacion pura y referencias de escenarios
 src/core/formal-bindings.mjs Lecturas independientes y digests de relaciones
 src/core/outcomes.mjs     Outcome evidence + telemetria derivada de tareas terminales (journal/history)
 src/core/metrics.mjs      Agregado puro de outcomes terminales (cobertura, reworks, duracion, tokens)
+src/core/eval-promotion.mjs Registro local de candidatos de eval content-addressed, gates de promocion con seeds pareados, rollback con evidencia y audit verificado (inerte, sin runtimes)
 src/core/methodology.mjs  Gates ACT/ACCEPT y acciones efectivas compartidas
 src/core/sessions.mjs     Operaciones registradas, CAS, presupuesto, resume y store owned mutable
 src/core/versioning.mjs   Ignore propio y propuestas externas por categoria

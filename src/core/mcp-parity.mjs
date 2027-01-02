@@ -144,6 +144,13 @@ export const MCP_PARITY_CLI_ONLY = Object.freeze([
     reason: 'Eval replay is a CLI-only verification floor.',
   }),
   Object.freeze({
+    capability: 'eval record/activate/promote/rollback/registry',
+    command: 'scopegrain eval promote --project PATH --input FILE [--apply]',
+    needsShell: true,
+    whenRequired: 'recording eval candidates, gating promotions on paired seeds, rolling back with evidence or reading the local eval registry',
+    reason: 'The eval promotion registry is deterministic local state with no MCP tool; promotion never touches runtimes.',
+  }),
+  Object.freeze({
     capability: 'catalog check/select/legacy/legacy-show',
     command: 'scopegrain catalog check [--project PATH]',
     needsShell: true,

@@ -848,6 +848,26 @@ export const COMMAND_SPECS = {
     flags: ['--project', '--config', '--input', '--baseline'], pos: 0,
     usage: 'eval replay --project PATH --input FILE [--baseline FILE]',
   },
+  'eval record': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'eval record --project PATH --input FILE [--config REL] [--apply]',
+  },
+  'eval activate': {
+    flags: ['--project', '--config', '--evidence-ref', '--apply'], pos: 1,
+    usage: 'eval activate CANDIDATE --project PATH --evidence-ref REF [--config REL] [--apply]',
+  },
+  'eval promote': {
+    flags: ['--project', '--config', '--input', '--apply'], pos: 0,
+    usage: 'eval promote --project PATH --input FILE [--config REL] [--apply]',
+  },
+  'eval rollback': {
+    flags: ['--project', '--config', '--evidence-ref', '--apply'], pos: 0,
+    usage: 'eval rollback --project PATH --evidence-ref REF [--config REL] [--apply]',
+  },
+  'eval registry': {
+    flags: ['--project', '--config'], pos: 0,
+    usage: 'eval registry --project PATH [--config REL]',
+  },
   'rule list': {
     flags: ['--project', '--config'], pos: 0,
     usage: 'rule list --project PATH [--config REL]',
@@ -1009,7 +1029,7 @@ const FAMILY_DESCRIPTIONS = {
   tools: 'project tools registry (list/show/register/remove/discover)',
   verify: 'supervised verification commands (approve, run)',
   rule: 'local overlay rule lifecycle (propose, approve, archive, import)',
-  eval: 'deterministic eval replay floor (fixture-driven packet regression)',
+  eval: 'deterministic eval replay floor and local promotion registry (record, activate, promote, rollback, registry)',
   worktree: 'pure-git linked worktrees (create/list/remove/sync, no host sessions)',
 };
 
@@ -1171,6 +1191,7 @@ const FLAG_HELP = {
   '--print-template': 'print the input template or schema guide for the verb without reading input or writing',
   '--evidence': 'JSON evidence document file (verification/review); on verify run it is also the documented opt-in write target for derived v2 checks (writes without --apply)',
   '--baseline': 'baseline JSON document for comparison',
+  '--evidence-ref': 'bounded evidence reference recorded with the eval activation/rollback audit entry',
   '--fields': 'CSV of top-level result keys to keep',
   '--compact': 'emit single-line JSON',
   '--limit': 'maximum items per page',
@@ -1405,6 +1426,65 @@ const HELP_META = {
   'verify run': {
     example: 'scopegrain verify run --project . c00000000001',
     outputShape: '{id,command,status,exitCode,stdout,stderr,...}',
+  },
+  'eval record': {
+    inputSchema: {
+      kind: 'json-document',
+      flag: '--input FILE',
+      fields: {
+        schemaVersion: { type: '1', required: true },
+        config: { type: 'json', required: true, description: 'candidate configuration (canonical JSON, <= 1 MiB)' },
+        traceRefs: { type: 'array<string>', required: true, description: 'non-empty trace refs (<= 100, <= 4096 chars each)' },
+        evidenceRefs: { type: 'array<string>', required: true, description: 'non-empty evidence refs (<= 100, <= 4096 chars each)' },
+      },
+    },
+    example: 'scopegrain eval record --project . --input candidate.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, store, candidate:{id,canonicalConfig,traceRefs,evidenceRefs}, alreadyRecorded, file:{rel,action}}',
+    notes: [
+      'id is sha256 over canonical {config, traceRefs, evidenceRefs}; candidates are immutable and idempotent',
+    ],
+  },
+  'eval activate': {
+    example: 'scopegrain eval activate CANDIDATE --project . --evidence-ref evidence://initial --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, store, eventType:"initial_activation", candidateId, evidenceRef, activeBefore, activeAfter, auditSeq}',
+    notes: [
+      'sets the first active baseline only; once an active candidate exists use eval promote',
+    ],
+  },
+  'eval promote': {
+    inputSchema: {
+      kind: 'json-document',
+      flag: '--input FILE',
+      fields: {
+        schemaVersion: { type: '1', required: true },
+        candidateId: { type: 'sha256', required: true },
+        baselineId: { type: 'sha256', required: true },
+        seeds: { type: 'array<integer>', required: true, description: 'explicit unique paired seeds (<= 10000)' },
+        measurements: { type: 'object', required: true, description: '{evaluator:"recorded-v1", scores:{candidateId:{seed:score}}, health:{candidateId:boolean}}' },
+        policy: { type: 'object', required: true, description: '{minSamples, minMeanDelta, minWinRate}' },
+        evidenceRef: { type: 'string', required: true },
+      },
+    },
+    example: 'scopegrain eval promote --project . --input promotion.json --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, eventType, promoted, rolledBack, failures, evaluation, healthEvidence, healthCheckStatus, activeBefore, activeAfter, auditSeq}',
+    notes: [
+      'paired seeds are scored by the recorded-v1 fixture; every threshold must pass',
+      'an asserted-unhealthy candidate is rolled back to the baseline with its health evidence; nothing is injected into runtimes',
+    ],
+  },
+  'eval rollback': {
+    example: 'scopegrain eval rollback --project . --evidence-ref evidence://rollback --apply',
+    outputShape: '{mode:"dry-run"|"applied", applied, store, eventType:"rollback", activeBefore, active, restoredCandidateId, evidenceRef, auditSeq}',
+    notes: [
+      'restores the candidate active before the last activation change and audits the rollback with its evidence reference',
+    ],
+  },
+  'eval registry': {
+    example: 'scopegrain eval registry --project .',
+    outputShape: '{store, active, candidates:[...], audit:[...], summary:{candidates,evaluations,events,lastSeq,eventCounts}}',
+    notes: [
+      'verifies every candidate record and the audit hash chain; fails closed on tamper',
+    ],
   },
 };
 

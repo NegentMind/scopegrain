@@ -1776,7 +1776,78 @@ validated) it adds `comparison`: per-case
 judge stays external in `eval/llm-judge`. Canonical example:
 `eval/replay-example.json`.
 
-### rule * — local overlay rule lifecycle
+### eval * - local registry and auditable promotion gates
+
+```text
+scopegrain eval record --project PATH --input FILE [--config REL] [--apply]
+scopegrain eval activate CANDIDATE --project PATH --evidence-ref REF [--config REL] [--apply]
+scopegrain eval promote --project PATH --input FILE [--config REL] [--apply]
+scopegrain eval rollback --project PATH --evidence-ref REF [--config REL] [--apply]
+scopegrain eval registry --project PATH [--config REL]
+```
+
+`record`/`promote`/`activate`/`rollback` preview by default and write only
+with `--apply`; `registry` is read-only. All state lives under
+`<paths.state>/eval/` (`candidates/<sha256>.json`, `active.json`,
+`audit.jsonl`) and is inert: no evaluator runs, no network or spawn, and
+nothing is pushed into a runtime - the active pointer is local state the
+caller reads explicitly.
+
+`record` accepts a closed document
+`{schemaVersion:1, config, traceRefs:[..], evidenceRefs:[..]}`. `config` is
+canonicalized as key-sorted JSON (<= 1 MiB); references are trimmed, sorted
+and deduped (1..100 refs, <= 4096 chars each; empty or whitespace-only
+fails). The `id` is the hex SHA-256 of the canonical artifact
+`{config, traceRefs, evidenceRefs}` and addresses the immutable candidate:
+re-applying identical content is idempotent (`alreadyRecorded:true`) and a
+tampered file or collision fails closed with `EVAL_MALFORMED`.
+
+`activate CANDIDATE --evidence-ref REF` sets the single first active
+baseline (if one already exists it fails with `INVALID_STATE`; use
+`eval promote`) and records the `initial_activation` entry with its
+evidence reference.
+
+`promote` accepts a closed document
+`{schemaVersion:1, candidateId, baselineId, seeds:[u64..],
+measurements:{evaluator:"recorded-v1", scores:{<candidateId>:{<seed>:score}},
+health:{<candidateId>:bool}}, policy:{minSamples, minMeanDelta, minWinRate},
+evidenceRef}`. `seeds` are explicit paired seeds - non-negative safe
+integers, unique, <= 10000; each seed requires the candidate and baseline
+scores in that order (`scores` allows up to 20000 entries, finite in
+[0,1]); `health` requires exactly one candidate-keyed boolean assertion
+and it must match the promoted candidate. The policy is validated
+(`minSamples` > 0, finite `minMeanDelta`, `minWinRate` in [0,1]) and the
+computation is deterministic: `candidateMean`, `baselineMean`, `meanDelta`
+and `winRate` (only strict wins `candidateScore > baselineScore` count; a
+tie is not a win). Every threshold must pass: insufficient samples, low
+mean delta or low win rate yield `passed:false` with descriptive
+`failures[]` (not an error). The baseline must be the active candidate and
+differ from the candidate. With `--apply`: a failed comparison persists the
+evaluation as `promotion_rejected` without moving the active pointer; a
+passed comparison with a healthy assertion promotes (`promoted`, updates
+`active.json`); a passed comparison with an unhealthy assertion keeps the
+active candidate and records `promotion_rolled_back`
+(`healthCheckStatus:"unhealthy"`, `failures` with "post-promotion health
+check returned false"). Health evidence is stored as the snapshot
+`{schemaVersion:1, evaluator:"recorded-v1", candidateId, assertedHealthy,
+sha256}` where `sha256` is the SHA-256 of the canonical snapshot without
+the `sha256` field.
+
+`rollback --evidence-ref REF` restores the candidate active before the last
+activation change (initial activation has no prior candidate and fails with
+`INVALID_STATE`) and audits the `rollback` transition with the restored
+`candidateId`, `priorCandidateId` and the evidence reference; a second
+rollback reverses the first.
+
+`registry` returns `{store, active, candidates, audit, summary}` after
+verifying every candidate record and the audit hash chain (`prevHash`/`hash`
+per entry; 64-zero genesis): any tampered byte, malformed audit entry or
+active pointer that disagrees with the history fails with `EVAL_MALFORMED`;
+lock contention uses `EVAL_LOCKED`. Input documents use the bounded CLI
+reader (1 MiB; `--input` outside the project emits `INPUT_OUTSIDE_PROJECT`).
+Canonical example: `eval/promotion-example.json`.
+
+### rule * - local overlay rule lifecycle
 
 ```text
 scopegrain rule list --project PATH

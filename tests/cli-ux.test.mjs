@@ -548,7 +548,7 @@ test('advanced marks plumbing/expert verbs and stays visible, never hidden', asy
     assert.equal(isAdvancedCommand(name), false, name);
   }
   const advanced = advancedCommands();
-  assert.equal(advanced.length, 92);
+  assert.equal(advanced.length, 97);
   assert.equal(new Set(advanced).size, advanced.length);
   for (const entry of intentionHelpResult(['pack']).intentions[0].commands) {
     assert.equal(entry.advanced, true, entry.command);

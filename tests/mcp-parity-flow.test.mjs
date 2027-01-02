@@ -576,6 +576,7 @@ test('parity matrix: every required gate maps to an MCP tool or a documented CLI
       'dist run/stack/compose/validate/bundle-validate/extension-register/extension-list/extension-activate/extension-deactivate/extension-remove/bundle-install/bundle-mount/bundle-unmount/bundle-uninstall/mounted-list/selftest/journal/pack/preset-register/preset-list/preset-remove',
       'view',
       'eval replay',
+      'eval record/activate/promote/rollback/registry',
       'catalog check/select/legacy/legacy-show',
       'resource restore-plan/restore/ecc-convert',
       'skills index',

@@ -12,7 +12,7 @@
 
 ## Live error-code inventory
 
-Extracted from literal `err('CODE', ...)` calls in `src/`: **345 distinct codes** across **2898 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
+Extracted from literal `err('CODE', ...)` calls in `src/`: **345 distinct codes** across **2916 sites**. A code listed here is live in source; if a code stops being emitted, the parity test `tests/cli-mcp-wave-errors.test.mjs` requires this document to be regenerated.
 
 | Family | n | Meaning | Codes |
 |---|---|---|---|

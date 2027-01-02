@@ -32,6 +32,7 @@ const cmdAdopt = lazyCmd('./cli/lifecycle.mjs', 'cmdAdopt'); const cmdUpdate = l
 const cmdUninstall = lazyCmd('./cli/lifecycle.mjs', 'cmdUninstall'); const cmdHelper = lazyCmd('./cli/lifecycle.mjs', 'cmdHelper'); const cmdTools = lazyCmd('./cli/tools.mjs', 'cmdTools'); const cmdHost = lazyCmd('./cli/lifecycle.mjs', 'cmdHost');
 const cmdAssess = lazyCmd('./cli/assess.mjs', 'cmdAssess'); const cmdInvestigate = lazyCmd('./cli/assess.mjs', 'cmdInvestigate'); const cmdVerify = lazyCmd('./cli/verify.mjs', 'cmdVerify'); const cmdRule = lazyCmd('./cli/rule.mjs', 'cmdRule');
 const cmdView = lazyCmd('./cli/view.mjs', 'cmdView'); const cmdWorktree = lazyCmd('./cli/worktree.mjs', 'cmdWorktree');
+const cmdEval = lazyCmd('./cli/eval.mjs', 'cmdEval');
 // Documented-surface anchor only: docs-cli-drift parses this literal
 export const COMMANDS = {
   inspect: COMMAND_SPECS['inspect'],
@@ -230,6 +231,11 @@ export const COMMANDS = {
   'verify approve-discovered': COMMAND_SPECS['verify approve-discovered'],
   'verify run': COMMAND_SPECS['verify run'],
   'eval replay': COMMAND_SPECS['eval replay'],
+  'eval record': COMMAND_SPECS['eval record'],
+  'eval activate': COMMAND_SPECS['eval activate'],
+  'eval promote': COMMAND_SPECS['eval promote'],
+  'eval rollback': COMMAND_SPECS['eval rollback'],
+  'eval registry': COMMAND_SPECS['eval registry'],
   'rule list': COMMAND_SPECS['rule list'],
   'rule show': COMMAND_SPECS['rule show'],
   'rule propose': COMMAND_SPECS['rule propose'],
@@ -261,7 +267,7 @@ const VALUE_FLAGS = new Set([
   '--recipient', '--encrypt-file', '--decrypt-file',
   '--owner', '--expected-hold-digest', '--format', '--from-sequence', '--to-sequence', '--shell', '--with', '--hook-profile', '--days', '--tools',
   '--entry', '--name', '--purpose', '--root', '--category', '--tag', '--data',
-  '--min-risk',
+  '--min-risk', '--evidence-ref',
 ]);
 const BOOL_FLAGS = new Set([
   '--apply', '--approve', '--help', '--owned', '--save', '--fail-on-error',
@@ -615,6 +621,8 @@ export async function run(argv, io) {
         ? readInputFile(flags['--baseline'], 'eval baseline')
         : undefined;
       result = await replayEval(ctx, fixture, { baseline });
+    } else if (cmdKey.startsWith('eval ')) {
+      result = await cmdEval(cmdKey.slice(5), rest, flags);
     } else if (cmdKey.startsWith('memory ')) {
       result = await cmdMemory(cmdKey.slice(7), flags);
     } else if (cmdKey.startsWith('goal ')) {

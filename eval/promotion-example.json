@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "25e0b146d0efe5497b82c3fe6a1f5a29594c43e0834acfc9b1093797e442e632",
+  "baselineId": "f5014bdbbd9d3cab81e020f183ec124635e37d81b0a05c28ab37a442b8f5c7ba",
+  "seeds": [1, 2, 3],
+  "measurements": {
+    "evaluator": "recorded-v1",
+    "scores": {
+      "25e0b146d0efe5497b82c3fe6a1f5a29594c43e0834acfc9b1093797e442e632": {
+        "1": 0.9,
+        "2": 0.85,
+        "3": 0.8
+      },
+      "f5014bdbbd9d3cab81e020f183ec124635e37d81b0a05c28ab37a442b8f5c7ba": {
+        "1": 0.6,
+        "2": 0.55,
+        "3": 0.5
+      }
+    },
+    "health": {
+      "25e0b146d0efe5497b82c3fe6a1f5a29594c43e0834acfc9b1093797e442e632": true
+    }
+  },
+  "policy": {
+    "minSamples": 3,
+    "minMeanDelta": 0.2,
+    "minWinRate": 0.9
+  },
+  "evidenceRef": "evidence://promotion-example"
+}
