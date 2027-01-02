@@ -252,7 +252,8 @@ export function isInside(rootAbs, abs) {
 // prefixes already validated earlier in the SAME operation are not
 // lstat'ed again; the leaf is always re-checked and the set never outlives
 // the API call that created it.
-export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null) {
+export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null,
+    leafStats = null) {
   // The root itself is a directory prefix of the same operation: once
   // validated as a real directory it joins the per-operation set, so a
   // multi-path operation (structure stat walk, catalog listing) checks it
@@ -274,6 +275,27 @@ export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null) {
   }
   const rel = path.relative(rootAbs, absPath);
   if (rel === '') return;
+  // Fast path (P-02b): a directory enters verifiedDirs only after its whole
+  // ancestor chain was verified in this same operation, so when the leaf's
+  // immediate parent is already verified, only the leaf itself still needs
+  // its symlink check (the leaf is never cached). This keeps deep paths from
+  // re-walking every cached ancestor segment on each resolved file.
+  if (verifiedDirs !== null) {
+    const parent = path.dirname(absPath);
+    if (parent !== absPath && parent !== rootAbs
+        && verifiedDirs.has(parent)) {
+      const leaf = lstatOrNull(absPath);
+      // Optional per-operation leaf-stat map: callers that need the leaf's
+      // own stat right after resolving (byte compare, bounded read) reuse
+      // this lstat instead of issuing a second one for the same path.
+      if (leafStats !== null) leafStats.set(absPath, leaf);
+      if (leaf && leaf.isSymbolicLink()) {
+        throw err('SYMLINK_REJECTED',
+          `refusing path through symlink/junction ancestor: ${displayPath(absPath)}`);
+      }
+      return;
+    }
+  }
   const segments = rel.split(path.sep);
   let current = rootAbs;
   for (let i = 0; i < segments.length; i++) {
@@ -281,7 +303,11 @@ export function assertNoSymlinkChain(rootAbs, absPath, verifiedDirs = null) {
     const last = i === segments.length - 1;
     if (!last && verifiedDirs !== null && verifiedDirs.has(current)) continue;
     const st = lstatOrNull(current);
-    if (!st) break; // deeper segments cannot exist either
+    if (!st) {
+      if (last && leafStats !== null) leafStats.set(absPath, null);
+      break; // deeper segments cannot exist either
+    }
+    if (last && leafStats !== null) leafStats.set(absPath, st);
     if (st.isSymbolicLink()) {
       throw err('SYMLINK_REJECTED',
         `refusing path through symlink/junction ancestor: ${displayPath(current)}`);
@@ -402,7 +428,9 @@ export function resolveInside(rootAbs, rel, label = 'path', options = null) {
   }
   const verifiedDirs = options !== null && options !== undefined
     && options.verifiedDirs instanceof Set ? options.verifiedDirs : null;
-  assertNoSymlinkChain(rootAbs, abs, verifiedDirs);
+  const leafStats = options !== null && options !== undefined
+    && options.leafStats instanceof Map ? options.leafStats : null;
+  assertNoSymlinkChain(rootAbs, abs, verifiedDirs, leafStats);
   return abs;
 }
 

@@ -1,13 +1,22 @@
-<!-- translated-from: docs/internal/quality-scorecard.md @ 2026-12-31 -->
+<!-- translated-from: docs/internal/quality-scorecard.md @ 2027-01-02 -->
 # Quality scorecard and reproducible baseline
 
-> Measured 2026-12-31 (second measurement after the recent waves) on the
-> `spike/quality-rescore-smoke` worktree (base `70293b9e`), Windows, Node
-> v26.8.1, with a local read-only copy of the real `.scopegrain/` state
-> (48 active tasks, 20 plans, 139 journal operations, 137 outbox projections
-> and 2,760 archived files). The raw copy of this run is at
-> `docs/quality-scorecard.baseline.json`; this document invents no figures and
-> separates what was measured from what was not.
+> Measured 2027-01-02 (third measurement after the hard-gap closing wave, task
+> `66e857e0`) on the `spike/quality-hard-gaps` worktree (base `8b070d6c`),
+> Windows, Node v26.8.1, with a local read-only copy of the real `.scopegrain/`
+> state (53 active tasks, 20 plans, 0 pending outbox projections). The raw copy
+> of this run is at `docs/quality-scorecard.baseline.json`; this document invents
+> no figures and separates what was measured from what was not.
+
+## Hard-gap closing wave 2027-01-02 (task `66e857e0`)
+
+| Metric | 2027-01-02 value | Note |
+| --- | --- | --- |
+| `doctor` | 3,003 ms in `quality-scorecard.mjs` (60% CPU); 3 cold CLI runs: 3,428 / 3,460 / 3,243 ms (54% CPU); 62 checks (53 ok / 2 warnings / 7 failures) | `< 5,000 ms` target met; the 7 failures and `structure-index` are worktree-copy artifacts (`generated`, `integrity-key`, `git-hook`) |
+| `task list` | 10,757 bytes / 2,690 estTok / 274 ms default on non-TTY (53 tasks) | `< 100 KB` target met; aligned with `src/cli/surface.mjs` (summary by default on non-TTY; `--fields tasks` or TTY return full records, 356,222 B) |
+| `context` | 345 ms in-process (`assembleContextPacket`, 29,147 B / 7,287 estTok / 1 warning) | `< 1,000 ms` target met |
+| Pending outbox | 0 pending projections | `0` target met |
+| `src/**` coverage (`npm run test:coverage:gate`) | **85.43% lines / 83.29% branches / 91.95% functions**; 231 `src/` files, 0 unloaded, 0 floor failures across all 11 areas | per-area: `core` 93.21%, `cli` 89.42%, `api` 96.23%, `hosts` 96.59%, `mcp` 97.67%, `discovery` 94.87%, `telemetry` 96.34%, `integrations` 92.94%, `adapters` 100%, `root` 97.98%, `experimental` 82.37%. The gate exited 1 due to 2 tests in the full run: `viewer-follow-wave-crit.test.mjs:67` (fixed afterwards and re-verified 3/3 green) and `opencode-follow-wave-opencode-smoke.test.mjs:52` (requires gitignored `.opencode/` and `opencode.jsonc`, absent in the worktree) |
 
 ## Fix wave 2027-01-01
 
@@ -135,34 +144,33 @@ Honesty notes:
 
 ## Gap against targets
 
-| Target | Measured | Status |
+| Target | Measured (2027-01-02) | Status |
 | --- | --- | --- |
-| `doctor` < 5,000 ms | 6,034 ms (range 6,034-12,587 ms) | gap; task c358c131 and performance family |
-| `context` < 1,000 ms | 1,726 ms (up to 3,090 ms) | gap; task c358c131 |
-| `task list` < 100 KB | 299,855 B | gap; task 97e0e148; the active corpus is 48 tasks |
+| `doctor` < 5,000 ms | 3,003 ms in baseline (3,243-3,460 ms across 3 cold CLI runs) | met on local Windows measurement |
+| `context` < 1,000 ms | 345 ms in-process | met |
+| `task list` < 100 KB | 10,757 B (53 active tasks, default non-TTY summary) | met |
 | Bounded help budget | brief 260 estTok (within); full 16,334 estTok | brief closed; full still over budget (4f9bdead, e6fd1d54) |
-| Pending outbox 0 or approved retirement | 137 | gap; task 85e6d370 and `vantadb sync` or `journal compact --retire-pending` |
-| `src/**` coverage with floors | not measured | evidence gap; task 3588f1df |
+| Pending outbox 0 or approved retirement | 0 | met |
+| `src/**` coverage with floors | 85.43% lines / 83.29% branches / 91.95% functions; 231 files, 0 unloaded, 0 floor failures | met in direct measurement (`coverage.measured: false` in the quick JSON because `quality-scorecard.mjs` does not run the full suite) |
 | Docs contradictions | mechanical checks green | mechanical green; semantic/claims review pending |
-| Real independent review | 13 accepted, 0 escapes, 13 `waived` | no registered reviewers in the active corpus; protocol ready (58ecf626) |
+| Real independent review | 30 accepted out of 53 active, 0 escapes, 30 `waived` | no registered reviewers in the active corpus; protocol ready (58ecf626) |
 
 ## Scorecard and concrete tasks
 
-Scores are not inflated: no dimension reaches 9/10. The qualitative scores
-from the 2026-12-29 deep review remain the reference and this wave does not
-raise them without new evidence:
+Scores are not inflated: no dimension reaches 9/10. Qualitative scores are
+updated only where new measured evidence exists:
 
 | Dimension | Score | Data blocking a raise |
 | --- | --- | --- |
-| Core | 7/10 | doctor 6-12.6 s >5 s; context 1.7-3.1 s >1 s; outbox 137; plan status with 19/20 plans referencing archived members unresolved (see UX smoke) |
+| Core | 7/10 | outbox at 0, `doctor` <5 s and `context` <1 s locally; needs multi-platform evidence and closure of independent-review debt |
 | Security | 7.5/10 | no new security evidence in this run |
-| OpenCode | 6/10 | `opencode v2.7.0` lists 6 plugins and the TUI starts/renders, but Ensemble sidebar, quota/telemetry toasts and interactive reporter were not exercised |
-| Verification | 6.5/10 | strong checks and mechanical docs green; `src/**` coverage unmeasured; 13 accepted with 13 `waived` |
-| Performance | 5/10 | doctor improved but remains over target; context not improved; `/api/metrics` 3,390 ms and journal endpoints 624-944 ms in smoke |
-| CLI/MCP | 5.5/10 | brief help closed (260 estTok); `task list` 300 KB >100 KB; MCP status 7 failures (5 generated + 2 environment); outbox 137 |
-| Viewer | 6/10 | all 18 views render without page errors; CSP error on every load; plans stuck at 0% due to TASK_NOT_FOUND; Graph label "253 of 48 linked tasks" |
-| Docs | 6/10 | `generate-docs --check`, `check-doc-claims` and `docs-cli-drift` green; semantic claims not re-audited and the deep-review contradiction finding remains |
-| Product | 4.5/10 | plan status broken against the archived corpus, interactive TUI unverified and onboarding/outcomes without new evidence |
+| OpenCode | 6/10 | `opencode v2.7.0` lists 6 plugins and the TUI starts/renders; live smoke in the worktree fails without `.opencode/`/`opencode.jsonc` and interactive reporter was not exercised in a model session |
+| Verification | 7.5/10 | `src/**` coverage measured (85.43% L / 83.29% B / 91.95% F, 0 unloaded, 0 floor failures), strong checks and mechanical docs green; 30 accepted with 30 `waived` without registered independent reviewers |
+| Performance | 7/10 | `doctor` 3.0-3.5 s (<5 s), `context` 345 ms (<1 s), `task list` 10.8 KB; local measurement on a single Windows machine |
+| CLI/MCP | 7/10 | `task list` default 10,757 B (<100 KB), brief help 260 estTok, outbox 0; `help --full` stays at 16,334 estTok and the worktree has local artifacts in `doctor` |
+| Viewer | 6/10 | all 18 views render without page errors; full re-verification after CSP/plan fixes pending in the main checkout |
+| Docs | 6/10 | `generate-docs --check`, `check-doc-claims`, `check-requirements` and `docs-cli-drift` green; semantic claims not re-audited |
+| Product | 5.5/10 | onboarding, plan and performance improvements measured locally; validation with external human users/contributors still missing |
 
 Concrete gap-closing tasks already recorded:
 

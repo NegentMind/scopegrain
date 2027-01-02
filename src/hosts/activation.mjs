@@ -263,6 +263,12 @@ function assertCtx(ctx) {
 // comparison) but reports an action per file instead of throwing.
 function previewActions(projectRoot, files) {
   const collide = overlappingPathIndices(files.map((f) => f.rel));
+  // One per-operation verifiedDirs set (same P-02b pattern as catalog/doctor):
+  // shared directory prefixes are lstat'ed once for the whole preview while
+  // every destination leaf is still re-checked by resolveInside; the leaf
+  // stat from that check is reused instead of issuing a second lstat.
+  const verifiedDirs = new Set();
+  const leafStats = new Map();
   return files.map((f, i) => {
     if (collide.has(i)) {
       return { ...f, action: 'conflict',
@@ -271,11 +277,13 @@ function previewActions(projectRoot, files) {
     let abs;
     try {
       abs = resolveInside(
-        projectRoot, f.rel, `activation destination ${f.rel}`);
+        projectRoot, f.rel, `activation destination ${f.rel}`,
+        { verifiedDirs, leafStats });
     } catch (e) {
       return { ...f, action: 'conflict', reason: e.code || 'INVALID_PATH' };
     }
-    const st = lstatOrNull(abs);
+    const st = leafStats.has(abs) ? leafStats.get(abs) : lstatOrNull(abs);
+    leafStats.delete(abs);
     if (!st) return { ...f, action: 'create' };
     if (st.isSymbolicLink() || !st.isFile()) {
       return { ...f, action: 'conflict',
@@ -339,13 +347,16 @@ export function buildActivation(ctx, {
   // No workspace snapshot means no mounted layer can exist — unless a
   // dangling mounted-catalog.json was hand-planted, which fails closed.
   const configDir = ctx.configDir ?? configDirOf(configRel);
-  // Callers may inject a prospective catalog (update --reconcile renders
-  // against the incoming plan bytes before they are written); otherwise the
-  // workspace snapshot is canonical.
-  let catalog;
-  if (givenCatalog !== undefined) {
+  // Callers may inject a prospective or pre-loaded catalog (update --reconcile
+  // renders against the incoming plan bytes before they are written; doctor
+  // reuses the workspace catalog it already loaded). Anything that is not a
+  // loaded catalog object falls back to the normal workspace snapshot path.
+  let catalog = null;
+  if (givenCatalog !== undefined && givenCatalog !== null
+      && typeof givenCatalog === 'object' && Array.isArray(givenCatalog.entries)) {
     catalog = givenCatalog;
-  } else {
+  }
+  if (catalog === null) {
     try {
       catalog = loadWorkspaceCatalog({ ...ctx, configDir });
     } catch (e) {
@@ -652,14 +663,15 @@ function conflictError(cause, host, blocked) {
  * @param {any} ctx
  * @param {{host?: string, surface?: string, installRoot?: string,
  *   gateOnly?: boolean, select?: string | string[], only?: string | string[],
- *   entry?: string | string[], toolRisk?: any}} options
+ *   entry?: string | string[], toolRisk?: any, catalog?: any}} options
  */
 export function prepareActivation(ctx, {
   host, surface, installRoot, gateOnly = false, select, only, entry,
-  toolRisk,
+  toolRisk, catalog,
 } = {}) {
   const plan = buildActivation(ctx, {
     host, surface, installRoot, gateOnly, select, only, entry, toolRisk,
+    ...(catalog === undefined ? {} : { catalog }),
   });
   const planned = previewActions(plan.projectRoot, plan.applyable);
   const blocked = sharedConfigConflicts(planned);

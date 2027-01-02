@@ -1,12 +1,22 @@
 # Scorecard de calidad y linea base reproducible
 
-> Medido 2026-12-31 (segunda medicion tras las olas) sobre el worktree
-> `spike/quality-rescore-smoke` (base `70293b9e`), Windows, Node v26.8.1, con
-> una copia local de solo lectura del estado real `.scopegrain/` (48 tareas
-> activas, 20 planes, 139 operaciones de diario, 137 proyecciones en outbox y
-> 2.760 ficheros archivados). La copia cruda de esta corrida esta en
+> Medido 2027-01-02 (tercera medicion tras la ola de cierre de brechas duras,
+> tarea `66e857e0`) sobre el worktree `spike/quality-hard-gaps` (base
+> `8b070d6c`), Windows, Node v26.8.1, con una copia local de solo lectura del
+> estado real `.scopegrain/` (53 tareas activas, 20 planes, 0 proyecciones
+> pendientes en outbox). La copia cruda de esta corrida esta en
 > `docs/quality-scorecard.baseline.json`; este documento no inventa cifras y
 > separa lo medido de lo no medido.
+
+## Ola de cierre de brechas duras 2027-01-02 (tarea `66e857e0`)
+
+| Metrica | Valor 2027-01-02 | Nota |
+| --- | --- | --- |
+| `doctor` | 3.003 ms en `quality-scorecard.mjs` (60% CPU); 3 corridas CLI frias: 3.428 / 3.460 / 3.243 ms (54% CPU); 62 checks (53 ok / 2 warnings / 7 failures) | objetivo `< 5.000 ms` cumplido; los 7 failures y `structure-index` son artefactos de la copia del worktree (`generated`, `integrity-key`, `git-hook`) |
+| `task list` | 10.757 bytes / 2.690 estTok / 274 ms por defecto en non-TTY (53 tareas) | objetivo `< 100 KB` cumplido; alineado con `src/cli/surface.mjs` (resumen por defecto en non-TTY; `--fields tasks` o TTY devuelven registros completos, 356.222 B) |
+| `context` | 345 ms en proceso (`assembleContextPacket`, 29.147 B / 7.287 estTok / 1 aviso) | objetivo `< 1.000 ms` cumplido |
+| Outbox pendiente | 0 proyecciones pendientes | objetivo `0` cumplido |
+| Cobertura `src/**` (`npm run test:coverage:gate`) | **85,43% lineas / 83,29% ramas / 91,95% funciones**; 231 archivos `src/`, 0 sin cargar (`unloaded`), 0 fallos de suelo en las 11 areas | detalle por area: `core` 93,21%, `cli` 89,42%, `api` 96,23%, `hosts` 96,59%, `mcp` 97,67%, `discovery` 94,87%, `telemetry` 96,34%, `integrations` 92,94%, `adapters` 100%, `root` 97,98%, `experimental` 82,37%. El gate salio con codigo 1 por 2 tests en la corrida completa: `viewer-follow-wave-crit.test.mjs:67` (corregido tras la corrida y re-verificado 3/3 verde) y `opencode-follow-wave-opencode-smoke.test.mjs:52` (requiere `.opencode/` y `opencode.jsonc` ignorados por git, ausentes en el worktree) |
 
 ## Ola de arreglos 2027-01-01
 
@@ -134,34 +144,33 @@ Notas de honestidad:
 
 ## Brecha frente a objetivos
 
-| Objetivo | Medido | Estado |
+| Objetivo | Medido (2027-01-02) | Estado |
 | --- | --- | --- |
-| `doctor` < 5.000 ms | 6.034 ms (rango 6.034-12.587 ms) | brecha; tarea c358c131 y familia de rendimiento |
-| `context` < 1.000 ms | 1.726 ms (hasta 3.090 ms) | brecha; tarea c358c131 |
-| `task list` < 100 KB | 299.855 B | brecha; tarea 97e0e148; el corpus activo es 48 tareas |
+| `doctor` < 5.000 ms | 3.003 ms en baseline (3.243-3.460 ms en 3 corridas CLI frias) | cumplido en medicion local Windows |
+| `context` < 1.000 ms | 345 ms en proceso | cumplido |
+| `task list` < 100 KB | 10.757 B (53 tareas activas, resumen por defecto non-TTY) | cumplido |
 | Help acotado por presupuesto | brief 260 estTok (dentro); full 16.334 estTok | brief cerrado; full sigue fuera de presupuesto (4f9bdead, e6fd1d54) |
-| Outbox pendiente 0 o retiro aprobado | 137 | brecha; tarea 85e6d370 y comando `vantadb sync` o `journal compact --retire-pending` |
-| Cobertura `src/**` con suelos | no medida | brecha de evidencia; tarea 3588f1df |
+| Outbox pendiente 0 o retiro aprobado | 0 | cumplido |
+| Cobertura `src/**` con suelos | 85,43% lineas / 83,29% ramas / 91,95% funciones; 231 archivos, 0 sin cargar, 0 fallos de suelo | cumplido en medicion directa (`coverage.measured: false` en el JSON rapido porque `quality-scorecard.mjs` no ejecuta la suite completa) |
 | Contradicciones de docs | checks mecanicos verdes | verde mecanico; falta revision semantica y claims |
-| Revision independiente real | 13 aceptadas, 0 escapes, 13 `waived` | sin revisores registrados en el corpus activo; protocolo listo (58ecf626) |
+| Revision independiente real | 30 aceptadas sobre 53 activas, 0 escapes, 30 `waived` | sin revisores registrados en el corpus activo; protocolo listo (58ecf626) |
 
 ## Scorecard y tareas concretas
 
-No se inflan notas: ninguna dimension llega a 9/10. Las notas cualitativas de
-la revision profunda del 2026-12-29 se mantienen como referencia y esta ola no
-las sube sin evidencia nueva:
+No se inflan notas: ninguna dimension llega a 9/10. Las notas cualitativas se
+actualizan solo donde hay evidencia nueva medida:
 
 | Dimension | Nota | Datos que impiden subirla |
 | --- | --- | --- |
-| Core | 7/10 | doctor 6-12,6 s >5 s; contexto 1,7-3,1 s >1 s; outbox 137; plan status con 19/20 planes con miembros archivados no resueltos (ver smoke UX) |
+| Core | 7/10 | outbox en 0, `doctor` <5 s y `context` <1 s en local; falta evidencia multi-plataforma y cierre de deuda de revision independiente |
 | Seguridad | 7.5/10 | sin nueva evidencia de seguridad en esta corrida |
-| OpenCode | 6/10 | `opencode v2.7.0` lista 6 plugins y la TUI arranca/renderiza, pero sidebar Ensemble, toasts de cuota/telemetria y reporter interactivo no se ejercieron |
-| Verificacion | 6.5/10 | checks fuertes verdes y docs mecanicos verdes; cobertura `src/**` sin medir; 13 aceptadas con 13 `waived` |
-| Rendimiento | 5/10 | doctor mejoro pero sigue arriba del objetivo; contexto no mejora; `/api/metrics` 3.390 ms y endpoints de journal 624-944 ms en smoke |
-| CLI/MCP | 5.5/10 | help brief cerrado (260 estTok); `task list` 300 KB >100 KB; MCP status 7 failures (5 generados + 2 entorno); outbox 137 |
-| Viewer | 6/10 | 18 vistas renderizan sin errores de pagina; error CSP en cada carga; planes en 0% por TASK_NOT_FOUND; etiqueta de Mapa "253 de 48 tareas enlazadas" |
-| Docs | 6/10 | `generate-docs --check`, `check-doc-claims` y `docs-cli-drift` verdes; no se re-auditaron claims semanticos y persiste el hallazgo de contradicciones de la revision profunda |
-| Producto | 4.5/10 | plan status roto con el corpus archivado, TUI interactiva sin verificar y onboarding/outcomes sin evidencia nueva |
+| OpenCode | 6/10 | `opencode v2.7.0` lista 6 plugins y la TUI arranca/renderiza; el smoke vivo en worktree falla sin `.opencode/`/`opencode.jsonc` y el reporter interactivo no se ejercio en sesion con modelo |
+| Verificacion | 7.5/10 | cobertura `src/**` medida (85,43% L / 83,29% B / 91,95% F, 0 sin cargar, 0 fallos de suelo), checks fuertes y docs mecanicos verdes; 30 aceptadas con 30 `waived` sin revisores independientes registrados |
+| Rendimiento | 7/10 | `doctor` 3,0-3,5 s (<5 s), `context` 345 ms (<1 s), `task list` 10,8 KB; medicion local en una sola maquina Windows |
+| CLI/MCP | 7/10 | `task list` por defecto 10.757 B (<100 KB), help brief 260 estTok, outbox 0; `help --full` sigue en 16.334 estTok y el worktree tiene artefactos locales en `doctor` |
+| Viewer | 6/10 | 18 vistas renderizan sin errores de pagina; pendiente re-verificacion completa tras cambios de CSP/planes en el checkout principal |
+| Docs | 6/10 | `generate-docs --check`, `check-doc-claims`, `check-requirements` y `docs-cli-drift` verdes; no se re-auditaron claims semanticos |
+| Producto | 5.5/10 | mejoras de onboarding, planes y rendimiento medidas en local; falta validacion con usuarios/contribuidores humanos externos |
 
 Tareas concretas de cierre de brecha ya registradas:
 
