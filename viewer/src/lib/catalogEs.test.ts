@@ -15,7 +15,16 @@ const importedInventory = JSON.parse(
     'utf8',
   ),
 ) as { entries: { kind: string; status: string; finalId?: string }[] };
-const importedKeys = new Set(importedInventory.entries
+const importedCmdRuleInventory = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../../docs/ecc-commands-rules-inventory.json'),
+    'utf8',
+  ),
+) as { entries: { kind: string; status: string; finalId?: string }[] };
+const importedKeys = new Set([
+  ...importedInventory.entries,
+  ...importedCmdRuleInventory.entries,
+]
   .filter((e) => e.status === 'imported' && e.finalId)
   .map((e) => `${e.kind}:${e.finalId}`));
 const importedPaths = new Set(manifest.entries

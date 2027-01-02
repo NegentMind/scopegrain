@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseRuleMeta } from '../src/core/rule-meta.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RESOURCES = path.join(ROOT, 'resources');
@@ -47,16 +48,23 @@ function skillFiles() {
   });
 }
 
-test('rules and references stay flat Markdown without frontmatter', () => {
-  for (const dir of FLAT_DIRS) {
-    const files = mdFiles(dir);
-    assert.ok(files.length > 0, `no .md files under resources/${dir}`);
-    for (const f of files) {
-      const text = fs.readFileSync(f, 'utf8');
-      assert.ok(!FENCE.test(text),
-        `${path.relative(ROOT, f)} carries a frontmatter fence — flat ` +
-        `format is deliberate (resources/README.md); descriptions live ` +
-        `in manifest.json only`);
+test('references stay flat Markdown; rules are flat Markdown or valid rule-meta frontmatter', () => {
+  const refFiles = mdFiles('references');
+  assert.ok(refFiles.length > 0, 'no .md files under resources/references');
+  for (const f of refFiles) {
+    const text = fs.readFileSync(f, 'utf8');
+    assert.ok(!FENCE.test(text),
+      `${path.relative(ROOT, f)} carries a frontmatter fence — flat ` +
+      `format is deliberate (resources/README.md); descriptions live ` +
+      `in manifest.json only`);
+  }
+  const ruleFiles = mdFiles('rules');
+  assert.ok(ruleFiles.length > 0, 'no .md files under resources/rules');
+  for (const f of ruleFiles) {
+    const text = fs.readFileSync(f, 'utf8');
+    if (FENCE.test(text)) {
+      const meta = parseRuleMeta(text, path.relative(ROOT, f));
+      assert.ok(meta && typeof meta.status === 'string');
     }
   }
 });

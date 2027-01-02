@@ -81,18 +81,18 @@ another state machine.
 ## 5. Catalog inventory
 
 <!-- GENERATED:catalog-inventory -->
-The active manifest inventory (`resources/manifest.json` v`0.2.7`)
-contains **507 entries**:
+The active manifest inventory (`resources/manifest.json` v`0.2.8`)
+contains **730 entries**:
 
 | Type | Count |
 | --- | ---: |
 | `agent` | 82 |
-| `command` | 21 |
+| `command` | 132 |
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 14 |
 | `reference` | 42 |
-| `rule` | 26 |
+| `rule` | 138 |
 | `skill` | 316 |
 
 There are **37 aliases** declared in the manifest. The entry count and the
@@ -104,7 +104,7 @@ do not authorize tool activation.
 
 ### Procedures
 
-The <!-- GENERATED:catalog-command-count -->21<!-- /GENERATED:catalog-command-count --> catalog commands are grouped by responsibility:
+The <!-- GENERATED:catalog-command-count -->132<!-- /GENERATED:catalog-command-count --> catalog commands are grouped by responsibility:
 
 - Planning and execution: `plan-work`, `implement-task`,
   `coordinate-plan`, `specify-change`, `triage-work`.

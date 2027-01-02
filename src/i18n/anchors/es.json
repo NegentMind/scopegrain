@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "locale": "es",
   "canonicalRoot": "resources",
-  "manifestVersion": "0.2.7",
+  "manifestVersion": "0.2.8",
   "policy": {
     "stale": "warn-and-fall-back-to-canonical",
     "note": "Anchors pin the canonical resource hash each translation mirrored at translation time. Refresh after retranslating; never mark fresh without a verified hash."

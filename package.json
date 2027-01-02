@@ -40,6 +40,7 @@
     "docs/en/*.md",
     "docs/adr/*.md",
     "docs/ecc-agents-skills-inventory.json",
+    "docs/ecc-commands-rules-inventory.json",
     "viewer/dist",
     "examples",
     "CHANGELOG.md",

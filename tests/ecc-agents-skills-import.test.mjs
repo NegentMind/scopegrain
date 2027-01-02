@@ -99,11 +99,11 @@ test('manifest carries the imported entries with a semver bump and no excluded i
   const manifest = readJson('resources/manifest.json');
   const [major, minor] = manifest.version.split('.').map(Number);
   // The import bumped 0.1.33 -> 0.2.0; later content tasks (f5-personalize
-  // -> 0.2.1) may raise it further while keeping the 507-entry contract.
+  // -> 0.2.1, commands/rules -> 0.2.8) raise it further (730 entries total).
   assert.ok(major > 0 || minor >= 2,
     `manifest version must keep the import semver bump, got ${manifest.version}`);
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
-  assert.ok(manifest.entries.length === 507);
+  assert.ok(manifest.entries.length === 730);
   const byKey = new Map(manifest.entries.map(
     (e) => [`${e.kind}/${e.id}`.toLowerCase(), e]));
   const excludedKeys = new Set(excludedRows().map(
@@ -212,14 +212,14 @@ test('imported catalog is neutral: default core selection omits it, full selecti
         `${sel.profile} must not mount imported ${e.kind}/${e.id}`);
     }
   }
-  assert.equal(full.counts.total, 507);
+  assert.equal(full.counts.total, 730);
   const fullKeys = new Set(full.entries.map(
     (e) => `${e.kind}/${e.id}`.toLowerCase()));
   for (const key of importedKeys) {
     assert.ok(fullKeys.has(key), `full selection misses imported ${key}`);
   }
   const files = catalogFiles({ catalog, selection: full });
-  assert.equal(files.length, 508, '507 entries plus catalog.json');
+  assert.equal(files.length, 731, '730 entries plus catalog.json');
   const rels = new Set(files.map((f) => f.rel));
   for (const row of importedRows()) {
     const entry = catalog.byKey.get(`${row.kind}/${row.finalId}`.toLowerCase());

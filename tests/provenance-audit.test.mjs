@@ -84,9 +84,9 @@ test('real repository passes the provenance audit with zero findings', () => {
   const report = auditResourceProvenance({ installRoot: ROOT });
   assert.deepEqual(report.findings, []);
   assert.equal(report.ok, true);
-  assert.equal(report.summary.manifestEntries, 507);
-  assert.equal(report.summary.provenanceEntries, 507);
-  assert.equal(report.summary.bundleEntries, 339);
+  assert.equal(report.summary.manifestEntries, 730);
+  assert.equal(report.summary.provenanceEntries, 730);
+  assert.equal(report.summary.bundleEntries, 562);
   assert.equal(report.summary.bundleSupportFiles, 130);
   assert.equal(report.pin.active, '4adeee6732a12d1540f49a4d50a38ce8c97f9a53');
 });

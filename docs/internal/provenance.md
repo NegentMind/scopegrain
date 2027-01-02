@@ -367,6 +367,11 @@ registro como trazabilidad suplementaria.
   conditioned-NOTICE 558, 1 excluded-license 558). Inventario completo en
   `docs/ecc-agents-skills-inventory.json`; detalle en
   [ecc-agents-skills.md](ecc-agents-skills.md).
+- **Comandos y reglas ECC (4f5a6e13 / 3640160f):** 99 comandos + 12 shims
+  legacy + 121 reglas en 22 directorios = 232 piezas; 223 importadas (111
+  comandos + 112 reglas) en `resources/advanced/` y 9 reglas excluidas por
+  `secret-gate` (616). Inventario en `docs/ecc-commands-rules-inventory.json`;
+  detalle en [ecc-commands-rules.md](ecc-commands-rules.md).
 - **Frontera:** solo recursos declarativos (560(a)); sin payload ejecutable;
   ids resueltos contra el catálogo vivo (565; `architect` -> `ecc-architect`);
   bytes verificados por sha256; 130 ficheros de soporte declarativos quedan

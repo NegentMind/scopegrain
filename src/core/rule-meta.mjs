@@ -111,6 +111,23 @@ export function ruleMatchesScope(meta, scopePaths) {
   return scopePaths.some((p) => res.some((re) => re.test(p)));
 }
 
+// ruleMatchesStack(meta, { stacks, languages }): opt-in selection for
+// stack/language-scoped rules. Transversal rules (no activation.stacks and
+// no activation.languages) always match; scoped rules fail closed unless at
+// least one requested stack or language matches.
+export function ruleMatchesStack(meta, { stacks = [], languages = [] } = {}) {
+  const ruleStacks = meta?.activation?.stacks ?? [];
+  const ruleLangs = meta?.activation?.languages ?? [];
+  if (ruleStacks.length === 0 && ruleLangs.length === 0) return true;
+  const reqStacks = new Set(
+    (Array.isArray(stacks) ? stacks : []).map((s) => String(s).toLowerCase()));
+  const reqLangs = new Set(
+    (Array.isArray(languages) ? languages : []).map((l) => String(l).toLowerCase()));
+  if (reqStacks.size === 0 && reqLangs.size === 0) return false;
+  return ruleStacks.some((s) => reqStacks.has(String(s).toLowerCase()))
+    || ruleLangs.some((l) => reqLangs.has(String(l).toLowerCase()));
+}
+
 function list(raw, label, key, itemRe, itemMax) {
   const items = raw.split(',').map((s) => s.trim()).filter((s) => s !== '');
   if (items.length === 0) {
