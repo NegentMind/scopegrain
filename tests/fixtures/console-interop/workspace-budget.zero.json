@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "workspace": {
+    "workspaceId": "ws_fixture_002",
+    "tenant": "tenant-fixture"
+  },
+  "capturedAt": "2027-01-01T10:00:00.000Z",
+  "expiresAt": "2027-01-01T11:00:00.000Z",
+  "provenance": {
+    "source": "operator-declared",
+    "ref": "console://workspace/ws_fixture_002/budgets",
+    "recordedBy": "fixture-operator",
+    "recordedAt": "2027-01-01T10:00:05.000Z"
+  },
+  "remaining": {
+    "maxRecordedOperations": 0
+  },
+  "policies": []
+}

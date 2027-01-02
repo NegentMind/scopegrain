@@ -111,7 +111,17 @@ brief se construye desde el registro de la tarea, sin sufijos
 ocultos. Un job corre en worktree propio con touchset verificado; las
 credenciales git permanecen en el host y los permisos `ask` sin
 respuesta expresa de la politica declarada terminan en
-interrupt/timeout, nunca en auto-aprobacion implicita. El resultado
+interrupt/timeout, nunca en auto-aprobacion implicita. Cuando el
+proyecto esta federado a un workspace de OpenCode Console, el runner
+lee una declaracion local de presupuesto y policies del cliente
+(referencia experimental `opencode-console-interop`, lector
+`src/core/console-interop.mjs`): solo referencias y valores declarados
+con procedencia y fechas, sin credenciales en registros, sin red y sin
+escrituras remotas, acotando sus topes al minimo entre lo local y el
+margen declarado; una declaracion caduca bloquea el dispatch. Sin
+federacion degrada a los presupuestos locales declarados. No existe
+billing paralelo: Console o el workspace del cliente sigue siendo la
+fuente de verdad del gasto. El resultado
 (envelope RESULT, diff, salidas de verificacion y telemetria
 declarada) vuelve como evidencia a `.scopegrain/`; las transiciones
 las sigue gobernando el workflow y REVIEW/ACCEPT no son delegables al
@@ -160,7 +170,7 @@ propia seccion y REVIEW/ACCEPT no son delegables a el.
 | Verbos CLI no documentados, y campos marcados experimentales en su seccion | Experimental | Sin garantia de estabilidad entre versiones menores |
 | Las 79 tools MCP `scopegrain_*` (43 `READ_ONLY` + 6 `READ_BACKEND` + 28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, segun el inventario vivo de [capacidades](../capability-map.md)) | Estable | Nombre y clase de cada tool se conservan; retirar, renombrar o reclasificar una tool es un cambio incompatible. Los conteos son informativos a fecha de esta politica (paquete `0.2.1`); la fuente autoritativa es el registro vivo del servidor |
 | Formato de records de tarea (`schemaVersion` 3 con capa semantica; los V2 conservan su bundle de metodologia y los V1 lo nulan, ver [flujo de tareas](../task-workflow.md)) | Estable en lectura | Lo publicado se sigue leyendo con la semantica documentada de su version; ver «Lectura de registros legacy» |
-| Catalogo `resources/manifest.json` (`0.2.7`, 507 entradas a fecha de esta politica: 109 `core`, 394 `advanced`, 4 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
+| Catalogo `resources/manifest.json` (`0.2.8`, 508 entradas a fecha de esta politica: 109 `core`, 394 `advanced`, 5 `experimental`) | Estable en tiers `core`/`advanced`; experimental en `experimental` | Los `id` publicados no se retiran ni se renombran sin el procedimiento de deprecacion; el tier `experimental` puede cambiar sin ese procedimiento |
 | OpenCode V2 (unico host con tier de soporte de producto) | Proyeccion estable; ejecucion solo donde hay piloto | Se generan las proyecciones documentadas; que una version concreta de un host este validada en vivo es afirmacion separada y mas estrecha (ver la tabla de evidencia). Decision de alcance 2026-12-29 |
 | `generic` (adaptador minimo opcional) | Experimental | Scaffold local para hosts MCP stdio sin adaptador dedicado; ningun binario validado |
 | Resto de hosts conocidos (15 de 17; Devin y Antigravity conservan piloto historico; Hermes provisional) | Legado experimental / provisional | Proyecciones documentales sin soporte ni mantenimiento prometido y sin piloto nuevo; sin compromiso de compatibilidad |

@@ -142,9 +142,9 @@ test('every imported resource carries the neutral Scopegrain contract block and 
   }
 });
 
-test('catalog validates the personalized resources and keeps the 507-entry contract', () => {
+test('catalog validates the personalized resources and keeps the 508-entry contract', () => {
   const catalog = loadCatalog({});
-  assert.equal(catalog.entries.length, 507);
+  assert.equal(catalog.entries.length, 508);
   const adaptedAgent = adapted.find((e) => e.kind === 'agent');
   const adaptedSkill = adapted.find((e) => e.kind === 'skill');
   for (const d of [adaptedAgent, adaptedSkill]) {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "locale": "es",
   "canonicalRoot": "resources",
-  "manifestVersion": "0.2.7",
+  "manifestVersion": "0.2.8",
   "policy": {
     "stale": "warn-and-fall-back-to-canonical",
     "note": "Anchors pin the canonical resource hash each translation mirrored at translation time. Refresh after retranslating; never mark fresh without a verified hash."
@@ -383,6 +383,10 @@
     "references/tool-risk-gate.md": {
       "sourcePath": "resources/experimental/references/tool-risk-gate.md",
       "sourceSha256": "558d5ba4123ef31f0cdb36e6c6800d080ec63a2b1a95eb15d2e9ab14704232e4"
+    },
+    "references/opencode-console-interop.md": {
+      "sourcePath": "resources/experimental/references/opencode-console-interop.md",
+      "sourceSha256": "a0a79f85df4901344d6edeff8e053bb0586c067240ce2438847192bbfe05af9e"
     },
     "references/verifier-policy.md": {
       "sourcePath": "resources/core/references/verifier-policy.md",

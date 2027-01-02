@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "workspace": {
+    "workspaceId": "ws_fixture_001",
+    "tenant": "tenant-fixture"
+  },
+  "capturedAt": "2027-01-01T10:00:00.000Z",
+  "expiresAt": "2027-01-01T11:00:00.000Z",
+  "provenance": {
+    "source": "console-export",
+    "ref": "console://workspace/ws_fixture_001/budgets",
+    "recordedBy": "fixture-operator",
+    "recordedAt": "2027-01-01T10:00:05.000Z"
+  },
+  "remaining": {
+    "maxRecordedOperations": 6,
+    "maxSubAgentDispatches": 2
+  },
+  "policies": [
+    {
+      "id": "no-force-push",
+      "applies": true,
+      "ref": "console://workspace/ws_fixture_001/policies/no-force-push"
+    },
+    {
+      "id": "review-before-merge",
+      "applies": false
+    }
+  ]
+}

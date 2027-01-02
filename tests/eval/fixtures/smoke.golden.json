@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.3.0"
+    "scopegrain": "0.3.2"
   },
   "setup": {
     "files": {
@@ -332,7 +332,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 960,
+        "created": 961,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -504,6 +504,7 @@
           ".scopegrain/references/wave-gate.md",
           ".scopegrain/references/opencode-backend-executor.md",
           ".scopegrain/references/tool-risk-gate.md",
+          ".scopegrain/references/opencode-console-interop.md",
           ".scopegrain/references/verifier-policy.md",
           ".scopegrain/rules/constitution.md",
           ".scopegrain/prompts/dev.md",
@@ -1305,10 +1306,37 @@
           "existing": []
         },
         "counts": {
-          "create": 960,
+          "create": 961,
           "noop": 0,
           "conflict": 0
-        }
+        },
+        "nextSteps": [
+          {
+            "step": "doctor",
+            "command": "scopegrain doctor --project .",
+            "why": "check project health; every failing check carries a fix"
+          },
+          {
+            "step": "context",
+            "command": "scopegrain context --project .",
+            "why": "read the session-start packet; hosts invoke it automatically"
+          },
+          {
+            "step": "first-task",
+            "command": "scopegrain task create --project . --input task.json --apply",
+            "why": "create the first task with the copyable task.json and evidence.json from docs/quickstart.md"
+          },
+          {
+            "step": "viewer",
+            "command": "scopegrain view --project .",
+            "why": "open the read-only viewer (optional; Ctrl+C stops it)"
+          },
+          {
+            "step": "mcp-surface",
+            "command": "scopegrain mcp --project . --tools core",
+            "why": "advertise only the daily MCP tool subset instead of the full catalog (default: full)"
+          }
+        ]
       },
       "stderr": ""
     },
@@ -2224,12 +2252,12 @@
           {
             "name": "catalog",
             "ok": true,
-            "detail": "507 catalog entries validated"
+            "detail": "508 catalog entries validated"
           },
           {
             "name": "workspace-catalog",
             "ok": true,
-            "detail": "snapshot integrity hash-verified (507 entries)"
+            "detail": "snapshot integrity hash-verified (508 entries)"
           },
           {
             "name": "rule-overlay",
@@ -2574,10 +2602,11 @@
             "detail": "<VOLATILE>"
           }
         ],
-        "warnings": []
+        "warnings": [],
+        "nextSteps": []
       },
       "stderr": ""
     }
   ],
-  "storeHash": "911ecd7624d5809b52ed5e3662608c661378d5c82c01e213e0e3bc1c712da930"
+  "storeHash": "e017fb070f19d02a8be11370dccae202585a77feb6d8009b00f470ee17d5ad13"
 }

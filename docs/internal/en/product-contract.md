@@ -116,7 +116,16 @@ is built from the task record, with no hidden suffixes. A job runs in
 its own worktree with a verified touchset; git credentials stay on
 the host and `ask` permissions with no explicit answer from the
 declared policy end in interrupt/timeout, never implicit
-auto-approval. Results (RESULT envelope, diff, verification output
+auto-approval. When the project is federated to an OpenCode Console
+workspace, the runner reads a local declaration of the client's
+budget and policies (experimental reference `opencode-console-interop`,
+reader `src/core/console-interop.mjs`): only references and declared
+values with provenance and dates, no credentials in records, no
+network and no remote writes, clamping its ceilings to the minimum of
+local and declared headroom; a stale declaration blocks dispatch.
+Without federation it degrades to local declared budgets. No parallel
+billing exists: Console or the client workspace remains the source of
+truth for spend. Results (RESULT envelope, diff, verification output
 and declared telemetry) return as evidence under `.scopegrain/`;
 transitions remain governed by the workflow and REVIEW/ACCEPT are
 not delegable to the runner. No mandatory daemon: the `once` cycle is
@@ -163,7 +172,7 @@ its own section, and REVIEW/ACCEPT are not delegable to it.
 | Undocumented CLI verbs, and fields marked experimental in their section | Experimental | No stability guarantee between minor versions |
 | The 79 MCP tools `scopegrain_*` (43 `READ_ONLY` + 6 `READ_BACKEND` + 28 `WRITE_LOCAL` + 2 `WRITE_DISCARD`, per the live inventory in [capabilities](../../en/capability-map.md)) | Stable | Each tool's name and class are preserved; removing, renaming or reclassifying a tool is an incompatible change. Counts are informative as of this policy (package `0.2.1`); the authoritative source is the server's live registry |
 | Task record format (`schemaVersion` 3 with semantic layer; V2 records keep their methodology bundle and V1 records null it, see [task workflow](../../en/task-workflow.md)) | Stable on reading | What was published keeps being read with its documented version semantics; see "Reading legacy records" |
-| Catalog `resources/manifest.json` (`0.2.7`, 507 entries as of this policy: 109 `core`, 394 `advanced`, 4 `experimental`; includes 339 imported ECC resources in `advanced`) | Stable in the `core`/`advanced` tiers; experimental in `experimental` | Published `id`s are not removed or renamed without the deprecation procedure; the `experimental` tier may change without it |
+| Catalog `resources/manifest.json` (`0.2.8`, 508 entries as of this policy: 109 `core`, 394 `advanced`, 5 `experimental`; includes 339 imported ECC resources in `advanced`) | Stable in the `core`/`advanced` tiers; experimental in `experimental` | Published `id`s are not removed or renamed without the deprecation procedure; the `experimental` tier may change without it |
 | OpenCode V2 (the only host with a product support tier) | Stable projection; execution only where piloted | The documented projections are generated; whether a concrete host version is live-validated is a separate, narrower claim (see the evidence table). 2026-12-29 scope decision |
 | `generic` (optional minimal adapter) | Experimental | Local scaffold for stdio MCP hosts without a dedicated adapter; no validated binary |
 | The other known hosts (15 of 17; Devin and Antigravity keep historical pilots; Hermes provisional) | Experimental legacy / provisional | Documented projections with no promised support or maintenance and no new pilot; no compatibility commitment |
