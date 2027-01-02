@@ -65,6 +65,19 @@ const sugTok = (s) => new Set(String(s).toLowerCase()
   .split(/[^a-z0-9]+/)
   .filter((t) => t !== '' && !SUGGEST_STOPWORDS.has(t)));
 
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 // Deterministic relevance ranking over catalog metadata. Scores are
 // declared with their reasons so a suggestion is auditable, never opaque.
 // Catalog has no recency data — that signal is intentionally absent.
@@ -84,6 +97,13 @@ function scoreSuggestions(catalog, kind, id, limit = 5) {
     if (eLow.includes(low) || low.includes(eLow)) {
       score += 2;
       reasons.push('id-substring');
+    }
+    // A near-identical id is the strongest typo signal: without it, token
+    // matches (e.g. every *plan* command) crowd out the intended target.
+    const dist = editDistance(low, eLow);
+    if (dist <= 2) {
+      score += 4;
+      reasons.push(`edit:${dist}`);
     }
     const dShared = [...idToks]
       .filter((t) => sugTok(e.description ?? '').has(t));
