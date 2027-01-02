@@ -166,11 +166,13 @@ function configMergeSmoke() {
     let listedAlpha = false;
     let listedBeta = false;
     // A fresh project directory can take a moment to appear in the host's
-    // project service; retry briefly until both merged servers are listed.
-    for (let attempt = 0; attempt < 6 && !(listedAlpha && listedBeta);
+    // project service; retry until both merged servers are listed. The
+    // budget stays bounded but must survive a loaded host (full-suite runs
+    // execute six test files in parallel with this spawn-heavy smoke).
+    for (let attempt = 0; attempt < 12 && !(listedAlpha && listedBeta);
       attempt += 1) {
       if (attempt > 0) {
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
       }
       listed = runOpencode(['mcp', 'list'], dir);
       text = `${listed.stdout}\n${listed.stderr}`;
