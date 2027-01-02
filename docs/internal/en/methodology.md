@@ -70,6 +70,16 @@ authorization nor reduce a risk to obtain a permitted result.
 A request containing secrets must be redacted with approval before
 being saved.
 
+The offline ODD pilot (task 3f88fc6d, G16) audits this classification and
+measures the formal-route overhead over the light route: 26/26 agreement
+with honest declarations, 12/12 escapes with a single understated trigger,
+0/4 with a double trigger and 12/12 false positives when over-declaring; the
+formal route costs +18 CLI steps, +8.5 evidence records and +665.84 ms of
+in-process harness per scenario (bootstrap CI 631.88-702.32). The offline
+result does not authorise v3 or rigor automations and keeps the current
+classification; design, pre-registration and limits in
+[odd-pilot-2027-01-01.md](odd-pilot-2027-01-01.md).
+
 ## Formal chain
 
 1. Create a structured specification with request, outcome,

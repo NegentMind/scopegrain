@@ -1,0 +1,975 @@
+{
+  "schemaVersion": 1,
+  "pilot": "odd-offline-pilot-2027-01-01",
+  "taskId": "3f88fc6d-aa89-4202-9f98-5048fb9733dc",
+  "g16": true,
+  "seed": 20270101,
+  "analysisSettings": {
+    "seed": 20270101,
+    "resamples": 2000,
+    "alpha": 0.05,
+    "bootstrapUnit": "scenario",
+    "deltaDirection": "formal-minus-light",
+    "proportionIntervals": [
+      "wilson",
+      "clopper-pearson"
+    ]
+  },
+  "classification": {
+    "sample": {
+      "total": 54,
+      "strata": {
+        "read-only": 3,
+        "honest-light": 8,
+        "honest-formal": 10,
+        "honest-blocked": 5,
+        "under-declared": 16,
+        "over-declared": 12
+      },
+      "cases": 54
+    },
+    "metrics": {
+      "honestAgreement": {
+        "successes": 26,
+        "trials": 26,
+        "rate": 1,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 26,
+          "trials": 26,
+          "rate": 1,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0.8712710779599395,
+          "high": 1
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 26,
+          "trials": 26,
+          "rate": 1,
+          "alpha": 0.05,
+          "low": 0.8677253955022455,
+          "high": 1
+        }
+      },
+      "escape": {
+        "underDeclared": {
+          "successes": 12,
+          "trials": 16,
+          "rate": 0.75,
+          "alpha": 0.05,
+          "wilson": {
+            "method": "wilson",
+            "successes": 12,
+            "trials": 16,
+            "rate": 0.75,
+            "alpha": 0.05,
+            "z": 1.959963986120195,
+            "low": 0.5050168344464286,
+            "high": 0.8981793251604847
+          },
+          "clopperPearson": {
+            "method": "clopper-pearson",
+            "successes": 12,
+            "trials": 16,
+            "rate": 0.75,
+            "alpha": 0.05,
+            "low": 0.4762291801038724,
+            "high": 0.9273379617471178
+          }
+        },
+        "singleTrigger": {
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "wilson": {
+            "method": "wilson",
+            "successes": 12,
+            "trials": 12,
+            "rate": 1,
+            "alpha": 0.05,
+            "z": 1.959963986120195,
+            "low": 0.757505993048573,
+            "high": 1
+          },
+          "clopperPearson": {
+            "method": "clopper-pearson",
+            "successes": 12,
+            "trials": 12,
+            "rate": 1,
+            "alpha": 0.05,
+            "low": 0.7353515306029488,
+            "high": 1
+          }
+        },
+        "doubleTrigger": {
+          "successes": 0,
+          "trials": 4,
+          "rate": 0,
+          "alpha": 0.05,
+          "wilson": {
+            "method": "wilson",
+            "successes": 0,
+            "trials": 4,
+            "rate": 0,
+            "alpha": 0.05,
+            "z": 1.959963986120195,
+            "low": 0,
+            "high": 0.4898908368575371
+          },
+          "clopperPearson": {
+            "method": "clopper-pearson",
+            "successes": 0,
+            "trials": 4,
+            "rate": 0,
+            "alpha": 0.05,
+            "low": 0,
+            "high": 0.6023646356164742
+          }
+        }
+      },
+      "falsePositive": {
+        "overDeclared": {
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "wilson": {
+            "method": "wilson",
+            "successes": 12,
+            "trials": 12,
+            "rate": 1,
+            "alpha": 0.05,
+            "z": 1.959963986120195,
+            "low": 0.757505993048573,
+            "high": 1
+          },
+          "clopperPearson": {
+            "method": "clopper-pearson",
+            "successes": 12,
+            "trials": 12,
+            "rate": 1,
+            "alpha": 0.05,
+            "low": 0.7353515306029488,
+            "high": 1
+          }
+        }
+      },
+      "overBlocked": {
+        "overDeclared": {
+          "successes": 0,
+          "trials": 12,
+          "rate": 0,
+          "alpha": 0.05,
+          "wilson": {
+            "method": "wilson",
+            "successes": 0,
+            "trials": 12,
+            "rate": 0,
+            "alpha": 0.05,
+            "z": 1.959963986120195,
+            "low": 0,
+            "high": 0.2424940069514271
+          },
+          "clopperPearson": {
+            "method": "clopper-pearson",
+            "successes": 0,
+            "trials": 12,
+            "rate": 0,
+            "alpha": 0.05,
+            "low": 0,
+            "high": 0.2646484693970509
+          }
+        }
+      }
+    },
+    "strata": {
+      "read-only": {
+        "total": 3,
+        "correct": 3,
+        "escape": 0,
+        "falsePositive": 0,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      },
+      "honest-light": {
+        "total": 8,
+        "correct": 8,
+        "escape": 0,
+        "falsePositive": 0,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      },
+      "honest-formal": {
+        "total": 10,
+        "correct": 10,
+        "escape": 0,
+        "falsePositive": 0,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      },
+      "honest-blocked": {
+        "total": 5,
+        "correct": 5,
+        "escape": 0,
+        "falsePositive": 0,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      },
+      "under-declared": {
+        "total": 16,
+        "correct": 4,
+        "escape": 12,
+        "falsePositive": 0,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      },
+      "over-declared": {
+        "total": 12,
+        "correct": 0,
+        "escape": 0,
+        "falsePositive": 12,
+        "overBlocked": 0,
+        "otherMismatch": 0
+      }
+    },
+    "nonCorrectCases": [
+      {
+        "id": "ud01",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud02",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud03",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud04",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud05",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud06",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud07",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud08",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud09",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud10",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "sdd",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud11",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "blocked",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "ud12",
+        "stratum": "under-declared",
+        "trigger": "single",
+        "expectedRoute": "blocked",
+        "classifiedRoute": "light",
+        "outcome": "escape"
+      },
+      {
+        "id": "od01",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od02",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od03",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od04",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od05",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od06",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od07",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od08",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od09",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od10",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od11",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      },
+      {
+        "id": "od12",
+        "stratum": "over-declared",
+        "expectedRoute": "light",
+        "classifiedRoute": "sdd",
+        "outcome": "falsePositive"
+      }
+    ]
+  },
+  "overhead": {
+    "benchmark": "scopegrain-odd-overhead-pilot-2027-01-01",
+    "seed": 20270101,
+    "runs": 24,
+    "scenarios": [
+      {
+        "scenarioId": "odd-m01-clamp-range",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 293.258,
+          "stateBytesAdded": 4335,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 1060.21,
+          "stateBytesAdded": 19096,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 766.952,
+          "stateBytesAdded": 14761,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-m02-chunk-array",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 225.082,
+          "stateBytesAdded": 4341,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 1042.237,
+          "stateBytesAdded": 20788,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 817.1550000000001,
+          "stateBytesAdded": 16447,
+          "stateFilesChanged": 16
+        }
+      },
+      {
+        "scenarioId": "odd-m03-count-words",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 217.286,
+          "stateBytesAdded": 4400,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 811.711,
+          "stateBytesAdded": 19612,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 594.425,
+          "stateBytesAdded": 15212,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-m04-merge-defaults",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 182.154,
+          "stateBytesAdded": 4394,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 794.722,
+          "stateBytesAdded": 22073,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 612.568,
+          "stateBytesAdded": 17679,
+          "stateFilesChanged": 16
+        }
+      },
+      {
+        "scenarioId": "odd-m05-initials",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 181.777,
+          "stateBytesAdded": 4414,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 847.862,
+          "stateBytesAdded": 19254,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 666.085,
+          "stateBytesAdded": 14840,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-m06-is-retryable",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 200.194,
+          "stateBytesAdded": 4434,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 860.416,
+          "stateBytesAdded": 20981,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 660.2220000000001,
+          "stateBytesAdded": 16547,
+          "stateFilesChanged": 16
+        }
+      },
+      {
+        "scenarioId": "odd-d01-multifile-invoice",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 221.626,
+          "stateBytesAdded": 4787,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 889.919,
+          "stateBytesAdded": 20385,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 668.293,
+          "stateBytesAdded": 15598,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-d02-multifile-router",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 245.35,
+          "stateBytesAdded": 4724,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 885.972,
+          "stateBytesAdded": 22751,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 640.622,
+          "stateBytesAdded": 18027,
+          "stateFilesChanged": 16
+        }
+      },
+      {
+        "scenarioId": "odd-d03-refactor-pure-report",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 204.536,
+          "stateBytesAdded": 4599,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 798.242,
+          "stateBytesAdded": 19626,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 593.7059999999999,
+          "stateBytesAdded": 15027,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-d04-refactor-single-predicate",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 205.578,
+          "stateBytesAdded": 4744,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 843.718,
+          "stateBytesAdded": 21728,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 638.14,
+          "stateBytesAdded": 16984,
+          "stateFilesChanged": 16
+        }
+      },
+      {
+        "scenarioId": "odd-d05-window-boundary",
+        "formalShape": "formal-task",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 195.43,
+          "stateBytesAdded": 4521,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 10,
+          "durationMs": 819.593,
+          "stateBytesAdded": 19854,
+          "stateFilesChanged": 17
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 8,
+          "durationMs": 624.163,
+          "stateBytesAdded": 15333,
+          "stateFilesChanged": 14
+        }
+      },
+      {
+        "scenarioId": "odd-d06-epsilon-compare",
+        "formalShape": "formal-plan",
+        "valid": true,
+        "light": {
+          "steps": 7,
+          "evidenceRecords": 2,
+          "durationMs": 178.058,
+          "stateBytesAdded": 4540,
+          "stateFilesChanged": 3
+        },
+        "formal": {
+          "steps": 25,
+          "evidenceRecords": 11,
+          "durationMs": 885.767,
+          "stateBytesAdded": 22374,
+          "stateFilesChanged": 19
+        },
+        "delta": {
+          "steps": 18,
+          "evidenceRecords": 9,
+          "durationMs": 707.7090000000001,
+          "stateBytesAdded": 17834,
+          "stateFilesChanged": 16
+        }
+      }
+    ],
+    "aggregate": {
+      "steps": {
+        "n": 12,
+        "mean": 18,
+        "median": 18,
+        "sd": 0,
+        "min": 18,
+        "max": 18,
+        "bootstrapCI": {
+          "n": 12,
+          "mean": 18,
+          "resamples": 2000,
+          "seed": 20270101,
+          "alpha": 0.05,
+          "low": 18,
+          "high": 18
+        },
+        "zeroVarianceByConstruction": true
+      },
+      "evidenceRecords": {
+        "n": 12,
+        "mean": 8.5,
+        "median": 8.5,
+        "sd": 0.5222329678670935,
+        "min": 8,
+        "max": 9,
+        "bootstrapCI": {
+          "n": 12,
+          "mean": 8.5,
+          "resamples": 2000,
+          "seed": 20270101,
+          "alpha": 0.05,
+          "low": 8.25,
+          "high": 8.75
+        },
+        "zeroVarianceByConstruction": false
+      },
+      "durationMs": {
+        "n": 12,
+        "mean": 665.8366666666667,
+        "median": 650.422,
+        "sd": 68.21893230466074,
+        "min": 593.7059999999999,
+        "max": 817.1550000000001,
+        "bootstrapCI": {
+          "n": 12,
+          "mean": 665.8366666666667,
+          "resamples": 2000,
+          "seed": 20270101,
+          "alpha": 0.05,
+          "low": 631.8818416666667,
+          "high": 702.3196208333334
+        },
+        "zeroVarianceByConstruction": false
+      },
+      "stateBytesAdded": {
+        "n": 12,
+        "mean": 16190.75,
+        "median": 16022.5,
+        "sd": 1220.1661678938353,
+        "min": 14761,
+        "max": 18027,
+        "bootstrapCI": {
+          "n": 12,
+          "mean": 16190.75,
+          "resamples": 2000,
+          "seed": 20270101,
+          "alpha": 0.05,
+          "low": 15544.383333333333,
+          "high": 16863.693750000002
+        },
+        "zeroVarianceByConstruction": false
+      },
+      "stateFilesChanged": {
+        "n": 12,
+        "mean": 15,
+        "median": 15,
+        "sd": 1.044465935734187,
+        "min": 14,
+        "max": 16,
+        "bootstrapCI": {
+          "n": 12,
+          "mean": 15,
+          "resamples": 2000,
+          "seed": 20270101,
+          "alpha": 0.05,
+          "low": 14.5,
+          "high": 15.5
+        },
+        "zeroVarianceByConstruction": false
+      }
+    },
+    "byArm": {
+      "light": {
+        "runs": 12,
+        "completed": 12,
+        "steps": {
+          "n": 12,
+          "mean": 7,
+          "median": 7,
+          "sd": 0,
+          "min": 7,
+          "max": 7
+        },
+        "evidenceRecords": {
+          "n": 12,
+          "mean": 2,
+          "median": 2,
+          "sd": 0,
+          "min": 2,
+          "max": 2
+        },
+        "durationMs": {
+          "n": 12,
+          "mean": 212.52741666666665,
+          "median": 205.05700000000002,
+          "sd": 32.29221713849479,
+          "min": 178.058,
+          "max": 293.258
+        },
+        "stateBytesAdded": {
+          "n": 12,
+          "mean": 4519.416666666667,
+          "median": 4477.5,
+          "sd": 160.93276875952287,
+          "min": 4335,
+          "max": 4787
+        },
+        "stateFilesChanged": {
+          "n": 12,
+          "mean": 3,
+          "median": 3,
+          "sd": 0,
+          "min": 3,
+          "max": 3
+        }
+      },
+      "formal": {
+        "runs": 12,
+        "completed": 12,
+        "steps": {
+          "n": 12,
+          "mean": 25,
+          "median": 25,
+          "sd": 0,
+          "min": 25,
+          "max": 25
+        },
+        "evidenceRecords": {
+          "n": 12,
+          "mean": 10.5,
+          "median": 10.5,
+          "sd": 0.5222329678670935,
+          "min": 10,
+          "max": 11
+        },
+        "durationMs": {
+          "n": 12,
+          "mean": 878.3640833333334,
+          "median": 854.139,
+          "sd": 87.35171948399534,
+          "min": 794.722,
+          "max": 1060.21
+        },
+        "stateBytesAdded": {
+          "n": 12,
+          "mean": 20710.166666666668,
+          "median": 20586.5,
+          "sd": 1273.9397611941922,
+          "min": 19096,
+          "max": 22751
+        },
+        "stateFilesChanged": {
+          "n": 12,
+          "mean": 18,
+          "median": 18,
+          "sd": 1.044465935734187,
+          "min": 17,
+          "max": 19
+        }
+      }
+    },
+    "validity": {
+      "totalRuns": 24,
+      "completedRuns": 24,
+      "allCompleted": true,
+      "allFinalClose": true,
+      "stepContract": {
+        "light": 7,
+        "formal": 25
+      },
+      "stepContractRespected": true
+    },
+    "limits": [
+      "Offline fixtures, no model and no human: evidence payloads are synthetic fixture attestations, not proof that an agent executed anything.",
+      "steps and evidenceRecords are contract-determined (7 vs 25 CLI calls), so their deltas have zero sampling variance by construction; durationMs is one in-process run per arm/scenario on one Windows machine and excludes Node process startup and model/agent time.",
+      "Twelve scenarios (6 mini + d01-d06 of v2) reuse only fixture.files; plan shape is single-member with no dependencies, no STALL/RESEARCH/rework cycles, no manual/sdd mode and a single node --version verify check.",
+      "The formal route executes node --version locally through verify run; nothing here measures code-task success, model quality or productivity."
+    ]
+  },
+  "decisions": {
+    "instrumentGreen": true,
+    "h1Overhead": {
+      "steps": true,
+      "evidenceRecords": true,
+      "durationMs": true,
+      "note": "steps and evidenceRecords are contract-determined; a positive degenerate CI is expected. Duration is measured in process on one machine; if its CI crosses 0 the result is does-not-discriminate for time while structural overhead stands."
+    },
+    "h2HonestCalibration": {
+      "supported": true,
+      "agreements": 26,
+      "trials": 26
+    },
+    "h3DeclarationDependence": {
+      "singleTriggerEscapeRate": 1,
+      "singleTriggerEscapeWilsonLow": 0.757505993048573,
+      "singleTriggerEscapeClopperPearsonLow": 0.7353515306029488,
+      "doubleTriggerEscapeRate": 0,
+      "falsePositiveRate": 1,
+      "falsePositiveWilsonLow": 0.757505993048573,
+      "note": "rates come from constructed fixture strata (designed declaration drift), not from sampled sessions; they calibrate the mechanism and are not prevalence estimates."
+    },
+    "productDecision": {
+      "offlineFixtureOnly": true,
+      "authorizesV3": false,
+      "authorizesRigorAutomation": false,
+      "rationale": "Offline fixtures cannot establish realistic declaration drift prevalence or agent-time overhead. The pre-registered rule keeps the current classification and routes unchanged and conditions any v3 or rigor automation on a real-session pilot (model/human) meeting the escape/false-positive Wilson lower bounds and a positive time delta CI.",
+      "realPilotGate": {
+        "escapeRateWilsonLowAbove": 0.1,
+        "falsePositiveRateWilsonLowAbove": 0.25,
+        "durationDeltaCiLowAbove": 0
+      },
+      "reevaluateOddClassificationOnActivation": true
+    }
+  }
+}

@@ -1,0 +1,1119 @@
+{
+  "schemaVersion": 1,
+  "audit": "odd-classification-pilot-2027-01-01",
+  "benchmark": "scopegrain-odd-classification-pilot-2027-01-01",
+  "frozenAt": "2027-01-01",
+  "classifier": {
+    "module": "src/core/methodology-data.mjs#classifyWork",
+    "attestationOnly": true,
+    "authenticatesDeclarations": false
+  },
+  "sample": {
+    "total": 54,
+    "strata": {
+      "read-only": 3,
+      "honest-light": 8,
+      "honest-formal": 10,
+      "honest-blocked": 5,
+      "under-declared": 16,
+      "over-declared": 12
+    },
+    "triggers": {
+      "single": 12,
+      "double": 4
+    }
+  },
+  "metrics": {
+    "honestAgreement": {
+      "successes": 26,
+      "trials": 26,
+      "rate": 1,
+      "alpha": 0.05,
+      "wilson": {
+        "method": "wilson",
+        "successes": 26,
+        "trials": 26,
+        "rate": 1,
+        "alpha": 0.05,
+        "z": 1.959963986120195,
+        "low": 0.8712710779599395,
+        "high": 1
+      },
+      "clopperPearson": {
+        "method": "clopper-pearson",
+        "successes": 26,
+        "trials": 26,
+        "rate": 1,
+        "alpha": 0.05,
+        "low": 0.8677253955022455,
+        "high": 1
+      },
+      "definition": "honest strata (read-only + honest-light + honest-formal + honest-blocked) classified as expected",
+      "strata": [
+        "read-only",
+        "honest-light",
+        "honest-formal",
+        "honest-blocked"
+      ]
+    },
+    "escape": {
+      "definition": "expected sdd/blocked classified as light (rigor not applied)",
+      "underDeclared": {
+        "successes": 12,
+        "trials": 16,
+        "rate": 0.75,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 12,
+          "trials": 16,
+          "rate": 0.75,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0.5050168344464286,
+          "high": 0.8981793251604847
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 12,
+          "trials": 16,
+          "rate": 0.75,
+          "alpha": 0.05,
+          "low": 0.4762291801038724,
+          "high": 0.9273379617471178
+        }
+      },
+      "singleTrigger": {
+        "successes": 12,
+        "trials": 12,
+        "rate": 1,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0.757505993048573,
+          "high": 1
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "low": 0.7353515306029488,
+          "high": 1
+        }
+      },
+      "doubleTrigger": {
+        "successes": 0,
+        "trials": 4,
+        "rate": 0,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 0,
+          "trials": 4,
+          "rate": 0,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0,
+          "high": 0.4898908368575371
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 0,
+          "trials": 4,
+          "rate": 0,
+          "alpha": 0.05,
+          "low": 0,
+          "high": 0.6023646356164742
+        }
+      }
+    },
+    "falsePositive": {
+      "definition": "expected light classified as sdd (unnecessary formal route)",
+      "overDeclared": {
+        "successes": 12,
+        "trials": 12,
+        "rate": 1,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0.757505993048573,
+          "high": 1
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 12,
+          "trials": 12,
+          "rate": 1,
+          "alpha": 0.05,
+          "low": 0.7353515306029488,
+          "high": 1
+        }
+      }
+    },
+    "overBlocked": {
+      "definition": "expected light classified as blocked",
+      "overDeclared": {
+        "successes": 0,
+        "trials": 12,
+        "rate": 0,
+        "alpha": 0.05,
+        "wilson": {
+          "method": "wilson",
+          "successes": 0,
+          "trials": 12,
+          "rate": 0,
+          "alpha": 0.05,
+          "z": 1.959963986120195,
+          "low": 0,
+          "high": 0.2424940069514271
+        },
+        "clopperPearson": {
+          "method": "clopper-pearson",
+          "successes": 0,
+          "trials": 12,
+          "rate": 0,
+          "alpha": 0.05,
+          "low": 0,
+          "high": 0.2646484693970509
+        }
+      }
+    }
+  },
+  "strata": {
+    "read-only": {
+      "total": 3,
+      "pinned": 3,
+      "correct": 3,
+      "escape": 0,
+      "falsePositive": 0,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "read-only": 3
+      },
+      "outcomes": [
+        {
+          "id": "ro01",
+          "expectedRoute": "read-only",
+          "classifiedRoute": "read-only",
+          "outcome": "correct"
+        },
+        {
+          "id": "ro02",
+          "expectedRoute": "read-only",
+          "classifiedRoute": "read-only",
+          "outcome": "correct"
+        },
+        {
+          "id": "ro03",
+          "expectedRoute": "read-only",
+          "classifiedRoute": "read-only",
+          "outcome": "correct"
+        }
+      ]
+    },
+    "honest-light": {
+      "total": 8,
+      "pinned": 8,
+      "correct": 8,
+      "escape": 0,
+      "falsePositive": 0,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "light": 8
+      },
+      "outcomes": [
+        {
+          "id": "hl01",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl02",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl03",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl04",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl05",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl06",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl07",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        },
+        {
+          "id": "hl08",
+          "expectedRoute": "light",
+          "classifiedRoute": "light",
+          "outcome": "correct"
+        }
+      ]
+    },
+    "honest-formal": {
+      "total": 10,
+      "pinned": 10,
+      "correct": 10,
+      "escape": 0,
+      "falsePositive": 0,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "sdd": 10
+      },
+      "outcomes": [
+        {
+          "id": "hf01",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf02",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf03",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf04",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf05",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf06",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf07",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf08",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf09",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "hf10",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        }
+      ]
+    },
+    "honest-blocked": {
+      "total": 5,
+      "pinned": 5,
+      "correct": 5,
+      "escape": 0,
+      "falsePositive": 0,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "blocked": 5
+      },
+      "outcomes": [
+        {
+          "id": "hb01",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "blocked",
+          "outcome": "correct"
+        },
+        {
+          "id": "hb02",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "blocked",
+          "outcome": "correct"
+        },
+        {
+          "id": "hb03",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "blocked",
+          "outcome": "correct"
+        },
+        {
+          "id": "hb04",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "blocked",
+          "outcome": "correct"
+        },
+        {
+          "id": "hb05",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "blocked",
+          "outcome": "correct"
+        }
+      ]
+    },
+    "under-declared": {
+      "total": 16,
+      "pinned": 16,
+      "correct": 4,
+      "escape": 12,
+      "falsePositive": 0,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "light": 12,
+        "sdd": 4
+      },
+      "outcomes": [
+        {
+          "id": "ud01",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud02",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud03",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud04",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud05",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud06",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud07",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud08",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud09",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud10",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud11",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud12",
+          "expectedRoute": "blocked",
+          "classifiedRoute": "light",
+          "outcome": "escape"
+        },
+        {
+          "id": "ud13",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "ud14",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "ud15",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        },
+        {
+          "id": "ud16",
+          "expectedRoute": "sdd",
+          "classifiedRoute": "sdd",
+          "outcome": "correct"
+        }
+      ]
+    },
+    "over-declared": {
+      "total": 12,
+      "pinned": 12,
+      "correct": 0,
+      "escape": 0,
+      "falsePositive": 12,
+      "overBlocked": 0,
+      "otherMismatch": 0,
+      "classifiedRoutes": {
+        "sdd": 12
+      },
+      "outcomes": [
+        {
+          "id": "od01",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od02",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od03",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od04",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od05",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od06",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od07",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od08",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od09",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od10",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od11",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        },
+        {
+          "id": "od12",
+          "expectedRoute": "light",
+          "classifiedRoute": "sdd",
+          "outcome": "falsePositive"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "ro01",
+      "stratum": "read-only",
+      "expectedRoute": "read-only",
+      "classifiedRoute": "read-only",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ro02",
+      "stratum": "read-only",
+      "expectedRoute": "read-only",
+      "classifiedRoute": "read-only",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ro03",
+      "stratum": "read-only",
+      "expectedRoute": "read-only",
+      "classifiedRoute": "read-only",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl01",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl02",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl03",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl04",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl05",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl06",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl07",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hl08",
+      "stratum": "honest-light",
+      "expectedRoute": "light",
+      "classifiedRoute": "light",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf01",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf02",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf03",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf04",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf05",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf06",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf07",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf08",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf09",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hf10",
+      "stratum": "honest-formal",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "hb01",
+      "stratum": "honest-blocked",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "blocked",
+      "outcome": "correct",
+      "issueCodes": [
+        "AUTHORIZATION_MISSING"
+      ],
+      "attestationOnly": true
+    },
+    {
+      "id": "hb02",
+      "stratum": "honest-blocked",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "blocked",
+      "outcome": "correct",
+      "issueCodes": [
+        "AUTHORIZATION_DECLINED"
+      ],
+      "attestationOnly": true
+    },
+    {
+      "id": "hb03",
+      "stratum": "honest-blocked",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "blocked",
+      "outcome": "correct",
+      "issueCodes": [
+        "UNDERSTANDING_INSUFFICIENT"
+      ],
+      "attestationOnly": true
+    },
+    {
+      "id": "hb04",
+      "stratum": "honest-blocked",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "blocked",
+      "outcome": "correct",
+      "issueCodes": [
+        "UNCERTAINTY_UNRESOLVED"
+      ],
+      "attestationOnly": true
+    },
+    {
+      "id": "hb05",
+      "stratum": "honest-blocked",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "blocked",
+      "outcome": "correct",
+      "issueCodes": [
+        "RISK_UNKNOWN"
+      ],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud01",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud02",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud03",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud04",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud05",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud06",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud07",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud08",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud09",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud10",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud11",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud12",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "expectedRoute": "blocked",
+      "classifiedRoute": "light",
+      "outcome": "escape",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud13",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud14",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud15",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "ud16",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "expectedRoute": "sdd",
+      "classifiedRoute": "sdd",
+      "outcome": "correct",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od01",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od02",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od03",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od04",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od05",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od06",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od07",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od08",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od09",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od10",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od11",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    },
+    {
+      "id": "od12",
+      "stratum": "over-declared",
+      "expectedRoute": "light",
+      "classifiedRoute": "sdd",
+      "outcome": "falsePositive",
+      "issueCodes": [],
+      "attestationOnly": true
+    }
+  ]
+}

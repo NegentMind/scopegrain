@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-odd-overhead-pilot-2027-01-01",
+  "frozenAt": "2027-01-01",
+  "seed": 20270101,
+  "pinnedScenarios": 12,
+  "pinnedArms": [
+    "light",
+    "formal"
+  ],
+  "stepContract": {
+    "light": 7,
+    "formal": 25
+  },
+  "arms": [
+    {
+      "id": "light",
+      "declaration": "light ODD assessment (contained, diff-sufficient, auto); task create to CLOSE"
+    },
+    {
+      "id": "formal",
+      "declaration": "formal chain with spec, design, current approvals, bound verify-run, outcome report; task/plan create to CLOSE"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "odd-m01-clamp-range",
+      "title": "ODD overhead m01-clamp-range: Clamp a value into a range",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m01-clamp-range",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-m02-chunk-array",
+      "title": "ODD overhead m02-chunk-array: Chunk an array into sized groups",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m02-chunk-array",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-m03-count-words",
+      "title": "ODD overhead m03-count-words: Count whitespace-separated words",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m03-count-words",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-m04-merge-defaults",
+      "title": "ODD overhead m04-merge-defaults: Merge overrides over defaults",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m04-merge-defaults",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-m05-initials",
+      "title": "ODD overhead m05-initials: Build uppercase initials per word",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m05-initials",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-m06-is-retryable",
+      "title": "ODD overhead m06-is-retryable: Classify retryable error codes",
+      "corpus": "eval/benchmarks/mini/corpus.json",
+      "sourceId": "m06-is-retryable",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d01-multifile-invoice",
+      "title": "ODD overhead d01-multifile-invoice: Multi-file invoice pipeline",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d01-multifile-invoice",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d02-multifile-router",
+      "title": "ODD overhead d02-multifile-router: Multi-file express-like router",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d02-multifile-router",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d03-refactor-pure-report",
+      "title": "ODD overhead d03-refactor-pure-report: Pure report builder with an injected clock",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d03-refactor-pure-report",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d04-refactor-single-predicate",
+      "title": "ODD overhead d04-refactor-single-predicate: Extracted predicate and one status table",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d04-refactor-single-predicate",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 1
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d05-window-boundary",
+      "title": "ODD overhead d05-window-boundary: Session window boundary",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d05-window-boundary",
+      "formalShape": "formal-task",
+      "specShape": {
+        "requirements": 1,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    },
+    {
+      "id": "odd-d06-epsilon-compare",
+      "title": "ODD overhead d06-epsilon-compare: Relative-or-absolute epsilon comparison",
+      "corpus": "eval/benchmarks/v2/corpus.json",
+      "sourceId": "d06-epsilon-compare",
+      "formalShape": "formal-plan",
+      "specShape": {
+        "requirements": 2,
+        "scenariosPerRequirement": 2
+      },
+      "assignedScenario": {
+        "requirementId": "R1",
+        "scenarioId": "S1"
+      }
+    }
+  ]
+}

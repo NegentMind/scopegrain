@@ -63,6 +63,16 @@ El agente debe investigar y presentar las decisiones reales; no inventar
 autorizacion ni reducir un riesgo para conseguir un resultado permitido.
 La solicitud con secretos debe redactarse con aprobacion antes de guardarse.
 
+El piloto offline de ODD (tarea 3f88fc6d, G16) audita esta clasificacion y
+mide el overhead de la ruta formal frente a la ligera: 26/26 de acuerdo con
+declaraciones honestas, escape 12/12 con un unico disparador infravalorado,
+0/4 con doble disparador y 12/12 falsos positivos al sobre-declarar; la ruta
+formal cuesta +18 pasos CLI, +8,5 registros de evidencia y +665,84 ms de
+harness en proceso por escenario (IC bootstrap 631,88-702,32). El resultado
+offline no autoriza v3 ni automatizaciones de rigor y mantiene la
+clasificacion actual; detalle, diseno pre-registrado y limites en
+[odd-pilot-2027-01-01.md](odd-pilot-2027-01-01.md).
+
 ## Cadena formal
 
 1. Crear una especificacion estructurada con solicitud, resultado,

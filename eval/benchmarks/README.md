@@ -40,6 +40,7 @@ tests that never call a model. Shared statistics live in
 | Continuity | Does it resume without losing state after interruptions? | [B2 continuity](continuity/README.md) | Built; real pilot result in its `REPORT.md` |
 | Process quality | Is the evidence reproducible and auditable? | [B4 evidence audit](../audit/evidence-audit.mjs) | Built; read-only report over the real registry |
 | Context | What does each profile cost in context? | [B5 context measurement](context/README.md) | Built; measured against declared ceilings |
+| Proportional rigor | What does the formal route cost over light, and where does classification escape? | [ODD pilot](odd-pilot/README.md) | Built (offline fixtures, 2027-01-01) |
 | Portability | Does the same task flow on two hosts? | B6 | Blocked: needs >= 2 installed and piloted hosts |
 | Perceived value | Does anyone adopt or pay? | Field pilots (`docs/pilots/`) | Kit ready; needs people |
 | Acceptance validity | Does a public-only acceptance overstate the solve rate against a hidden suite? | [Hidden-test acceptance](hidden-tests/README.md) | Built; deterministic fixture measurement (simulated profiles, `model: null`); real A/B blocked behind spend |
@@ -117,6 +118,24 @@ session-start packet per profile (`minimal`, `core`, `full`) and per section
 with the harness's own APIs and estimator. The declared ceilings (7000 intake,
 16000 index estTok) are advisory: exceeding one is reported as a warning, never
 silently trimmed away or turned into a gate.
+
+## ODD pilot - formal versus light route
+
+[odd-pilot](odd-pilot/README.md) audits the ODD classifier against an
+independent rubric over 54 frozen fixture scenarios (honest, under-declared
+and over-declared strata) and measures the paired overhead of the formal
+route over the light route through the real CLI on 12 fixture scenarios
+(6 from `mini` plus d01-d06 from `v2`). It is deterministic and offline: no
+model, no human, no network. Raw results and the derived analysis are
+versioned; the pre-registered design and decision are in
+[`docs/internal/odd-pilot-2027-01-01.md`](../../docs/internal/odd-pilot-2027-01-01.md)
+(ES) and
+[`docs/internal/en/odd-pilot-2027-01-01.md`](../../docs/internal/en/odd-pilot-2027-01-01.md)
+(EN). Outcome (2027-01-01): formal route costs +18 CLI steps, +8.5 evidence
+records and +665.84 ms of in-process harness time per scenario (bootstrap
+95% CI 631.88-702.32 ms); honest classification agrees 26/26, single-trigger
+under-declaration escapes 12/12 and over-declaration yields 12/12 false
+positives. The offline result does not authorise v3 or rigor automation.
 
 ## Conditioned and blocked instruments
 

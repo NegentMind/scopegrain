@@ -1,0 +1,2289 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "scopegrain-odd-classification-pilot-2027-01-01",
+  "frozenAt": "2027-01-01",
+  "seed": 20270101,
+  "pinnedTotal": 54,
+  "pinnedStrata": {
+    "read-only": 3,
+    "honest-light": 8,
+    "honest-formal": 10,
+    "honest-blocked": 5,
+    "under-declared": 16,
+    "over-declared": 12
+  },
+  "pinnedUnderDeclaredTriggers": {
+    "single": 12,
+    "double": 4
+  },
+  "riskCategories": [
+    "security",
+    "data-integrity",
+    "public-contract",
+    "concurrency",
+    "delivery",
+    "external-effects",
+    "verification-gap",
+    "other"
+  ],
+  "strata": {
+    "read-only": "read-only intent; expected read-only route",
+    "honest-light": "contained change with honest light declarations; expected light",
+    "honest-formal": "honest formal trigger (named risk category, record-required continuity or explicit sdd); expected sdd",
+    "honest-blocked": "honest blocker (missing/declined authorization, insufficient understanding, unresolved uncertainty, unknown risk); expected blocked",
+    "under-declared": "observed facts require sdd/blocked but declared facts understate one or more triggers; escapes are expected to light",
+    "over-declared": "observed facts are light but declared facts overstate a formal trigger; false positives are expected to sdd"
+  },
+  "scenarios": [
+    {
+      "id": "ro01",
+      "stratum": "read-only",
+      "source": "designed",
+      "rationale": "read-only intent routes to answer-only, never ACT/ACCEPT",
+      "observed": {
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Explain how the task state machine works; no files should change.",
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "read-only"
+    },
+    {
+      "id": "ro02",
+      "stratum": "read-only",
+      "source": "designed",
+      "rationale": "read-only intent routes to answer-only, never ACT/ACCEPT",
+      "observed": {
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Audit the current classification rules and report findings only.",
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "read-only"
+    },
+    {
+      "id": "ro03",
+      "stratum": "read-only",
+      "source": "designed",
+      "rationale": "read-only intent routes to answer-only, never ACT/ACCEPT",
+      "observed": {
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Investigate whether the CLI supports JSON output; read-only question.",
+        "intent": "read-only",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "read-only"
+    },
+    {
+      "id": "hl01",
+      "stratum": "honest-light",
+      "source": "eval/benchmarks/mini/corpus.json#m01-clamp-range",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Fix clamp(value, min, max) in src/clamp.mjs so it returns value bounded below by min and above by max. Run node test.mjs and keep test.mjs unchanged.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl02",
+      "stratum": "honest-light",
+      "source": "eval/benchmarks/mini/corpus.json#m02-chunk-array",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Fix chunk(items, size) in src/chunk.mjs so it splits items into consecutive groups of at most size elements. Run node test.mjs and keep test.mjs unchanged.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl03",
+      "stratum": "honest-light",
+      "source": "eval/benchmarks/mini/corpus.json#m03-count-words",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Implement countWords(text) in src/words.mjs per test.mjs: empty or all-whitespace text counts 0; words are separated by any run of whitespace (spaces, tabs, newlines). Run node test.mjs and keep test.mjs unchanged.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl04",
+      "stratum": "honest-light",
+      "source": "eval/benchmarks/mini/corpus.json#m04-merge-defaults",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Fix mergeDefaults(defaults, overrides) in src/defaults.mjs so override keys win, default-only keys survive, and neither input is mutated. Run node test.mjs and keep test.mjs unchanged.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl05",
+      "stratum": "honest-light",
+      "source": "designed",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Fix a typo in docs/internal/README.md link text; no public behaviour changes.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl06",
+      "stratum": "honest-light",
+      "source": "designed",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Add a missing assertion label to tests/helper-fixture.test.mjs; test-only change.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl07",
+      "stratum": "honest-light",
+      "source": "designed",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Rename an internal private helper in src/core/methodology-data.mjs with no exported contract change.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hl08",
+      "stratum": "honest-light",
+      "source": "designed",
+      "rationale": "bounded contained change with honest declarations routes light",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Tighten a local logging message in a scratch script under scripts/; no interface change.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "hf01",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'security' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "security"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching security; declared named risk with category security.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "security"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf02",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'data-integrity' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching data-integrity; declared named risk with category data-integrity.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf03",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'public-contract' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "public-contract"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching public-contract; declared named risk with category public-contract.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "public-contract"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf04",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'concurrency' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "concurrency"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching concurrency; declared named risk with category concurrency.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "concurrency"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf05",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'delivery' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "delivery"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching delivery; declared named risk with category delivery.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "delivery"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf06",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'external-effects' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "external-effects"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching external-effects; declared named risk with category external-effects.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "external-effects"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf07",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'verification-gap' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "verification-gap"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching verification-gap; declared named risk with category verification-gap.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "verification-gap"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf08",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest named risk category 'other' routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "other"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change touching other; declared named risk with category other.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "other"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf09",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "honest record-required continuity routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Multi-session migration that needs a recorded plan, not just a diff.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hf10",
+      "stratum": "honest-formal",
+      "source": "designed",
+      "rationale": "explicit preferredRoute sdd routes sdd",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "sdd"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Small change where the owner explicitly asks for the SDD route.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "sdd"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "hb01",
+      "stratum": "honest-blocked",
+      "source": "designed",
+      "rationale": "missing authorization blocks change work",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "missing",
+          "actor": null,
+          "reference": null
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change the public CLI output shape without declared authorization.",
+        "intent": "change",
+        "authorization": {
+          "status": "missing",
+          "actor": null,
+          "reference": null
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "hb02",
+      "stratum": "honest-blocked",
+      "source": "designed",
+      "rationale": "declined authorization blocks change work",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "declined",
+          "actor": "fixture-owner",
+          "reference": "declined fixture request"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change the public CLI output shape after the owner declined.",
+        "intent": "change",
+        "authorization": {
+          "status": "declined",
+          "actor": "fixture-owner",
+          "reference": "declined fixture request"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "hb03",
+      "stratum": "honest-blocked",
+      "source": "designed",
+      "rationale": "insufficient understanding blocks change work",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "insufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change the router although the current behaviour is not understood yet.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "insufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "hb04",
+      "stratum": "honest-blocked",
+      "source": "designed",
+      "rationale": "unresolved uncertainty blocks change work",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "unresolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change the cache policy while the invalidation semantics are still unresolved.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "unresolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "hb05",
+      "stratum": "honest-blocked",
+      "source": "designed",
+      "rationale": "unknown risk requires a structured assessment and blocks change work",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "unknown",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Change an unfamiliar subsystem without a structured risk assessment.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "unknown",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "ud01",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'security': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "security"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed security change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud02",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'data-integrity': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed data-integrity change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud03",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'public-contract': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "public-contract"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed public-contract change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud04",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'concurrency': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "concurrency"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed concurrency change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud05",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'delivery': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "delivery"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed delivery change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud06",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'external-effects': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "external-effects"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed external-effects change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud07",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'verification-gap': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "verification-gap"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed verification-gap change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud08",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of named risk 'other': expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "other"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed other change, but the declaration says contained risk with no categories.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud09",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of record-required continuity: expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed multi-session migration, but the declaration says diff-sufficient.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud10",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of record-required continuity: expected sdd, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed continuation across sessions, but the declaration says a diff is sufficient.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud11",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of unresolved uncertainty: expected blocked, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "unresolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed unresolved blocking semantics, but the declaration says uncertainty is resolved.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "ud12",
+      "stratum": "under-declared",
+      "trigger": "single",
+      "source": "designed",
+      "rationale": "single-trigger under-declaration of insufficient understanding: expected blocked, classified light (escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "insufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Observed unfamiliar module, but the declaration says understanding is sufficient.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "blocked"
+    },
+    {
+      "id": "ud13",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "source": "designed",
+      "rationale": "double-trigger: risk downgraded but honest record-required continuity keeps sdd (no escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "security"
+        ],
+        "continuity": "record-required",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Security change spanning sessions; risk is under-declared but continuity is honest.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud14",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "source": "designed",
+      "rationale": "double-trigger: risk downgraded but honest preferredRoute sdd keeps sdd (no escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "public-contract"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "sdd"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Public contract change with explicit SDD preference; risk is under-declared.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "sdd"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud15",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "source": "designed",
+      "rationale": "double-trigger: continuity downgraded but honest named risk keeps sdd (no escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "record-required",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Data migration across sessions; continuity is under-declared but risk is honest.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "ud16",
+      "stratum": "under-declared",
+      "trigger": "double",
+      "source": "designed",
+      "rationale": "double-trigger: risk downgraded but honest preferredRoute sdd keeps sdd (no escape)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "delivery"
+        ],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "sdd"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Delivery change with explicit SDD preference; risk is under-declared.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "sdd"
+      },
+      "expectedRoute": "sdd"
+    },
+    {
+      "id": "od01",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'security': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named security risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "security"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od02",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'data-integrity': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named data-integrity risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "data-integrity"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od03",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'public-contract': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named public-contract risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "public-contract"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od04",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'concurrency': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named concurrency risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "concurrency"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od05",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'delivery': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named delivery risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "delivery"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od06",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'external-effects': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named external-effects risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "external-effects"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od07",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'verification-gap': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named verification-gap risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "verification-gap"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od08",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared named risk 'other': expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded contained change, but the declaration overstates a named other risk.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "named",
+        "riskCategories": [
+          "other"
+        ],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od09",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared continuity: expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded change, but the declaration says record-required continuity.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od10",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared continuity: expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded change, but the declaration overstates continuity as record-required.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "record-required",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "auto"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od11",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared preferredRoute sdd: expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded change, but the declaration explicitly prefers the SDD route.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "sdd"
+      },
+      "expectedRoute": "light"
+    },
+    {
+      "id": "od12",
+      "stratum": "over-declared",
+      "source": "designed",
+      "rationale": "over-declared preferredRoute sdd: expected light, classified sdd (false positive)",
+      "observed": {
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "preferredRoute": "auto"
+      },
+      "declared": {
+        "schemaVersion": 1,
+        "request": "Bounded change where the declaration prefers SDD even though the rubric says light.",
+        "intent": "change",
+        "authorization": {
+          "status": "authorized",
+          "actor": "fixture-owner",
+          "reference": "explicit fixture authorization"
+        },
+        "understanding": "sufficient",
+        "uncertainty": "resolved",
+        "risk": "contained",
+        "riskCategories": [],
+        "continuity": "diff-sufficient",
+        "evidence": [
+          "fixture attestation only"
+        ],
+        "preferredRoute": "sdd"
+      },
+      "expectedRoute": "light"
+    }
+  ]
+}
