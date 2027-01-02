@@ -52,6 +52,7 @@ movieron aquí sin eliminar contenido, actualizando los enlaces.
 - [Evaluación de MCP HTTP](mcp-http-eval.md) - transporte loopback opt-in.
 - [Evaluación de perfiles MCP en OpenCode Code Mode](opencode-profile-evaluation.md) - `full` vs `core`: tokens de sesión, llamadas y fricción (2026-12-31).
 - [A/B real de tokens y coste con modelo pago](real-token-ab-2026-12-31.md) - proyección curada y compresión de worklog: tokens reales, coste y límites (2026-12-31).
+- [Piloto ODD offline: ruta ligera frente a formal](odd-pilot-2027-01-01.md) - clasificación auditada (54 escenarios), overhead pareado (12 escenarios), escapes/falsos positivos con IC y decisión sin v3 (tarea 3f88fc6d, G16).
 - [Evaluación de anclaje externo](external-anchoring-eval.md) — hueco de borrado de checkpoints.
 - [Evaluación de distribución de skills](skills-distribution-eval.md) — publicación vía skills.sh.
 
