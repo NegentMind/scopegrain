@@ -2,6 +2,7 @@
 // Read-only health check: validates config, paths, generated file CONTENTS,
 // installed templates, discovery freshness and warnings. Executes nothing
 // and never asserts that a host or service is installed.
+import { isUtf8 } from 'node:buffer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,6 +48,7 @@ import { inspectOpencodeGate } from './host-gates.mjs';
 import { prepareActivation } from '../hosts/activation.mjs';
 import { loadNativeVariants } from '../hosts/native.mjs';
 import {
+  MANAGED_BEGIN, MANAGED_END,
   hasManagedSection, managedBody, managedEquals,
 } from './managed-section.mjs';
 import { loadUserConfig } from './user-config.mjs';
@@ -239,21 +241,29 @@ const REQUIRED_TEMPLATES = [
   'render-specification.mjs',
 ];
 
-function statusOf(abs) {
-  const st = lstatOrNull(abs);
+function statStatus(st) {
   if (!st) return 'missing';
   if (st.isSymbolicLink()) return 'symlink';
   if (st.isDirectory()) return 'directory';
   return 'file';
 }
 
+function statusOf(abs) {
+  return statStatus(lstatOrNull(abs));
+}
+
 // Exact byte equality; allowCRLF additionally accepts the CRLF form that
 // core.autocrlf produces for root-level files unreachable by the nested
 // configDir .gitattributes. latin1 keeps every byte — never trim or bare-CR.
-function bytesEqualOnDisk(abs, content, { allowCRLF = false } = {}) {
-  const st = lstatOrNull(abs);
+function bytesEqualOnDisk(abs, content, {
+  allowCRLF = false, stat = null,
+} = {}) {
+  const st = stat ?? lstatOrNull(abs);
   if (!st || !st.isFile() || st.isSymbolicLink()) return false;
   const incoming = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  // Byte equality requires identical length; skip the reopen when the stat
+  // already proves the sizes differ (CRLF forms may differ in length).
+  if (!allowCRLF && st.size !== incoming.length) return false;
   // Size precheck avoids reopening oversized files; the bounded read below
   // still enforces the document budget for the actual read.
   const limit = allowCRLF
@@ -287,7 +297,8 @@ function walkSourceFiles(root, rel = '') {
   return out;
 }
 
-function checkDomainPackages(installRoot) {
+function checkDomainPackages(installRoot,
+    readText = (abs) => fs.readFileSync(abs, 'utf8')) {
   const srcRoot = path.join(installRoot, 'src');
   if (!fs.existsSync(srcRoot)) {
     return { ok: true, detail: 'src tree not present; boundary check skipped',
@@ -297,7 +308,7 @@ function checkDomainPackages(installRoot) {
   const violations = [];
   const importRe = /(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g;
   for (const rel of files) {
-    const source = fs.readFileSync(path.join(srcRoot, rel), 'utf8');
+    const source = readText(path.join(srcRoot, rel));
     const pkg = DOMAIN_PACKAGES.find((p) => rel === p.shim);
     if (pkg) {
       const code = source.split('\n')
@@ -342,7 +353,8 @@ function checkDomainPackages(installRoot) {
 // recorded ADR under docs/adr/ so its experimental disposition is explicit
 // (never an undocumented orphan). Read-only and bounded to the install
 // tree; a missing src/experimental directory is simply "none".
-export function inspectExperimentalModules(installRoot) {
+export function inspectExperimentalModules(installRoot,
+    readText = (abs) => fs.readFileSync(abs, 'utf8')) {
   const expAbs = path.join(installRoot, 'src', 'experimental');
   const expStat = lstatOrNull(expAbs);
   if (!expStat || expStat.isSymbolicLink() || !expStat.isDirectory()) {
@@ -388,7 +400,7 @@ export function inspectExperimentalModules(installRoot) {
       }
       if (!entry.isFile() || !/\.(?:mjs|js)$/.test(entry.name)) continue;
       let text;
-      try { text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+      try { text = readText(abs); } catch { continue; }
       for (const m of text.matchAll(
         /(?:from\s+|import\s*\(\s*)['"]([^'"]+)['"]/g)) {
         const spec = m[1];
@@ -1018,7 +1030,8 @@ const TASK_DOC_SCAN_CAP = 500;
 // Derived task markdown docs are projections of the authoritative JSON. A
 // stale state/revision header misleads an operator reading the .md. Bounded,
 // sorted, read-only; returns stale ids without mutating anything.
-function inspectDerivedTaskDocs(ctx) {
+function inspectDerivedTaskDocs(ctx,
+    readLimited = (abs, limit) => readFileLimited(abs, limit)) {
   const out = { checked: 0, stale: [], truncated: false };
   let dirAbs;
   try {
@@ -1052,7 +1065,7 @@ function inspectDerivedTaskDocs(ctx) {
     try {
       const jst = lstatOrNull(jsonAbs);
       if (!jst || !jst.isFile() || jst.isSymbolicLink()) continue;
-      const jl = readFileLimited(jsonAbs, loadLimits().maxDocumentBytes);
+      const jl = readLimited(jsonAbs, loadLimits().maxDocumentBytes);
       if (jl.exceeded) continue;
       task = validateTaskShape(JSON.parse(decodeUtf8Strict(
         jl.content, 'MALFORMED_JSON', `${id}.json`)), `task ${id}`);
@@ -1061,7 +1074,7 @@ function inspectDerivedTaskDocs(ctx) {
     }
     let docText;
     try {
-      const dl = readFileLimited(path.join(dirAbs, name),
+      const dl = readLimited(path.join(dirAbs, name),
         loadLimits().maxDocumentBytes);
       if (dl.exceeded) {
         out.checked += 1;
@@ -1445,6 +1458,25 @@ export function runDoctor(ctx, opts = {}) {
   // summary.failures. `extra` merges structured fields into the check.
   let failureCount = 0;
   let doctorBaseline = new Map();
+  // Per-run shared read caches: the domain-boundary and experimental-module
+  // checks both scan every src module, and the task-doc / evidence / artifact
+  // checks re-read the same task JSON. One read per file within this doctor
+  // invocation (never across invocations, so a fresh doctor run re-reads).
+  const sourceTextCache = new Map();
+  const readSourceText = (abs) => {
+    if (sourceTextCache.has(abs)) return sourceTextCache.get(abs);
+    const text = fs.readFileSync(abs, 'utf8');
+    sourceTextCache.set(abs, text);
+    return text;
+  };
+  const limitedReadCache = new Map();
+  const readLimitedCached = (abs, limit = loadLimits().maxDocumentBytes) => {
+    const key = `${abs}\u0000${limit}`;
+    if (limitedReadCache.has(key)) return limitedReadCache.get(key);
+    const limited = readFileLimited(abs, limit);
+    limitedReadCache.set(key, limited);
+    return limited;
+  };
   const push = (name, ok, detail, extra = null) => {
     const check = { name, ok, detail, ...extra };
     if (!ok && check.fix === undefined) {
@@ -2011,23 +2043,40 @@ export function runDoctor(ctx, opts = {}) {
   }
   // One verifiedDirs set for the whole generated-files comparison (P-02b):
   // shared directory prefixes are lstat'ed once per operation while every
-  // leaf is still re-checked by resolveInside and the byte compare.
+  // leaf is still re-checked by resolveInside and the byte compare. The
+  // leaf stat produced by that check is handed back in generatedLeafStats
+  // so the comparison itself does not lstat the same leaf twice.
   const generatedVerifiedDirs = new Set();
+  const generatedLeafStats = new Map();
   for (const f of expected) {
     if (f.rel === configPath || f.rel === discoveryRel) continue;
     const abs = resolveInside(projectRoot, f.rel, 'path',
-      { verifiedDirs: generatedVerifiedDirs });
-    const s = statusOf(abs);
+      { verifiedDirs: generatedVerifiedDirs, leafStats: generatedLeafStats });
+    const st = generatedLeafStats.has(abs)
+      ? generatedLeafStats.get(abs) : lstatOrNull(abs);
+    generatedLeafStats.delete(abs);
+    const s = statStatus(st);
     if (s !== 'file') {
       push('generated', false, `${f.rel} -> ${s}`);
     } else {
       const isMd = f.rel === 'AGENTS.md' || f.rel === 'CLAUDE.md';
       let same;
       try {
-        const incomingText = decodeUtf8Strict(
-          Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content),
-          'MANAGED_MALFORMED', f.rel);
-        if (hasManagedSection(incomingText)) {
+        const incomingBuf = Buffer.isBuffer(f.content)
+          ? f.content : Buffer.from(f.content);
+        // Marker pre-check: bytes carrying neither managed marker cannot hold
+        // a managed section, so the document is not decoded just to learn
+        // that. The strict UTF-8 invariant is kept with a native validation
+        // pass (isUtf8 accepts exactly the roundtrippable sequences).
+        const carriesMarker = incomingBuf.includes(MANAGED_BEGIN)
+          || incomingBuf.includes(MANAGED_END);
+        const incomingText = carriesMarker
+          ? decodeUtf8Strict(incomingBuf, 'MANAGED_MALFORMED', f.rel)
+          : null;
+        if (incomingText === null && !isUtf8(incomingBuf)) {
+          throw new Error(`${f.rel} is not roundtrippable UTF-8`);
+        }
+        if (incomingText !== null && hasManagedSection(incomingText)) {
           // Files that opted into managed refresh are judged on the managed
           // body alone: every byte outside the markers is user content.
           const limited = readFileLimited(abs, loadLimits().maxDocumentBytes);
@@ -2036,9 +2085,11 @@ export function runDoctor(ctx, opts = {}) {
               .replace(/\r\n/g, '\n');
           same = diskText !== null && hasManagedSection(diskText)
             ? managedEquals(diskText, managedBody(incomingText))
-            : bytesEqualOnDisk(abs, f.content, { allowCRLF: isMd });
+            : bytesEqualOnDisk(abs, f.content,
+              { allowCRLF: isMd, stat: st });
         } else {
-          same = bytesEqualOnDisk(abs, f.content, { allowCRLF: isMd });
+          same = bytesEqualOnDisk(abs, f.content,
+            { allowCRLF: isMd, stat: st });
         }
       } catch {
         push('generated', false, `${f.rel} -> read failed during compare`);
@@ -2402,7 +2453,7 @@ export function runDoctor(ctx, opts = {}) {
   // Derived task markdown docs VS authoritative task JSON (task 85e6d370):
   // warning only when .md files exist and drifted; never rewrites docs.
   {
-    const docs = inspectDerivedTaskDocs(ctx);
+    const docs = inspectDerivedTaskDocs(ctx, readLimitedCached);
     if (docs.checked === 0) {
       push('task-docs', true, 'no derived task docs');
     } else if (docs.stale.length === 0) {
@@ -3041,8 +3092,12 @@ export function runDoctor(ctx, opts = {}) {
           for (const surface of surfaces) {
             const label = surface === null ? host : `${host}:${surface}`;
             try {
-              const plan = prepareActivation(
-                ctx, { host, surface: surface ?? undefined, installRoot });
+              // Reuse the workspace catalog already loaded by the
+              // workspace-catalog check instead of re-parsing the manifest.
+              const plan = prepareActivation(ctx, {
+                host, surface: surface ?? undefined, installRoot,
+                ...(workspace ? { catalog: workspace } : {}),
+              });
               for (const f of plan.files) expectedHostRels.add(f.rel);
               supportTiers[label] = plan.supportTier;
               for (const id of plan.readOnlyOmitted ?? []) {
@@ -3322,7 +3377,7 @@ export function runDoctor(ctx, opts = {}) {
   }
 
   {
-    const domain = checkDomainPackages(installRoot);
+    const domain = checkDomainPackages(installRoot, readSourceText);
     push('domain-packages', domain.ok, domain.detail,
       domain.ok ? {} : { violations: domain.violations });
   }
@@ -3440,7 +3495,7 @@ export function runDoctor(ctx, opts = {}) {
   // Experimental module discipline (ADR 0009): documented, unwired modules
   // only; never fails when the install tree carries no experimental code.
   {
-    const exp = inspectExperimentalModules(installRoot);
+    const exp = inspectExperimentalModules(installRoot, readSourceText);
     push('experimental-modules', exp.ok, exp.detail, {
       modules: exp.modules,
       missingAdr: exp.missingAdr,
@@ -3583,7 +3638,7 @@ export function runDoctor(ctx, opts = {}) {
       const label = `tasks/${entry.name}`;
       let task;
       try {
-        const lim = readFileLimited(path.join(dirAbs, entry.name),
+        const lim = readLimitedCached(path.join(dirAbs, entry.name),
           loadLimits().maxDocumentBytes);
         if (lim.exceeded) throw new Error('DOCUMENT_TOO_LARGE');
         task = validateTaskShape(JSON.parse(decodeUtf8Strict(
@@ -3722,7 +3777,7 @@ export function runDoctor(ctx, opts = {}) {
         bad.push('context.md: not a regular file');
       } else {
         try {
-          const lim = readFileLimited(contextAbs, limits.maxDocumentBytes);
+          const lim = readLimitedCached(contextAbs, limits.maxDocumentBytes);
           if (lim.exceeded) {
             bad.push('context.md: DOCUMENT_TOO_LARGE');
           } else {
@@ -3761,7 +3816,7 @@ export function runDoctor(ctx, opts = {}) {
           continue;
         }
         try {
-          const lim = readFileLimited(fAbs, limits.maxDocumentBytes);
+          const lim = readLimitedCached(fAbs, limits.maxDocumentBytes);
           if (lim.exceeded) {
             bad.push(`${label}/${e.name}: DOCUMENT_TOO_LARGE`);
             continue;

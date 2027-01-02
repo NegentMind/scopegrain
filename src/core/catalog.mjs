@@ -185,8 +185,11 @@ function docSignature(st, maxBytes) {
   return `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${maxBytes}`;
 }
 
-function limitedDoc(abs, label, { memo = true } = {}) {
-  const st = lstatOrNull(abs);
+function limitedDoc(abs, label, { memo = true, stat = undefined } = {}) {
+  // `stat` is the leaf stat a caller's own resolveInside already produced
+  // for this same path in the same synchronous operation (undefined = the
+  // caller supplied none, so lstat here exactly as before).
+  const st = stat === undefined ? lstatOrNull(abs) : stat;
   if (!st) throw err('CATALOG_MISSING_FILE', `${label} missing: ${abs}`);
   if (st.isSymbolicLink() || !st.isFile()) {
     throw err('CATALOG_INVALID_FILE', `${label} is a link or non-file`);
@@ -219,7 +222,8 @@ function limitedDoc(abs, label, { memo = true } = {}) {
 // is built under containmentRoot and resolveInside walks every ancestor
 // against the real filesystem. A lexical isInside(root) alone cannot see a
 // junction swapped in after the catalog was loaded.
-function safeResourceAbs(root, rel, containmentRoot, verifiedDirs = null) {
+function safeResourceAbs(root, rel, containmentRoot, verifiedDirs = null,
+    leafStats = null) {
   const canonical = toCanonicalRelative(rel, `catalog resource ${rel}`);
   const base = path.resolve(root);
   const limit = path.resolve(containmentRoot ?? root);
@@ -231,7 +235,8 @@ function safeResourceAbs(root, rel, containmentRoot, verifiedDirs = null) {
   const relative = path.relative(limit, candidate)
     .split(path.sep).join('/');
   return resolveInside(limit, relative, `catalog resource ${rel}`,
-    verifiedDirs === null ? null : { verifiedDirs });
+    verifiedDirs === null && leafStats === null
+      ? null : { verifiedDirs, leafStats });
 }
 
 // verifiedDirs is an optional per-operation directory cache (P-02b, see
@@ -241,9 +246,13 @@ function safeResourceAbs(root, rel, containmentRoot, verifiedDirs = null) {
 // re-checked on every read. The set is discarded when the operation ends.
 function readEntryContent(root, rel, containmentRoot = root,
   { memo = true, verifiedDirs = null } = {}) {
-  return limitedDoc(
-    safeResourceAbs(root, rel, containmentRoot, verifiedDirs),
-    'catalog resource', { memo });
+  // The leaf stat resolveInside produces is reused for the document read
+  // instead of lstat'ing the same file a second time immediately after.
+  const leafStats = new Map();
+  const abs = safeResourceAbs(root, rel, containmentRoot, verifiedDirs,
+    leafStats);
+  const stat = leafStats.has(abs) ? leafStats.get(abs) : undefined;
+  return limitedDoc(abs, 'catalog resource', { memo, stat });
 }
 
 // Shared authored profile shape validation (exact keys, string lists,

@@ -43,12 +43,21 @@ function seed(ctx, count = 6) {
   return made;
 }
 
-test('CLI task list keeps full records by default and compacts only with --summary', async () => {
+test('CLI task list defaults to summary on non-TTY and keeps full records on TTY or --fields tasks', async () => {
   const { dir, ctx } = bootstrappedCtx();
   try {
     seed(ctx);
-    // Default (non-TTY included) stays backward compatible: full records.
-    const full = fakeIO();
+    // Declared surface contract: non-TTY defaults to bounded summary rows.
+    const compact = fakeIO();
+    assert.equal(await run(['task', 'list', '--project', dir], compact), 0);
+    const compactOut = lastJson(compact);
+    assert.equal(compactOut.summary, true);
+    assert.equal(compactOut.tasks.length, 6);
+    for (const row of compactOut.tasks) {
+      assert.deepEqual(Object.keys(row).sort(), SUMMARY_KEYS);
+    }
+    // A TTY without --summary keeps full records for interactive inspection.
+    const full = fakeIO({ tty: true });
     assert.equal(await run(['task', 'list', '--project', dir], full), 0);
     const fullOut = lastJson(full);
     assert.equal(fullOut.summary, undefined);
@@ -56,7 +65,14 @@ test('CLI task list keeps full records by default and compacts only with --summa
     assert.ok(fullOut.tasks[0].notes !== undefined);
     assert.equal(typeof fullOut.tasks[0].revision, 'number');
     assert.ok(Array.isArray(fullOut.tasks[0].scope));
-    // --summary opts into compact rows on non-TTY and TTY alike.
+    // Asking for the tasks field explicitly keeps full records on non-TTY.
+    const fieldsFull = fakeIO();
+    assert.equal(await run(
+      ['task', 'list', '--project', dir, '--fields', 'tasks'], fieldsFull), 0);
+    const fieldsOut = lastJson(fieldsFull);
+    assert.equal(fieldsOut.summary, undefined);
+    assert.equal(typeof fieldsOut.tasks[0].contract, 'string');
+    // --summary forces compact rows on non-TTY and TTY alike.
     for (const io of [fakeIO(), fakeIO({ tty: true })]) {
       assert.equal(await run(
         ['task', 'list', '--project', dir, '--summary'], io), 0);
@@ -131,9 +147,10 @@ test('CLI task list payload stays compact for large archives', async () => {
         scope: ['src/x'],
       });
     }
+    // Default non-TTY listing (summary rows) is the bounded default; a TTY
+    // without --summary keeps full records for comparison.
     const compact = fakeIO();
-    assert.equal(await run(
-      ['task', 'list', '--project', dir, '--summary'], compact), 0);
+    assert.equal(await run(['task', 'list', '--project', dir], compact), 0);
     const full = fakeIO({ tty: true });
     assert.equal(await run(['task', 'list', '--project', dir], full), 0);
     const compactBytes = Buffer.byteLength(compact.out.stdout.at(-1), 'utf8');

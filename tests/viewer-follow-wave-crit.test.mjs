@@ -64,5 +64,5 @@ test('doctor reports the experimental-modules check', () => {
   const source = fs.readFileSync(
     path.join(ROOT, 'src', 'core', 'doctor.mjs'), 'utf8');
   assert.match(source, /push\('experimental-modules'/);
-  assert.match(source, /inspectExperimentalModules\(installRoot\)/);
+  assert.match(source, /inspectExperimentalModules\(installRoot\b/);
 });

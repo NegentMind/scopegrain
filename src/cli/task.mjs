@@ -240,11 +240,20 @@ export async function cmdTask(sub, positional, flags, io) {
       result.tasks = result.tasks.filter(
         (t) => t.priority === flags['--priority']);
     }
-    // Compact listing is opt-in via --summary: summary rows
-    // (id,title,state,priority,updatedAt). Default stays full task records so
-    // existing scripts parsing revision/scope/contract keep working. Filters
+    // Bounded listing by default: summary rows
+    // (id,title,state,priority,updatedAt) on non-TTY output (the declared
+    // surface help contract) and whenever --summary is passed; a TTY without
+    // --summary keeps full records for interactive inspection. Asking for
+    // the tasks field explicitly (--fields ...tasks...) also keeps full
+    // records so scripts can fetch complete records on non-TTY too. Filters
     // apply before slicing (task 97e0e148).
-    const summary = flags['--summary'] === true;
+    const fieldList = flags['--fields'] !== undefined
+      ? String(flags['--fields']).split(',').map((s) => s.trim())
+        .filter(Boolean)
+      : null;
+    const asksFullTasks = fieldList !== null && fieldList.includes('tasks');
+    const summary = flags['--summary'] === true
+      || (io?.isTTY !== true && !asksFullTasks);
     const shape = (list) => (summary ? list.map((t) => ({
       id: t.id, title: t.title, state: t.state,
       priority: t.priority ?? null, updatedAt: t.updatedAt,

@@ -5,22 +5,21 @@
   "environment": {
     "platform": "win32",
     "node": "v26.8.1",
-    "project": "sg-wt-quality-smoke"
+    "project": "sg-wt-quality"
   },
   "tests": {
-    "topLevelTestFiles": 422,
+    "topLevelTestFiles": 431,
     "evalTestFiles": 5,
     "fixtureFiles": 4
   },
   "source": {
-    "modules": 234
+    "modules": 231
   },
   "context": {
-    "bytes": 31716,
-    "estimatedTokens": 7929,
-    "wireEstimatedTokens": 7929,
+    "bytes": 29147,
+    "estimatedTokens": 7287,
+    "wireEstimatedTokens": 7287,
     "warnings": [
-      "journal outbox: 137 pending projection(s), oldest index 2026-12-04T20:07:40.721Z above warning threshold 100 (1% of 10000); oldest index also older than 7 day(s); decide: `scopegrain vantadb sync --project . --apply` to drain or `scopegrain journal compact --project . --retire-pending --reason TEXT --apply` to retire pending projections",
       "structure index stale; run `scopegrain structure refresh --project . --apply`"
     ],
     "sections": {
@@ -38,51 +37,51 @@
       "nextSteps": 1,
       "pendingJournalError": 1,
       "pendingJournalOperations": 1,
-      "progress": 1281,
-      "project": 18,
+      "progress": 1197,
+      "project": 17,
       "savepoint": 1,
       "schemaVersion": 1,
       "sessions": 125,
       "structure": 223,
-      "tasks": 955,
+      "tasks": 484,
       "userContext": 314,
       "vantadb": 12,
-      "warnings": 106,
+      "warnings": 21,
       "workspace": 12
     },
-    "durationMs": 1726
+    "durationMs": 345
   },
   "help": {
     "bytes": 1038,
     "estimatedTokens": 260,
     "estimator": "utf8-bytes/4",
     "exitCode": 0,
-    "durationMs": 130
+    "durationMs": 78
   },
   "taskList": {
-    "bytes": 299855,
-    "estimatedTokens": 74964,
+    "bytes": 10757,
+    "estimatedTokens": 2690,
     "exitCode": 0,
-    "durationMs": 413
+    "durationMs": 274
   },
   "doctor": {
     "status": "needs-attention",
     "checks": 62,
     "summary": {
-      "ok": 51,
-      "warnings": 4,
+      "ok": 53,
+      "warnings": 2,
       "failures": 7
     },
-    "warnings": 11,
+    "warnings": 9,
     "failures": 0,
-    "bytes": 17656,
+    "bytes": 18364,
     "exitCode": 0,
-    "durationMs": 6034
+    "durationMs": 3003
   },
   "outbox": {
     "present": true,
-    "pending": 137,
-    "oldestMtime": "2026-12-04T20:07:40.721Z"
+    "pending": 0,
+    "oldestMtime": null
   },
   "coverage": {
     "measured": false,
@@ -149,17 +148,17 @@
     "warnings": [
       "full: index exceeds default indexTokens=16000: 62969 estTok"
     ],
-    "durationMs": 797
+    "durationMs": 487
   },
   "reviewEscape": {
     "schemaVersion": 1,
     "basis": "post-accept-rework-proxy",
     "limitation": "No semantic defect labels exist in the record; ACCEPT -> ACT rework is a proxy for a defect that escaped review, not a defect count.",
     "scanner": {
-      "tasksScanned": 48,
-      "accepted": 13
+      "tasksScanned": 53,
+      "accepted": 30
     },
-    "accepted": 13,
+    "accepted": 30,
     "escaped": 0,
     "escapeRate": 0,
     "byArm": {
@@ -176,7 +175,7 @@
         "label": "schemaVersion 1 fresh review with declared context labels"
       },
       "waived": {
-        "accepted": 13,
+        "accepted": 30,
         "escaped": 0,
         "escapeRate": 0,
         "label": "explicit owner waiver"
@@ -269,29 +268,29 @@
     {
       "metric": "doctorMs",
       "target": 5000,
-      "measured": 6034,
-      "met": false,
+      "measured": 3003,
+      "met": true,
       "note": "scopegrain doctor --project ."
     },
     {
       "metric": "contextMs",
       "target": 1000,
-      "measured": 1726,
-      "met": false,
+      "measured": 345,
+      "met": true,
       "note": "in-process assembleContextPacket"
     },
     {
       "metric": "taskListBytes",
       "target": 102400,
-      "measured": 299855,
-      "met": false,
+      "measured": 10757,
+      "met": true,
       "note": "scopegrain task list --project ."
     },
     {
       "metric": "outboxPending",
       "target": 0,
-      "measured": 137,
-      "met": false,
+      "measured": 0,
+      "met": true,
       "note": "pending journal outbox projections"
     },
     {
@@ -303,11 +302,7 @@
     }
   ],
   "gaps": [
-    "doctorMs",
-    "contextMs",
-    "taskListBytes",
-    "outboxPending",
     "coverageMeasured"
   ],
-  "totalDurationMs": 9192
+  "totalDurationMs": 4244
 }

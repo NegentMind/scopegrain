@@ -72,8 +72,9 @@ export function renderTemplate(text, vars) {
   return out;
 }
 
-function planFile(projectRoot, rel, content) {
-  const abs = resolveInside(projectRoot, rel, `plan destination ${rel}`);
+function planFile(projectRoot, rel, content, verifiedDirs = null) {
+  const abs = resolveInside(projectRoot, rel, `plan destination ${rel}`,
+    verifiedDirs === null ? null : { verifiedDirs });
   return { rel, abs, content };
 }
 
@@ -275,11 +276,18 @@ export function buildInitPlan({
 
   const files = [];
   const warnings = [];
-  files.push(planFile(projectRoot, cfgRel,
+  // One per-operation verifiedDirs set (P-02b): the plan resolves ~1k
+  // destinations under the same few directory prefixes, so each directory
+  // segment is symlink-checked once for the whole plan while every leaf is
+  // still re-checked by resolveInside.
+  const planVerifiedDirs = new Set();
+  const planFileHere = (rel, content) =>
+    planFile(projectRoot, rel, content, planVerifiedDirs);
+  files.push(planFileHere(cfgRel,
     configContent !== undefined
       ? configContent
       : JSON.stringify(config, null, 2) + '\n'));
-  files.push(planFile(projectRoot, instructionsRel, renderTemplate(
+  files.push(planFileHere(instructionsRel, renderTemplate(
     readTemplate('project-instructions.md', templatesDir),
     { configPath: cfgRel, discoveryPath: discoveryRel,
       manualPath: manualRel })));
@@ -287,13 +295,13 @@ export function buildInitPlan({
   // this project (MCP-first tools, skills/prompts, workflow packets, task
   // lifecycle, gate/active-task). AGENTS.md and instructions.md declare its
   // path; update/doctor regenerate and verify it like every generated file.
-  files.push(planFile(projectRoot, manualRel, renderTemplate(
+  files.push(planFileHere(manualRel, renderTemplate(
     readTemplate('agent-manual.md', templatesDir),
     { configPath: cfgRel, instructionsPath: instructionsRel,
       manualPath: manualRel, discoveryPath: discoveryRel })));
   // discovery.json is ALWAYS planned: preserved bytes on a no-op re-init,
   // fresh serialization when absent (repairing a deleted file) or changed.
-  files.push(planFile(projectRoot, discoveryRel,
+  files.push(planFileHere(discoveryRel,
     discoveryContent !== undefined
       ? discoveryContent
       : JSON.stringify(discovery ?? null, null, 2) + '\n'));
@@ -310,7 +318,7 @@ export function buildInitPlan({
   const entrypoints = rootEntrypoints ?? plannedRootEntrypoints({
     hosts: config.hosts, configRel: cfgRel, templatesDir });
   for (const [rel, content] of Object.entries(entrypoints)) {
-    files.push(planFile(projectRoot, rel, content));
+    files.push(planFileHere(rel, content));
   }
 
   const rendered = renderAdapters(config, {
@@ -320,15 +328,15 @@ export function buildInitPlan({
     serverPath: SERVER_PATH,
   });
   for (const f of rendered.files) {
-    files.push(planFile(projectRoot, `${prefix}${f.relativePath}`, f.content));
+    files.push(planFileHere(`${prefix}${f.relativePath}`, f.content));
   }
-  files.push(planFile(projectRoot, `${prefix}task-contract.md`,
+  files.push(planFileHere(`${prefix}task-contract.md`,
     readTemplate('task-contract.md', templatesDir)));
 
   // Canonical workflow/limits policy copied verbatim so copied references
   // can resolve ../policy/*.json inside the projected workspace.
   for (const p of BOOTSTRAP_POLICY_FILES) {
-    files.push(planFile(projectRoot, `${prefix}policy/${p}`,
+    files.push(planFileHere(`${prefix}policy/${p}`,
       readTemplate(path.join('..', 'policy', p), templatesDir)));
   }
 
@@ -348,7 +356,7 @@ export function buildInitPlan({
   const selection = resolveConfigSelection(catalog, config);
   const catFiles = catalogFiles({ catalog, selection });
   for (const cf of catFiles) {
-    files.push(planFile(projectRoot, `${prefix}${cf.rel}`, cf.content));
+    files.push(planFileHere(`${prefix}${cf.rel}`, cf.content));
   }
 
   // Native host proposals: thin bridges under integrations/native plus the
@@ -365,7 +373,7 @@ export function buildInitPlan({
     projectRoot,
   });
   for (const nf of native.files) {
-    files.push(planFile(projectRoot, nf.rel, Buffer.from(nf.content, 'utf8')));
+    files.push(planFileHere(nf.rel, Buffer.from(nf.content, 'utf8')));
   }
 
   // Versioning proposals: <configDir>/.gitignore (skipped at project root)
@@ -377,9 +385,9 @@ export function buildInitPlan({
     configDir, paths: config.paths, versioning: config.versioning,
     machineLocalPaths,
   })) {
-    files.push(planFile(projectRoot, vf.rel, vf.content));
+    files.push(planFileHere(vf.rel, vf.content));
   }
-  files.push(planFile(projectRoot,
+  files.push(planFileHere(
     `${prefix}integrations/native/activation-plan.json`,
     JSON.stringify(native.activationPlan, null, 2) + '\n'));
 
@@ -390,13 +398,13 @@ export function buildInitPlan({
     projectRoot, config, personal, personalSource, now,
   });
   if (personalPlan !== null) {
-    files.push(planFile(projectRoot, personalPlan.rel, personalPlan.content));
+    files.push(planFileHere(personalPlan.rel, personalPlan.content));
   }
   const personalPolicyPlan = planPersonalPolicy({
     projectRoot, configDir, personal,
   });
   if (personalPolicyPlan !== null) {
-    files.push(planFile(projectRoot, personalPolicyPlan.rel,
+    files.push(planFileHere(personalPolicyPlan.rel,
       personalPolicyPlan.content));
   }
 
@@ -419,7 +427,7 @@ export function buildInitPlan({
       .map((rel) => rel.slice(prefix.length));
     covered.push('.gitattributes');
     const lines = covered.map((rel) => `${esc(rel)} -text\n`).join('');
-    files.push(planFile(projectRoot,
+    files.push(planFileHere(
       `${prefix}.gitattributes`,
       '# Preserve generated harness bytes; root project attributes are '
         + `unchanged.\n${lines}`));

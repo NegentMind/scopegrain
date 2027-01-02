@@ -1205,6 +1205,9 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
   const countFindings = [];
   const parity = [];
   const brokenLinks = new Set();
+  // Link targets repeat across the paired es/en documents: one lstat per
+  // distinct resolved target per scan instead of one per mention.
+  const linkExistsCache = new Map();
   const texts = new Map();
   let surfaceDocs = 0;
   for (const abs of docs) {
@@ -1245,7 +1248,12 @@ export function checkDocsCliDrift({ projectRoot, installRoot, catalog = null }) 
       const resolved = path.resolve(path.dirname(abs), target);
       const relTarget = path.relative(projectRoot, resolved);
       if (relTarget.startsWith('..') || path.isAbsolute(relTarget)) continue;
-      if (lstatOrNull(resolved) !== null) continue;
+      let targetExists = linkExistsCache.get(resolved);
+      if (targetExists === undefined) {
+        targetExists = lstatOrNull(resolved) !== null;
+        linkExistsCache.set(resolved, targetExists);
+      }
+      if (targetExists) continue;
       brokenLinks.add(`${rel}: broken link '${target}'`);
     }
   }
