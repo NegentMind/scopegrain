@@ -77,6 +77,7 @@ Each reference is loaded on demand when the task or action type requires it; the
 | `wave-gate` | Close a wave with a recorded evidence package, fresh review and bounded remediation. | coordinate-plan, verify-work |
 | `opencode-backend-executor` | Explore the experimental backend execution substrate on win32 and its contract limits. | (no declared consumer) |
 | `tool-risk-gate` | Assess tool risk in OpenCode and the opt-in hold queue; it is not a sandbox. | (no declared consumer) |
+| `opencode-console-interop` | Consume declared OpenCode Console workspace budgets and policies without credentials or parallel billing; degrades to local budgets without federation. | (no declared consumer) |
 | `verifier-policy` | Independent verifier policy: typed checks and a deterministic security-first decision. | (no declared consumer) |
 | `workflows-readme` | Consult the declarative ECC workflows documentation (orch-review, contract and invocation). | orch-review |
 | `agent-instruction-files` | Write or adapt agent instruction files; prompt defense and managed sections. | (no declared consumer) |

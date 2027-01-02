@@ -23,9 +23,9 @@ test('real catalog: base-only is dependency closed and ECC bundle is optional', 
   const full = loadCatalog({});
   const base = loadCatalog({ bundles: [] });
   const withEcc = loadCatalog({ bundles: ['ecc-integration'] });
-  assert.equal(full.entries.length, 507);
-  assert.equal(base.entries.length, 168);
-  assert.equal(withEcc.entries.length, 507);
+  assert.equal(full.entries.length, 508);
+  assert.equal(base.entries.length, 169);
+  assert.equal(withEcc.entries.length, 508);
   assert.equal(full.bundles.size, 1);
   assert.equal(base.entries.length + 339, full.entries.length);
   assert.equal(base.selectedBundles.length, 0);
@@ -71,13 +71,13 @@ test('real catalog: unknown bundle fails closed and duplicates/type errors fail'
 
 test('per-entry provenance covers every manifest entry with owner/license/sha', () => {
   const manifest = readJson('resources/manifest.json');
-  assert.equal(manifest.version, '0.2.7');
+  assert.equal(manifest.version, '0.2.8');
   const doc = loadProvenanceDoc({ installRoot: ROOT });
   assert.equal(doc.exists, true);
   assert.equal(doc.error, null);
   const byKey = new Map(doc.doc.entries.map(
     (e) => [`${e.kind}/${e.id}`, e]));
-  assert.equal(byKey.size, 507);
+  assert.equal(byKey.size, 508);
   for (const e of manifest.entries) {
     const entry = byKey.get(`${e.kind}/${e.id}`);
     assert.ok(entry, `missing provenance for ${e.kind}/${e.id}`);
@@ -120,11 +120,11 @@ test('bundle manifest declares source pin, license and pinned entries', () => {
 
 test('catalogFiles honors bundles filter for base-only projection', () => {
   const files = catalogFiles({ installRoot: ROOT, bundles: [] });
-  assert.equal(files.length, 169, '168 base entries + catalog.json');
+  assert.equal(files.length, 170, '169 base entries + catalog.json');
   const full = catalogFiles({ installRoot: ROOT });
-  assert.equal(full.length, 508);
+  assert.equal(full.length, 509);
   const catalogFile = files.find((f) => f.rel === 'catalog.json');
   const projected = JSON.parse(catalogFile.content);
-  assert.equal(projected.entries.length, 168);
+  assert.equal(projected.entries.length, 169);
   assert.ok(!projected.entries.some((e) => e.id === 'accessibility'));
 });

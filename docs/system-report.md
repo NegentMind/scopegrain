@@ -74,8 +74,8 @@ otra maquina de estados.
 ## 5. Inventario del catalogo
 
 <!-- GENERATED:catalog-inventory -->
-El inventario del manifest activo (`resources/manifest.json` v`0.2.7`)
-contiene **507 entradas**:
+El inventario del manifest activo (`resources/manifest.json` v`0.2.8`)
+contiene **508 entradas**:
 
 | Tipo | Cantidad |
 | --- | ---: |
@@ -84,7 +84,7 @@ contiene **507 entradas**:
 | `mcp` | 1 |
 | `profile` | 5 |
 | `prompt` | 14 |
-| `reference` | 42 |
+| `reference` | 43 |
 | `rule` | 26 |
 | `skill` | 316 |
 

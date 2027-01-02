@@ -4,7 +4,7 @@
   "recorded": {
     "node": "v26.8.1",
     "platform": "win32",
-    "scopegrain": "0.3.0"
+    "scopegrain": "0.3.2"
   },
   "setup": {
     "files": {
@@ -1010,6 +1010,10 @@
           },
           {
             "path": ".scopegrain/references/tool-risk-gate.md",
+            "action": "create"
+          },
+          {
+            "path": ".scopegrain/references/opencode-console-interop.md",
             "action": "create"
           },
           {
@@ -4207,7 +4211,7 @@
           "files": 3
         },
         "nativeGateOffers": [],
-        "created": 960,
+        "created": 961,
         "files": [
           ".scopegrain/config.json",
           ".scopegrain/instructions.md",
@@ -4379,6 +4383,7 @@
           ".scopegrain/references/wave-gate.md",
           ".scopegrain/references/opencode-backend-executor.md",
           ".scopegrain/references/tool-risk-gate.md",
+          ".scopegrain/references/opencode-console-interop.md",
           ".scopegrain/references/verifier-policy.md",
           ".scopegrain/rules/constitution.md",
           ".scopegrain/prompts/dev.md",
@@ -5180,10 +5185,37 @@
           "existing": []
         },
         "counts": {
-          "create": 960,
+          "create": 961,
           "noop": 0,
           "conflict": 0
-        }
+        },
+        "nextSteps": [
+          {
+            "step": "doctor",
+            "command": "scopegrain doctor --project .",
+            "why": "check project health; every failing check carries a fix"
+          },
+          {
+            "step": "context",
+            "command": "scopegrain context --project .",
+            "why": "read the session-start packet; hosts invoke it automatically"
+          },
+          {
+            "step": "first-task",
+            "command": "scopegrain task create --project . --input task.json --apply",
+            "why": "create the first task with the copyable task.json and evidence.json from docs/quickstart.md"
+          },
+          {
+            "step": "viewer",
+            "command": "scopegrain view --project .",
+            "why": "open the read-only viewer (optional; Ctrl+C stops it)"
+          },
+          {
+            "step": "mcp-surface",
+            "command": "scopegrain mcp --project . --tools core",
+            "why": "advertise only the daily MCP tool subset instead of the full catalog (default: full)"
+          }
+        ]
       },
       "stderr": ""
     },
@@ -5435,5 +5467,5 @@
       }
     }
   ],
-  "storeHash": "4d37e645743ed9dcc1ef82c0a66f2203ca32dc5743a72ad9ca6a1b7ab43a2868"
+  "storeHash": "10ab62a68e2a22867902e6a305f385ca1c91b8483c1bc64df4003708b2e8ac93"
 }

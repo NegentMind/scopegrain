@@ -2026,6 +2026,16 @@
     },
     {
       "kind": "reference",
+      "id": "opencode-console-interop",
+      "bundle": "base",
+      "origin": "scopegrain",
+      "owner": "The Negent Mind Authors",
+      "license": "Apache-2.0",
+      "path": "resources/experimental/references/opencode-console-interop.md",
+      "sha256": "a0a79f85df4901344d6edeff8e053bb0586c067240ce2438847192bbfe05af9e"
+    },
+    {
+      "kind": "reference",
       "id": "verifier-policy",
       "bundle": "base",
       "origin": "scopegrain",

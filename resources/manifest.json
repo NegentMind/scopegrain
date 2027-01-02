@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.2.7",
+  "version": "0.2.8",
   "entries": [
     {
       "kind": "command",
@@ -1776,6 +1776,13 @@
       "id": "tool-risk-gate",
       "path": "resources/experimental/references/tool-risk-gate.md",
       "description": "Experimental tool-risk gate for OpenCode: deterministic surface scoring (rm -rf, force-push, sudo, credential files, exfiltration), min_risk hold rule, persisted append-only hold queue with separate desk credential; opt-in, non-adversarial workflow control, not a sandbox.",
+      "tier": "experimental"
+    },
+    {
+      "kind": "reference",
+      "id": "opencode-console-interop",
+      "path": "resources/experimental/references/opencode-console-interop.md",
+      "description": "Experimental OpenCode Console interop: read a local declared workspace-budget snapshot (remaining caps, applicable policies, workspace/tenant, provenance, dates) to clamp runner budgets without credentials, network, remote writes or parallel billing; without federation it degrades to local declared budgets.",
       "tier": "experimental"
     },
     {
