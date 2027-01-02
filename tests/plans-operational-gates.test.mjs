@@ -10,16 +10,18 @@ import { createConfig } from '../src/core/config.mjs';
 import { resolveContext } from '../src/core/context.mjs';
 import { canonicalDigest, taskStaticProjection } from '../src/core/digests.mjs';
 import { prepareArtifact } from '../src/core/artifacts.mjs';
+import { prepareOutcomeEvidence } from '../src/core/outcomes.mjs';
 import {
   createOwnedPlanStore, getPlan, preparePlan,
 } from '../src/core/plans.mjs';
 import { getTask } from '../src/core/tasks.mjs';
+import { checkMethodology } from '../src/core/methodology.mjs';
 import { transitionTask } from '../src/core/transition.mjs';
 import { prepareWorkspace } from '../src/core/workspaces.mjs';
 import {
   VALID_ANSWERS, cleanup, makeTempDir, writeJson,
 } from './helpers.mjs';
-import { approve } from './methodology-fixtures.mjs';
+import { approve, assessment } from './methodology-fixtures.mjs';
 
 function fixture(name = 'plans-operational-gates') {
   const dir = makeTempDir(name);
@@ -228,6 +230,8 @@ test('closeContract outcome=required requires a typed task-bound report at ACCEP
   try {
     const input = oneMemberPlan('close-outcome', {
       closeContract: { appliesTo: 'all-members', outcome: 'required' },
+      tasks: [{ key: 'member', title: 'Member', contract: 'C', scope: [],
+        methodology: assessment() }],
     });
     const prepared = applyFixture(dir, ctx, input);
     const id = prepared.plan.tasks[0].id;
@@ -273,13 +277,12 @@ test('closeContract outcome=required requires a typed task-bound report at ACCEP
       return true;
     });
     assert.equal(getTask(ctx, id).state, 'REVIEW');
-    // Typed report bound to this (light) task at its REVIEW revision,
-    // with matching task/verification digests and a current approval:
-    // spec/design digest fields are present (typed shape requires them)
-    // but a light task has no spec bindings to validate them against.
+    // Owner decision 2027-01-01: light outcomes carry explicit null formal
+    // bindings. A forged specId/specDigest/designDigest on a light report
+    // must still be rejected by the closeContract gate.
     const base = getTask(ctx, id);
-    const report = prepareArtifact(ctx, 'report', {
-      title: 'Member outcome', body: 'typed task-bound close outcome',
+    const forged = prepareArtifact(ctx, 'report', {
+      title: 'Forged light outcome', body: 'claims formal bindings it cannot have',
     }, { data: {
       schemaVersion: 1, taskId: base.id, taskRevision: base.revision,
       taskDigest: canonicalDigest(taskStaticProjection(base)),
@@ -291,15 +294,92 @@ test('closeContract outcome=required requires a typed task-bound report at ACCEP
         coverage: base.verification.coverage ?? [],
       }),
     } });
-    applyPlan(dir, [report.file]);
-    approve({ dir, ctx }, 'report', report.artifact.id);
+    applyPlan(dir, [forged.file]);
+    assert.throws(() => move(ctx, id, 'ACCEPT', {
+      verification: {
+        ...current.verification, outcomeEvidenceId: forged.artifact.id,
+      },
+      review: fresh(current),
+    }), (e) => {
+      assert.equal(e.code, 'CLOSE_CONTRACT_BLOCKED');
+      assert.ok(e.issues.some(
+        (i) => i.code === 'CLOSE_CONTRACT_OUTCOME_INVALID'
+          && /specId/.test(i.message)));
+      return true;
+    });
+    // Legitimate light outcome V2 produced by the real factory under the
+    // governing closeContract: nine fields, null spec/design/plan bindings.
+    const preparedOutcome = prepareOutcomeEvidence(ctx, {
+      taskId: base.id, title: 'Member outcome',
+      body: 'typed task-bound close outcome',
+    });
+    assert.equal(preparedOutcome.artifact.data.schemaVersion, 1);
+    assert.equal(preparedOutcome.artifact.data.specId, null);
+    assert.equal(preparedOutcome.artifact.data.specDigest, null);
+    assert.equal(preparedOutcome.artifact.data.designDigest, null);
+    assert.equal(preparedOutcome.artifact.data.planDigest, null);
+    applyPlan(dir, [preparedOutcome.file]);
+    approve({ dir, ctx }, 'report', preparedOutcome.artifact.id);
     const accepted = move(ctx, id, 'ACCEPT', {
       verification: {
-        ...current.verification, outcomeEvidenceId: report.artifact.id,
+        ...current.verification,
+        outcomeEvidenceId: preparedOutcome.artifact.id,
       },
       review: fresh(current),
     });
     assert.equal(accepted.state, 'ACCEPT');
+    // CLOSE re-validates the same outcome through the closeContract layer
+    // (taskRevision is only bound at ACCEPT, never re-checked at CLOSE).
+    assert.equal(move(ctx, id, 'CLOSE').state, 'CLOSE');
+  } finally { cleanup(dir); }
+});
+
+test('closeContract without outcome posture does not force outcome evidence on light members', () => {
+  const { dir, ctx } = fixture();
+  try {
+    const prepared = applyFixture(dir, ctx, oneMemberPlan('close-verify-only', {
+      closeContract: { appliesTo: 'all-members', verification: 'required' },
+      tasks: [{ key: 'member', title: 'Member', contract: 'C', scope: [],
+        methodology: assessment() }],
+    }));
+    const id = prepared.plan.tasks[0].id;
+    move(ctx, id, 'ACT');
+    move(ctx, id, 'VERIFY');
+    move(ctx, id, 'EVALUATE', { verification: verification() });
+    move(ctx, id, 'REVIEW');
+    assert.throws(() => prepareOutcomeEvidence(ctx, {
+      taskId: id, title: 'Not permitted', body: 'no outcome posture',
+    }), (e) => e.code === 'OUTCOME_INVALID' && /not a formal/.test(e.message));
+    const accepted = move(ctx, id, 'ACCEPT', {
+      review: fresh(getTask(ctx, id)),
+    });
+    assert.equal(accepted.state, 'ACCEPT');
+    assert.equal(accepted.verification.outcomeEvidenceId, undefined);
+  } finally { cleanup(dir); }
+});
+
+test('methodology probe exposes closeContract outcome claims and the typed requirement', () => {
+  const { dir, ctx } = fixture();
+  try {
+    const prepared = applyFixture(dir, ctx, oneMemberPlan('close-claims', {
+      closeContract: { appliesTo: 'all-members', outcome: 'required' },
+      tasks: [{ key: 'member', title: 'Member', contract: 'C', scope: [],
+        methodology: assessment() }],
+    }));
+    const id = prepared.plan.tasks[0].id;
+    move(ctx, id, 'ACT');
+    move(ctx, id, 'VERIFY');
+    move(ctx, id, 'EVALUATE', { verification: verification() });
+    move(ctx, id, 'REVIEW');
+    const result = checkMethodology(ctx, { taskId: id, to: 'ACCEPT' });
+    assert.equal(result.allowed, false);
+    assert.ok(result.issues.some(
+      (i) => i.code === 'CLOSE_CONTRACT_OUTCOME_REQUIRED'));
+    assert.equal(result.closeContract.contracts[0].outcome, 'required');
+    assert.equal(result.closeContract.requirementsEnforced, false);
+    assert.equal(result.closeContract.outcomeEnforced, 'typed-task-binding');
+    assert.deepEqual(result.closeContract.outcomeNotEnforced,
+      ['specDigest', 'designDigest', 'planDigest', 'scenarioCoverage']);
   } finally { cleanup(dir); }
 });
 

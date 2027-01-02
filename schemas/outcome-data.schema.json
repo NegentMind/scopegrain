@@ -10,9 +10,9 @@
     "taskId":{"$ref":"#/$defs/uuid"},
     "taskRevision":{"type":"integer","minimum":0,"maximum":9007199254740991},
     "taskDigest":{"$ref":"#/$defs/digest"},
-    "specId":{"$ref":"#/$defs/uuid"},
-    "specDigest":{"$ref":"#/$defs/digest"},
-    "designDigest":{"$ref":"#/$defs/digest"},
+    "specId":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/uuid"}]},
+    "specDigest":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/digest"}]},
+    "designDigest":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/digest"}]},
     "planDigest":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/digest"}]},
     "verificationDigest":{"$ref":"#/$defs/digest"}
   },
@@ -20,5 +20,5 @@
     "uuid":{"type":"string","pattern":"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
     "digest":{"type":"string","pattern":"^[0-9a-f]{64}$"}
   },
-  "description":"Data inside report V2. Runtime binds it to a real REVIEW task, current specification and checks/coverage digest, excluding outcomeEvidenceId to prevent self-reference. It does not authenticate that observations are true."
+  "description":"Data inside report V2. Runtime binds it to a real REVIEW task, current specification and checks/coverage digest, excluding outcomeEvidenceId to prevent self-reference. Formal tasks carry typed specId/specDigest/designDigest bindings; light tasks under a plan closeContract requiring outcome carry all three as null (enforced by validateOutcomeData) plus a null planDigest. It does not authenticate that observations are true."
 }

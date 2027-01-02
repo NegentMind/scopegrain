@@ -37,8 +37,25 @@ export function validateOutcomeData(data, label = 'outcome data') {
     throw err('OUTCOME_DATA_MALFORMED',
       `${label}.taskRevision must be a non-negative safe integer`);
   }
-  if (typeof data.specId !== 'string' || !UUID_RE.test(data.specId)) {
-    throw err('OUTCOME_DATA_MALFORMED', `${label}.specId must be a UUID`);
+  // Formal outcomes bind the current spec/design digests; light outcomes
+  // (allowed only under a plan closeContract requiring outcome) have no
+  // spec/design bindings and MUST declare all three as null rather than
+  // forging values that no gate could validate. Mixed null/present shapes
+  // are malformed, so the mode is always unambiguous from the bytes.
+  const formalFields = [data.specId, data.specDigest, data.designDigest];
+  const allNull = formalFields.every((v) => v === null);
+  const allPresent = formalFields.every((v) => v !== null && v !== undefined);
+  if (!allNull && !allPresent) {
+    throw err('OUTCOME_DATA_MALFORMED',
+      `${label}.specId/specDigest/designDigest must be all null (light `
+      + 'outcome) or all typed spec/design bindings');
+  }
+  if (allPresent) {
+    if (typeof data.specId !== 'string' || !UUID_RE.test(data.specId)) {
+      throw err('OUTCOME_DATA_MALFORMED', `${label}.specId must be a UUID`);
+    }
+    digest(data.specDigest, 'specDigest');
+    digest(data.designDigest, 'designDigest');
   }
   if (data.planDigest !== null
       && (typeof data.planDigest !== 'string' || !SHA_RE.test(data.planDigest))) {
@@ -51,8 +68,8 @@ export function validateOutcomeData(data, label = 'outcome data') {
     taskRevision: data.taskRevision,
     taskDigest: digest(data.taskDigest, 'taskDigest'),
     specId: data.specId,
-    specDigest: digest(data.specDigest, 'specDigest'),
-    designDigest: digest(data.designDigest, 'designDigest'),
+    specDigest: allPresent ? digest(data.specDigest, 'specDigest') : null,
+    designDigest: allPresent ? digest(data.designDigest, 'designDigest') : null,
     planDigest: data.planDigest,
     verificationDigest: digest(data.verificationDigest, 'verificationDigest'),
   };

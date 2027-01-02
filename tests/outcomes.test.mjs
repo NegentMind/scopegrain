@@ -10,6 +10,8 @@ import { prepareOutcomeEvidence } from '../src/core/outcomes.mjs';
 import { prepareDesign, prepareSpecification } from '../src/core/specifications.mjs';
 import { getTask, prepareTask } from '../src/core/tasks.mjs';
 import { preparePlan } from '../src/core/plans.mjs';
+import { transitionTask } from '../src/core/transition.mjs';
+import { assessment } from './methodology-fixtures.mjs';
 import { bootstrappedMiniCtx, cleanup, writeJson } from './helpers.mjs';
 
 const pair = (id) => [{ requirementId: 'R1', scenarioId: id }];
@@ -220,4 +222,70 @@ test('historical report remains readable after actual task/spec removal', () => 
     fs.unlinkSync(f.spec.file.abs);
     assert.deepEqual(getArtifact(f.ctx, 'report', p.artifact.id), p.artifact);
   } finally { cleanup(f.dir); }
+});
+
+function lightPlanFixture(closeContract) {
+  const f = bootstrappedMiniCtx();
+  const p = preparePlan(f.ctx, {
+    key: 'light-plan', title: 'Light plan', authorContext: 'fixture',
+    ...(closeContract ? { closeContract } : {}),
+    tasks: [{ key: 'm', title: 'Light member', contract: 'C',
+      scope: ['src/a'], methodology: assessment() }],
+  });
+  applyPlan(f.dir, p.files);
+  const id = p.plan.tasks[0].id;
+  for (const to of ['ACT', 'VERIFY', 'EVALUATE', 'REVIEW']) {
+    const current = getTask(f.ctx, id);
+    transitionTask(f.ctx, {
+      id, to, expectedRevision: current.revision,
+      ...(to === 'EVALUATE' ? { verification: {
+        checks: [{ command: 'fixture-check', cwd: '.', status: 'pass',
+          evidence: 'declared fixture verification pass, NOT execution proof' }],
+      } } : {}),
+    });
+  }
+  return { ...f, plan: p.plan, id, task: getTask(f.ctx, id) };
+}
+
+test('light outcome V2 is produced under a closeContract requiring outcome, with explicit null formal bindings', () => {
+  const f = lightPlanFixture({ appliesTo: 'all-members', outcome: 'required' });
+  try {
+    assert.equal(f.task.specId, null);
+    assert.equal(f.task.designId, null);
+    const p = prepareOutcomeEvidence(f.ctx, {
+      taskId: f.id, title: 'Light member outcome',
+      body: 'typed task-bound light outcome',
+    });
+    assert.equal(p.artifact.schemaVersion, 2);
+    assert.deepEqual(p.artifact.data, {
+      schemaVersion: 1,
+      taskId: f.id,
+      taskRevision: f.task.revision,
+      taskDigest: canonicalDigest(taskStaticProjection(f.task)),
+      specId: null, specDigest: null, designDigest: null, planDigest: null,
+      verificationDigest: canonicalDigest({
+        checks: f.task.verification.checks, coverage: [],
+      }),
+    });
+    assert.equal(Object.keys(p.artifact.data).length, 9);
+    assert.deepEqual(p.artifact.references, [
+      `${f.ctx.config.paths.tasks}/${f.id}.json`,
+      `${f.ctx.config.paths.plans}/light-plan.json`,
+    ]);
+    applyPlan(f.dir, [p.file]);
+    assert.deepEqual(getArtifact(f.ctx, 'report', p.artifact.id), p.artifact);
+  } finally { cleanup(f.dir); }
+});
+
+test('light outcome V2 stays rejected without a closeContract requiring outcome', () => {
+  for (const closeContract of [null,
+    { appliesTo: 'all-members', verification: 'required' },
+    { appliesTo: 'all-members', outcome: 'optional' }]) {
+    const f = lightPlanFixture(closeContract);
+    try {
+      assert.throws(() => prepareOutcomeEvidence(f.ctx, {
+        taskId: f.id, title: 'x', body: 'y',
+      }), (e) => e.code === 'OUTCOME_INVALID' && /not a formal/.test(e.message));
+    } finally { cleanup(f.dir); }
+  }
 });

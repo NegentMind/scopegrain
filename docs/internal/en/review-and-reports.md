@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/review-and-reports.md @ 2026-12-20 -->
+<!-- translated-from: docs/internal/review-and-reports.md @ 2027-01-01 -->
 # Independent review and reproducible reports
 
 ## The review
@@ -24,13 +24,16 @@ Request template: `resources/core/prompts/review-request.md`. A real full review
 
 The canonical report path is **`outcome create` (report V2)**: a typed
 `kind: report` artifact with `schemaVersion: 2`, digest-bound to the formal
-task, spec, design, plan and verification (see `docs/internal/workflows.md` and
-`docs/outcome-data.schema.json`). The other two formats stay available as
-**compatible deprecated aliases** (owner decision 2026-12-31; ADR 0010) and
-declare `deprecation` in their JSON result without changing behavior:
+task, spec, design, plan and verification; for a light task it is produced
+only when a plan `closeContract.outcome: "required"` demands it, with the
+spec/design/plan fields set to `null` (see `docs/internal/methodology.md`,
+`docs/internal/workflows.md` and `schemas/outcome-data.schema.json`). The
+other two formats stay available as **compatible deprecated aliases** (owner
+decision 2026-12-31; ADR 0010) and declare `deprecation` in their JSON result
+without changing behavior:
 
 ```powershell
-# Canonical: report V2 bound to a formal task in REVIEW
+# Canonical: report V2 bound to a formal task in REVIEW (or a light task under closeContract)
 scopegrain outcome create --project . --input outcome.json --apply
 # Legacy alias: doctor snapshot (status ok/warnings/failures)
 scopegrain report save --project . --apply

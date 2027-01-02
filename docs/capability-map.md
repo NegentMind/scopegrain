@@ -109,7 +109,7 @@ Implementados sobre `owned-store.mjs` (factory) + `owned-chain.mjs` (primitivas)
 | `memory add/list --log lessons\|outcomes\|progress` | Worklogs JSONL; rotación best-effort a `memory/archive/` por tamaño, ventana máxima de líneas o TTL de inactividad en logs episódicos; lectura por ventana de cola acotada con continuación archive-aware donde el consumidor lo pide |
 | `goal create/list/show/transition/update` | Goals vinculados a tareas, progreso agregado y actualizacion CAS de metricas de medicion |
 | `metrics` | Agregados de store + tasas de outcome por skill derivadas del log activo y archivado, con cobertura explícita |
-| `outcome create/show --owned` | Informe canónico: report V2 ligado a tarea formal |
+| `outcome create/show --owned` | Informe canónico: report V2 ligado a tarea formal o a tarea light bajo `closeContract.outcome: "required"` (campos formales en `null`) |
 | `report save/list` | Alias legado deprecado: snapshots del doctor (canónico: `outcome create`) |
 | `activity record` | Actividad que enlaza tarea + progreso |
 

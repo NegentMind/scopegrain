@@ -23,13 +23,16 @@ Plantilla de petición: `resources/core/prompts/review-request.md`. Ejemplo real
 
 El camino canónico de informe es **`outcome create` (report V2)**: un artefacto
 tipado `kind: report` con `schemaVersion: 2`, vinculado por digests a tarea
-formal, spec, diseño, plan y verificación (ver `docs/internal/workflows.md` y
-`docs/outcome-data.schema.json`). Los otros dos formatos siguen disponibles
-como **alias compatibles deprecados** (decisión owner 2026-12-31; ADR 0010) y
-declaran `deprecation` en su salida JSON, sin romper su comportamiento:
+formal, spec, diseño, plan y verificación; en una tarea light solo se produce
+cuando un `closeContract.outcome: "required"` del plan lo exige, con los
+campos spec/design/plan en `null` (ver `docs/internal/methodology.md`,
+`docs/internal/workflows.md` y `schemas/outcome-data.schema.json`). Los otros
+dos formatos siguen disponibles como **alias compatibles deprecados**
+(decisión owner 2026-12-31; ADR 0010) y declaran `deprecation` en su salida
+JSON, sin romper su comportamiento:
 
 ```powershell
-# Canónico: report V2 ligado a una tarea formal en REVIEW
+# Canónico: report V2 ligado a una tarea formal en REVIEW (o light bajo closeContract)
 scopegrain outcome create --project . --input outcome.json --apply
 # Alias legado: instantánea del doctor (status ok/warnings/failures)
 scopegrain report save --project . --apply

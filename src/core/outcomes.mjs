@@ -12,9 +12,10 @@ import { bindWorkspace, getWorkspace, resolveWorkspaceState }
   from './workspaces.mjs';
 import { resolveInside } from './paths.mjs';
 import { validateVerification } from './evidence.mjs';
-import { canonicalDigest } from './digests.mjs';
+import { canonicalDigest, taskStaticProjection } from './digests.mjs';
 import { prepareArtifact } from './artifacts.mjs';
 import { collectFormalBindings } from './formal-bindings.mjs';
+import { planMembershipsForTask } from './plans.mjs';
 import { assertDestination } from './paths.mjs';
 
 const INPUT_KEYS = new Set(['taskId', 'title', 'body', 'references']);
@@ -36,10 +37,33 @@ export function prepareOutcomeEvidence(ctx, input) {
     throw err('INVALID_ID', 'taskId must be a UUID');
   }
   const task = getTask(ctx, input.taskId);
-  if ((task.schemaVersion !== 2 && task.schemaVersion !== 3)
-      || task.specId === null || task.designId === null) {
+  const supportedV2V3 = task.schemaVersion === 2 || task.schemaVersion === 3;
+  const absent = (v) => v === null || v === undefined;
+  const formalTask = supportedV2V3
+    && typeof task.specId === 'string' && typeof task.designId === 'string';
+  const lightTask = supportedV2V3
+    && absent(task.specId) && absent(task.designId);
+  if (!formalTask && !lightTask) {
     throw err('OUTCOME_INVALID',
-      `task ${input.taskId} is not a formal V2 or V3 task`);
+      `task ${input.taskId} is not a formal V2 or V3 task and has no `
+      + 'applicable plan closeContract requiring typed outcome evidence');
+  }
+  // Light outcome V2 is only legitimate when the task is governed by a plan
+  // closeContract that makes typed outcome mandatory (owner decision
+  // 2027-01-01). Without that posture light tasks keep the prior route (no
+  // outcome required and no light V2 factory). The check runs before the
+  // state/verification checks so a bare V3 task is still reported as "not a
+  // formal" instead of leaking a lifecycle-only error.
+  let governing = [];
+  if (lightTask) {
+    governing = planMembershipsForTask(ctx, task.id, { task })
+      .filter(({ plan }) => plan.closeContract?.appliesTo === 'all-members'
+        && plan.closeContract?.outcome === 'required');
+    if (governing.length === 0) {
+      throw err('OUTCOME_INVALID',
+        `task ${input.taskId} is not a formal V2 or V3 task and no `
+        + 'applicable plan closeContract requires typed outcome evidence');
+    }
   }
   if (task.state !== 'REVIEW') {
     throw err('OUTCOME_INVALID',
@@ -55,28 +79,51 @@ export function prepareOutcomeEvidence(ctx, input) {
   } catch (e) {
     throw err('INVALID_EVIDENCE', `task verification: ${e.message}`);
   }
-  const b = collectFormalBindings(ctx, task);
-  if (b.issues.length > 0) {
-    const e = err('OUTCOME_INVALID',
-      `formal bindings are not healthy: ${b.issues[0].message}`);
-    /** @type {any} */ (e).issues = b.issues;
-    throw e;
+  const verificationDigest = canonicalDigest({
+    checks: verification.checks,
+    coverage: verification.coverage ?? [],
+  });
+  let data;
+  let derivedRefs;
+  if (formalTask) {
+    const b = collectFormalBindings(ctx, task);
+    if (b.issues.length > 0) {
+      const e = err('OUTCOME_INVALID',
+        `formal bindings are not healthy: ${b.issues[0].message}`);
+      /** @type {any} */ (e).issues = b.issues;
+      throw e;
+    }
+    data = {
+      schemaVersion: 1,
+      taskId: task.id,
+      taskRevision: task.revision,
+      taskDigest: b.taskDigest,
+      specId: b.spec.id,
+      specDigest: b.specDigest,
+      designDigest: b.designDigest,
+      planDigest: b.planDigest,
+      verificationDigest,
+    };
+    derivedRefs = [`${ctx.config.paths.plans}/specs/${b.spec.id.toLowerCase()}.json`];
+  } else {
+    // Same nine typed fields with explicit null spec/design/plan bindings so
+    // nothing formal is fabricated for a light task.
+    data = {
+      schemaVersion: 1,
+      taskId: task.id,
+      taskRevision: task.revision,
+      taskDigest: canonicalDigest(taskStaticProjection(task)),
+      specId: null,
+      specDigest: null,
+      designDigest: null,
+      planDigest: null,
+      verificationDigest,
+    };
+    derivedRefs = [...new Set(governing.map(({ plan }) =>
+      `${ctx.config.paths.plans}/${plan.key}.json`))].sort();
   }
-  const data = {
-    schemaVersion: 1,
-    taskId: task.id,
-    taskRevision: task.revision,
-    taskDigest: b.taskDigest,
-    specId: b.spec.id,
-    specDigest: b.specDigest,
-    designDigest: b.designDigest,
-    planDigest: b.planDigest,
-    verificationDigest: canonicalDigest({
-      checks: verification.checks,
-      coverage: verification.coverage ?? [],
-    }),
-  };
-  // Canonical caller refs plus actual task/spec JSON paths, deduped.
+  // Canonical caller refs plus actual task JSON path and the formal spec JSON
+  // path (formal task) or governing closeContract plan JSON paths (light).
   if (input.references !== undefined && !Array.isArray(input.references)) {
     throw err('INVALID_VALUE', 'references must be an array');
   }
@@ -85,7 +132,7 @@ export function prepareOutcomeEvidence(ctx, input) {
   for (const r of [
     ...(input.references ?? []),
     `${ctx.config.paths.tasks}/${task.id.toLowerCase()}.json`,
-    `${ctx.config.paths.plans}/specs/${b.spec.id.toLowerCase()}.json`,
+    ...derivedRefs,
   ]) {
     const c = assertDestination(r, 'references');
     if (!seen.has(c)) { seen.add(c); refs.push(c); }

@@ -1,4 +1,4 @@
-<!-- translated-from: docs/internal/methodology.md @ 2026-12-31 -->
+<!-- translated-from: docs/internal/methodology.md @ 2027-01-01 -->
 # Organic and SDD
 
 > English translation. The canonical Spanish document is
@@ -201,6 +201,40 @@ Returning to ACT clears verification and review. Attaching a new
 verification invalidates the previous review unless another is supplied
 explicitly in the same call. Including `outcomeEvidenceId` inside a new
 verification at ACCEPT does not avoid this rule either.
+
+### Light Outcome V2 under closeContract
+
+A `closeContract` with `outcome: "required"` applies to every member,
+including light ones. Since the owner decision of 2027-01-01 the gate
+requires Outcome V2 evidence for them: at ACCEPT and at CLOSE revalidation,
+`verification.outcomeEvidenceId` must resolve to a typed, approved V2 report
+bound to the task; a missing locator yields
+`CLOSE_CONTRACT_OUTCOME_REQUIRED`, an unresolved or unbound one yields
+`CLOSE_CONTRACT_OUTCOME_INVALID`.
+
+The `outcome create` factory accepts a light task (V2/V3 with neither
+`specId` nor `designId`) only when some plan it belongs to declares
+`closeContract.outcome: "required"`; otherwise it fails with
+`OUTCOME_INVALID` ("not a formal ..."). `data` keeps the nine fields with
+`specId`, `specDigest`, `designDigest` and `planDigest` set to `null`, and
+binds `taskId`, `taskRevision` (the REVIEW revision), `taskDigest` and
+`verificationDigest`; references include the task and the plan JSON that
+imposes the contract. A light report carrying non-null formal fields is
+rejected (`OUTCOME_BINDING_MISMATCH`), and `validateOutcomeData` requires
+`specId`/`specDigest`/`designDigest` to be either all `null` or all typed
+(`OUTCOME_DATA_MALFORMED`).
+
+Declared limits: the closeContract gate does not compare real
+spec/design/plan digests or scenario coverage (they do not exist for light
+tasks) and still publishes `outcomeEnforced: "typed-task-binding"` with
+`outcomeNotEnforced` (`specDigest`, `designDigest`, `planDigest`,
+`scenarioCoverage`) both in `evaluateCloseContract` and in the
+`evaluateMethodology` result when applicable contracts exist. Light tasks
+without a closeContract requiring outcome keep the previous behaviour: no
+outcome evidence is required and, if a locator is supplied at ACCEPT, it is
+validated with the same task-bound subset and `null` formal fields. The
+report body remains operator-declared and approval is content-bound, not
+truth authentication.
 
 ### Review independence and defect escape
 

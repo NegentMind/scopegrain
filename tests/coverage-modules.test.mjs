@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 import { validateOutcomeData } from '../src/core/outcome-data.mjs';
+import { schemaErrorsFor } from '../src/core/schema-contracts.mjs';
 import {
   STALL_PROGRESS_TARGETS, consecutiveStallsFor, workflowConstraints,
 } from '../src/core/workflow-constraints.mjs';
@@ -56,6 +57,35 @@ test('outcome-data accepts a valid V2 report and rejects malformed shapes', () =
     (e) => e.code === 'OUTCOME_DATA_MALFORMED');
   assert.throws(() => validateOutcomeData({ ...validOutcomeData(), planDigest: 'x' }),
     (e) => e.code === 'OUTCOME_DATA_MALFORMED');
+  assert.throws(() => validateOutcomeData({
+    ...validOutcomeData(), specDigest: 'x',
+  }), (e) => e.code === 'OUTCOME_DATA_MALFORMED');
+  assert.throws(() => validateOutcomeData({
+    ...validOutcomeData(), designDigest: 'x',
+  }), (e) => e.code === 'OUTCOME_DATA_MALFORMED');
+});
+
+test('outcome-data accepts explicit null formal bindings for light outcomes only as a complete set', () => {
+  const light = {
+    ...validOutcomeData(),
+    specId: null, specDigest: null, designDigest: null, planDigest: null,
+  };
+  const result = validateOutcomeData(light);
+  assert.equal(result.specId, null);
+  assert.equal(result.specDigest, null);
+  assert.equal(result.designDigest, null);
+  assert.equal(result.planDigest, null);
+  assert.deepEqual(schemaErrorsFor('outcome-data', light), []);
+  assert.deepEqual(schemaErrorsFor('outcome-data', validOutcomeData()), []);
+  for (const mixed of [
+    { specId: null },
+    { specDigest: null },
+    { designDigest: null },
+    { specId: null, specDigest: null, designDigest: SHA },
+  ]) {
+    assert.throws(() => validateOutcomeData({ ...validOutcomeData(), ...mixed }),
+      (e) => e.code === 'OUTCOME_DATA_MALFORMED');
+  }
 });
 
 test('workflow-constraints pins the authored policy block', () => {

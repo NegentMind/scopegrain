@@ -195,6 +195,39 @@ invalida la review anterior salvo que se aporte otra explicitamente en la
 misma llamada. Incluir `outcomeEvidenceId` dentro de una nueva verificacion
 en ACCEPT tampoco evita esta regla.
 
+### Outcome V2 en tareas light bajo closeContract
+
+Un `closeContract` con `outcome: "required"` aplica a todos los miembros,
+incluidos los light. Desde la decision del owner del 2027-01-01 el gate exige
+para ellos evidencia Outcome V2: en ACCEPT y en la revalidacion de CLOSE,
+`verification.outcomeEvidenceId` debe resolver a un report V2 tipado,
+aprobado y ligado a la tarea; si falta, `CLOSE_CONTRACT_OUTCOME_REQUIRED`; si
+no resuelve o no liga, `CLOSE_CONTRACT_OUTCOME_INVALID`.
+
+La factoria `outcome create` acepta una tarea light (V2/V3 sin `specId` ni
+`designId`) solo cuando algun plan al que pertenece declara
+`closeContract.outcome: "required"`; si no, falla con `OUTCOME_INVALID`
+(mensaje "not a formal ..."). El `data` conserva los nueve campos con
+`specId`, `specDigest`, `designDigest` y `planDigest` en `null`, y vincula
+`taskId`, `taskRevision` (la revision REVIEW), `taskDigest` y
+`verificationDigest`; las referencias incluyen la tarea y el JSON del plan
+que impone el contrato. Un report light con campos formales no nulos se
+rechaza (`OUTCOME_BINDING_MISMATCH`), y `validateOutcomeData` exige que
+`specId`/`specDigest`/`designDigest` sean todos `null` o todos tipados
+(`OUTCOME_DATA_MALFORMED`).
+
+Limites declarados: el gate closeContract no compara spec/design/plan
+digests reales ni cobertura de escenarios (no existen para light) y sigue
+publicando `outcomeEnforced: "typed-task-binding"` con `outcomeNotEnforced`
+(`specDigest`, `designDigest`, `planDigest`, `scenarioCoverage`) tanto en
+`evaluateCloseContract` como en el resultado de `evaluateMethodology` cuando
+hay contratos aplicables. Las tareas light sin un closeContract que exija
+outcome mantienen el comportamiento previo: no se exige evidencia de outcome
+y, si se aporta un locator en ACCEPT, se valida con el mismo subconjunto
+task-bound y campos formales en `null`. El cuerpo del informe sigue siendo
+declarado por el operador y la aprobacion es content-bound, no
+autenticacion de verdad.
+
 ### Independencia de revision y defect escape
 
 La revision independiente exige contexto, sesion o modelo distinto del autor;
